@@ -118,6 +118,8 @@ ArkFrameworkLoader.exe --self-test [--method ...] # 在测试宿主中验证加�
 .\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
 ```
 
+关窗死锁回归：`.\dist\ArkFrameworkHost.exe --close-test`。宿主在浮层已绘制后发送 `WM_CLOSE`，并在应用窗口回调中等待框架线程完成退出；退出码 `0` 表示窗口回调未阻塞框架清理。
+
 ## 插件开发
 
 见 [插件 SDK](docs/plugin-sdk.md)。

@@ -4,12 +4,14 @@
 //
 // Flags:
 //   --self-test     run the self-test and exit (implies --auto-close)
+//   --close-test    send WM_CLOSE after the overlay renders and wait inside the
+//                   app window procedure for the framework worker to stop
 //   --await-loader  wait for an external loader to inject and start the core
 //   --auto-close    exit after a fixed timeout
 //
 // Exit codes: 0 success, 2 no D3D11 device, 3 core DLL not loadable,
 // 4 auto-close without a rendered overlay frame, 5 missing start export,
-// 6 start failed, 7 self-test failed.
+// 6 start failed, 7 self-test failed, 8 close test failed.
 
 #include <windows.h>
 #include <d3d11.h>
@@ -38,6 +40,7 @@ constexpr int kExitNotRendered = 4;
 constexpr int kExitNoStartExport = 5;
 constexpr int kExitStartFailed = 6;
 constexpr int kExitSelfTestFailed = 7;
+constexpr int kExitCloseTestFailed = 8;
 
 constexpr ULONGLONG kSelfTestTimeoutMs = 60000;
 constexpr ULONGLONG kAutoCloseTimeoutMs = 12000;
@@ -77,17 +80,7 @@ void resize_swap_chain(UINT width, UINT height) {
     create_render_target();
 }
 
-LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == WM_SIZE && g_graphics.swap_chain && wparam != SIZE_MINIMIZED) {
-        resize_swap_chain(LOWORD(lparam), HIWORD(lparam));
-        return 0;
-    }
-    if (message == WM_DESTROY) {
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcW(window, message, wparam, lparam);
-}
+LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 HWND create_host_window(HINSTANCE instance) {
     WNDCLASSW window_class{};
@@ -191,12 +184,34 @@ void shutdown_framework(const FrameworkExports& exports) {
     }
 }
 
+const FrameworkExports* g_close_test_exports = nullptr;
+bool g_close_test_passed = false;
+
+LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    if (message == WM_CLOSE && g_close_test_exports) {
+        // The app may wait for another framework or graphics thread here.
+        shutdown_framework(*g_close_test_exports);
+        g_close_test_passed = !g_close_test_exports->running();
+    }
+    if (message == WM_SIZE && g_graphics.swap_chain && wparam != SIZE_MINIMIZED) {
+        resize_swap_chain(LOWORD(lparam), HIWORD(lparam));
+        return 0;
+    }
+    if (message == WM_DESTROY) {
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
     const bool self_test = wcsstr(command_line, L"--self-test") != nullptr;
+    const bool close_test = wcsstr(command_line, L"--close-test") != nullptr;
     const bool await_loader = wcsstr(command_line, L"--await-loader") != nullptr;
-    const bool auto_close = wcsstr(command_line, L"--auto-close") != nullptr || self_test;
+    const bool auto_close = wcsstr(command_line, L"--auto-close") != nullptr || self_test ||
+                            close_test;
     const ULONGLONG host_started = GetTickCount64();
     const ULONGLONG auto_close_timeout = self_test ? kSelfTestTimeoutMs : kAutoCloseTimeoutMs;
 
@@ -247,6 +262,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
         if (framework && !exports.is_running) {
             exports = resolve_exports(framework);
         }
+        if (close_test && exports.has_rendered && exports.has_rendered() && exports.running()) {
+            g_close_test_exports = &exports;
+            SendMessageW(window, WM_CLOSE, 0, 0);
+            continue;
+        }
         if (auto_close && GetTickCount64() - host_started > auto_close_timeout) {
             DestroyWindow(window);
             continue;
@@ -282,6 +302,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
     const bool was_rendered = exports.has_rendered && exports.has_rendered();
     shutdown_framework(exports);
     release_graphics();
+    if (close_test && !g_close_test_passed) {
+        return kExitCloseTestFailed;
+    }
     if (self_test && !self_test_passed) {
         return kExitSelfTestFailed;
     }

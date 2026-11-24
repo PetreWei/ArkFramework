@@ -42,12 +42,13 @@ LRESULT CALLBACK Overlay::window_proc(HWND window, UINT message, WPARAM wparam, 
 }
 
 LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    std::lock_guard lock(mutex_);
+    std::unique_lock lock(mutex_);
     const auto found = window_procs_.find(window);
     const WNDPROC previous = found == window_procs_.end() ? previous_window_proc_ : found->second;
 
     // Alt+F4 always reaches the application untouched.
     if ((message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) && wparam == VK_F4) {
+        lock.unlock();
         return forward_message(previous, window, message, wparam, lparam);
     }
 
@@ -100,6 +101,9 @@ LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam,
     if (toggle) {
         return 0;
     }
+    // The application can wait for its render thread while handling WM_CLOSE
+    // or a resize. That thread must be able to enter our D3D11 hooks.
+    lock.unlock();
     return forward_message(previous, window, message, wparam, lparam);
 }
 

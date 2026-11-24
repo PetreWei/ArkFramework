@@ -17,9 +17,9 @@ namespace ark::core {
 // callbacks plus the plugin manager window) and arbitrates window input between
 // the overlay and the application.
 //
-// All Present/ResizeBuffers/window-procedure work runs under `mutex_`, which is
-// recursive because window messages can be dispatched re-entrantly while a
-// frame is being drawn.
+// Overlay state is guarded by `mutex_`, which is recursive because drawing
+// can dispatch window messages re-entrantly. Do not hold a window callback's
+// lock while forwarding to the application's own window procedure.
 class Overlay {
 public:
     explicit Overlay(PluginManager& plugins) : plugins_(plugins) {}
