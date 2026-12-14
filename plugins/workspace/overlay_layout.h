@@ -1,6 +1,7 @@
 #pragma once
 
 #include "grid.h"
+#include "wave_index.h"
 
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@ class WorkspaceLayout {
 public:
     void begin();
     void end();
+    bool load_waves(const std::filesystem::path& path) { return waves_.load(path); }
 
 private:
     enum class Kind { Manager, Launcher, Meter, Content };
@@ -23,6 +25,10 @@ private:
     bool tab(Kind kind) const;
     void draw_tabs();
     void draw_divider();
+    void draw_waves();
+    WaveIndex waves_;
+    char search_[128]{};
+    int stage_ = 0;
 
     Grid grid_;
     std::vector<Page> pages_, seen_;

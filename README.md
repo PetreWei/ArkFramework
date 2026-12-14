@@ -101,6 +101,18 @@ licenses\
 
 发布版的插件、日志和设置位于 `runtime` 下。开发构建直接使用产物目录。升级旧版时可将自用插件及 `ui-settings.txt` 复制到新运行目录的对应位置。不要用旧版核心覆盖新版本。
 
+### 可选出兵表
+
+在运行目录中放入本地生成的 `waves.tsv` 后，重新加载工作台布局。点击顶部「出兵表」，输入编号、名称或完整关卡 ID，在下拉框中区分普通、突袭等同编号条目。鼠标悬停敌人名称可查看 ID。
+
+表格按关卡文件的波次、片段和指令顺序排列，延迟从各自片段开始计算。仅汇总主波次中的 `SPAWN` 指令，星号表示条件出兵。分支、随机选择、召唤和客户端版本差异都可能导致实战数量不同。查阅不会选择关卡或发起战斗。
+
+开发者可用 Python 3.9 以上版本从 [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData) 的本地副本生成索引。下面以发布版目录为例。日常查阅无需 Python 或网络，发布包不附带游戏数据。
+
+```text
+python tools/index_waves.py <ArknightsGameData目录>/zh_CN/gamedata package/ArkFramework/runtime/waves.tsv
+```
+
 ### 开发诊断
 
 `ArkFramework.exe --check` 只检查启动文件和桌面会话，不申请提权或启动加载器。返回 0 代表检查通过。以下命令行工具和测试宿主仅随开发构建提供。

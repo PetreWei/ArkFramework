@@ -106,6 +106,132 @@ void WorkspaceLayout::draw_divider() {
     ImGui::PopStyleVar(2);
 }
 
+void WorkspaceLayout::draw_waves() {
+    constexpr auto title = "出兵表###WaveIndex";
+    if (ImGui::Button("出兵表")) {
+        ImGui::OpenPopup(title);
+    }
+    const auto size = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos({size.x * .5f, size.y * .5f}, ImGuiCond_Always, {.5f, .5f});
+    ImGui::SetNextWindowSize({(std::min)(1020.f, size.x - 28), (std::min)(710.f, size.y - 28)});
+    bool open = true;
+    if (ImGui::BeginPopupModal(title, &open, locked)) {
+        ImGui::SetNextItemWidth(-72);
+        const bool changed =
+            ImGui::InputTextWithHint("##query", "关卡编号、名称或 ID", search_, sizeof(search_));
+        ImGui::SameLine();
+        const bool clear = ImGui::Button("清空");
+        if (clear) {
+            search_[0] = 0;
+        }
+        auto matches = [&](const WaveIndex::Stage& s) {
+            return !*search_ || ImStristr(s.label.c_str(), nullptr, search_, nullptr) ||
+                   ImStristr(s.id.c_str(), nullptr, search_, nullptr);
+        };
+        if (changed || clear) {
+            stage_ = -1;
+            for (int i = 0; i < (int)waves_.stages.size(); ++i) {
+                const auto& s = waves_.stages[i];
+                if (!matches(s)) {
+                    continue;
+                }
+                if (stage_ < 0) {
+                    stage_ = i;
+                }
+                if (!ImStricmp(s.id.c_str(), search_) || !ImStricmp(s.code.c_str(), search_)) {
+                    stage_ = i;
+                    break;
+                }
+            }
+        }
+        if (stage_ < 0) {
+            ImGui::TextDisabled("本地索引中没有匹配项。可尝试关卡编号或完整 ID。");
+        } else {
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::BeginCombo("##stage", waves_.stages[stage_].label.c_str(),
+                                  ImGuiComboFlags_HeightLarge)) {
+                for (int i = 0; i < (int)waves_.stages.size(); ++i) {
+                    auto& s = waves_.stages[i];
+                    if (!matches(s)) {
+                        continue;
+                    }
+                    ImGui::PushID(i);
+                    if (ImGui::Selectable(s.label.c_str(), i == stage_)) {
+                        stage_ = i;
+                    }
+                    if (i == stage_) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("%s", s.id.c_str());
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            const auto& s = waves_.stages[stage_];
+            if (ImGui::Button("复制关卡 ID")) {
+                ImGui::SetClipboardText(s.id.c_str());
+            }
+            ImGui::SameLine();
+            ImGui::TextColored({.38f, .84f, .81f, 1.f}, "%s   /   %d 条出兵指令   /   数量合计 %d",
+                               s.id.c_str(), s.rows, s.total);
+            ImGui::TextWrapped(
+                "本地关卡文件 · 仅主波次。延迟从所属片段起算，单位秒。查阅不会更改游戏内选择。");
+            if (s.branches || s.conditional) {
+                ImGui::TextColored({1.f, .75f, .38f, 1.f},
+                                   "存在分支或条件，指令合计不代表实际出场数。");
+            }
+            constexpr int flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
+                                  ImGuiTableFlags_ScrollX | ImGuiTableFlags_BordersInnerV |
+                                  ImGuiTableFlags_Resizable;
+            if (ImGui::BeginTable("##spawns", 7, flags,
+                                  {0, (std::max)(96.f, ImGui::GetContentRegionAvail().y)},
+                                  (std::max)(720.f, ImGui::GetContentRegionAvail().x))) {
+                ImGui::TableSetupColumn("波次", ImGuiTableColumnFlags_WidthFixed, 56);
+                ImGui::TableSetupColumn("片段", ImGuiTableColumnFlags_WidthFixed, 56);
+                ImGui::TableSetupColumn("敌人", ImGuiTableColumnFlags_WidthStretch);
+                for (auto name : {"数量", "延迟", "间隔", "路线 ID"}) {
+                    ImGui::TableSetupColumn(name, ImGuiTableColumnFlags_WidthFixed, 76);
+                }
+                ImGui::TableSetupScrollFreeze(0, 1);
+                ImGui::TableHeadersRow();
+                if (changed || clear ||
+                    ImGui::GetStateStorage()->GetInt(ImGui::GetID("##last"), -1) != stage_) {
+                    ImGui::SetScrollY(0);
+                    ImGui::GetStateStorage()->SetInt(ImGui::GetID("##last"), stage_);
+                }
+                ImGuiListClipper clip;
+                clip.Begin(s.rows);
+                while (clip.Step()) {
+                    for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+                        const auto& row = waves_.rows[s.first + i];
+                        ImGui::TableNextRow();
+                        for (int field : {0, 1, 7, 3, 2, 4, 5}) {
+                            if (!ImGui::TableNextColumn()) {
+                                continue;
+                            }
+                            if (field == 7) {
+                                const bool conditional = waves_.cell(row, 8)[0] == '1';
+                                ImGui::Text("%s%s", waves_.cell(row, 7), conditional ? "  *" : "");
+                                if (ImGui::IsItemHovered()) {
+                                    ImGui::SetTooltip("%s%s", waves_.cell(row, 6),
+                                                      conditional ? "   /   条件出兵" : "");
+                                }
+                            } else {
+                                ImGui::TextUnformatted(waves_.cell(row, field));
+                            }
+                        }
+                    }
+                }
+                ImGui::EndTable();
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+}
+
 void WorkspaceLayout::begin() {
     const auto size = ImGui::GetIO().DisplaySize;
     // Store only scalars in the host context. No plugin-owned pointers survive a reload.
@@ -133,6 +259,7 @@ void WorkspaceLayout::begin() {
     if (ImGui::Begin(navigation, nullptr, locked | ImGuiWindowFlags_NoDecoration)) {
         if (can_show_sidebar(size.x, size.y) && toggle("侧栏", sidebar_)) sidebar_ = !sidebar_;
         if (can_pin && toggle("固定统计", pin_)) pin_ = !pin_;
+        if (!waves_.stages.empty() && size.x >= 320) draw_waves();
         auto* state = ImGui::GetStateStorage();
         state->SetBool(1, sidebar_);
         state->SetBool(2, pin_);

@@ -78,6 +78,36 @@ int wmain() {
     io.DisplaySize = {1920, 1080};
     settle();
     CHECK(page->Pos.x == 440 && !stats->Hidden && stats->Pos.y == adjusted);
+    constexpr auto fixture = "ARK_WAVES_1\nS\talpha\t1-7\tSample\tNormal\t0\n"
+                             "A\t1\t2\t3.0\t2\t0.5\t0\te1\tExample\t0\n"
+                             "S\tbeta\t1-7\tSample\tHard\t1\n"
+                             "A\t1\t1\t0\t4\t1\t3\te2\tAnother\t1\n";
+    ark::workspace::WaveIndex index;
+    CHECK(index.parse(fixture));
+    CHECK(index.stages.size() == 2 && index.stages[0].total == 2);
+    CHECK(index.stages[1].first == 1 && index.stages[1].conditional && index.stages[1].branches);
+    CHECK(!index.parse("ARK_WAVES_1\nA\t1\t1\t0\t5\t0\t0\tk\tx\t0\n"));
+    CHECK(!index.parse(std::string(fixture) + "A\t1\t1\t0\t-2\t0\t0\tk\tx\t0\n"));
+    CHECK(index.stages.size() == 2);
+    const auto file = std::filesystem::temp_directory_path() /
+                      ("ark-waves-" + std::to_string(reinterpret_cast<uintptr_t>(&index)) + ".tsv");
+    std::ofstream(file, std::ios::binary) << fixture;
+    CHECK(layout.load_waves(file));
+    std::filesystem::remove(file);
+    settle();
+    const float waves_x = 448 + ImGui::CalcTextSize("侧栏").x + 28 +
+                          ImGui::CalcTextSize("固定统计").x + 28 + 10;
+    click(waves_x, 26);
+    auto* popup = ImGui::FindWindowByName("出兵表###WaveIndex");
+    CHECK(popup && popup->Active);
+    click(popup->Pos.x + 45, popup->Pos.y + 45);
+    io.AddInputCharactersUTF8("1-7");
+    settle();
+    CHECK(popup->Active);
+    click(popup->Pos.x + popup->Size.x - 12, popup->Pos.y + 12);
+    CHECK(!popup->Active);
+    click(457, 26);
+    CHECK(page->Pos.x == 10);
     CHECK(std::memcmp(original.Colors, ImGui::GetStyle().Colors, sizeof(original.Colors)) == 0);
     CHECK(ImGui::GetCurrentContext()->ColorStack.empty());
     ImGui::DestroyContext();
