@@ -97,11 +97,10 @@ set_target_properties(ArkFrameworkApp PROPERTIES OUTPUT_NAME ArkFramework PDB_NA
 target_link_libraries(ArkFrameworkApp PRIVATE ark_headers user32 advapi32 shell32)
 ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkApp)
 ark_wide_entry_point(ArkFrameworkApp)
-
-foreach(file engine.mjs server.mjs check.mjs index.html)
-  configure_file("tools/battle/${file}" "${ARK_DIST_DIRECTORY}/tools/battle/${file}" COPYONLY)
-  install(FILES "tools/battle/${file}" DESTINATION tools/battle)
-endforeach()
+if(MINGW)
+  # Zig accepts -mwindows but defaults to the console PE subsystem without this flag.
+  target_link_options(ArkFrameworkApp PRIVATE "-Wl,--subsystem,windows")
+endif()
 
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
 target_link_libraries(ArkBootstrap PRIVATE user32)
@@ -192,10 +191,7 @@ if(BUILD_TESTING)
 
   add_test(NAME workspace_grid COMMAND workspace_tests)
   add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
-  option(ARK_TEST_OFFLINE_BATTLE "Test against adjacent AUE, Simulator and local level data" OFF)
-  if(ARK_TEST_OFFLINE_BATTLE)
-    add_test(NAME offline_battle COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle/check.mjs")
-  endif()
+  add_test(NAME app_status_console COMMAND ArkFrameworkApp --check-console)
   add_test(NAME damage_meter_model COMMAND damage_meter_tests)
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME native_hook_lifetime COMMAND native_hook_tests "${ARK_TEST_DIRECTORY}")

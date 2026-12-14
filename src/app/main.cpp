@@ -84,31 +84,13 @@ int notice(const std::wstring& text, int code) {
     return code;
 }
 
-// Start the optional local simulator before inspecting the game or requesting elevation.
-int offline(const fs::path& base, bool check) {
-    const auto script = base / L"tools" / L"battle" / (check ? L"check.mjs" : L"server.mjs");
-    const auto* programs = _wgetenv(L"ProgramFiles");
-    if (!programs || !fs::is_regular_file(script)) {
-        return check ? 7 : notice(L"未找到离线战斗组件，请检查 tools/battle。", 7);
+DWORD ensure_status_console() {
+    DWORD pid = 0;
+    if (GetConsoleProcessList(&pid, 1) || AllocConsole()) {
+        return ERROR_SUCCESS;
     }
-    const auto node = fs::path(programs) / L"nodejs" / L"node.exe";
-    std::wstring command = L"\"" + node.wstring() + L"\" \"" + script.wstring() + L"\"";
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION child{};
-    if (!CreateProcessW(node.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-                        nullptr, base.c_str(), &startup, &child)) {
-        return check ? 8 : notice(L"离线战斗需要 Node.js 22.15+（默认安装目录）。", 8);
-    }
-    ScopedHandle process(child.hProcess);
-    ScopedHandle thread(child.hThread);
-    const auto result = WaitForSingleObject(process.get(), check ? 60000 : 2400);
-    if (result == WAIT_TIMEOUT && !check) return 0;
-    DWORD status = 1;
-    if (result == WAIT_OBJECT_0 && GetExitCodeProcess(process.get(), &status) && !status) return 0;
-    return check ? 9 : notice(L"离线战斗启动失败，请检查相邻的 Universal Engine、Simulator 和本地关卡数据。", 9);
+    return GetLastError();
 }
-
 
 int run(bool check) {
     const auto root = runtime_directory();
@@ -169,26 +151,27 @@ int run(bool check) {
     if (status == ERROR_ALREADY_EXISTS) {
         return notice(L"ArkFramework 已在运行。", 0);
     }
-    if (!AllocConsole()) {
-        return notice(L"无法创建启动状态窗口。", 5);
+    if (const DWORD error = ensure_status_console()) {
+        return notice(L"无法创建启动状态窗口。Windows 错误 " + std::to_wstring(error), 5);
     }
     return run_interactive_session(root);
 }
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     const bool check = args && !wcscmp(args, L"--check");
     try {
-        const auto base = loader_directory();
-        if (args && !wcscmp(args, L"--battle-check")) return offline(base, true);
-        if (args && !wcscmp(args, L"--battle")) return offline(base, false);
-        if ((!args || !*args) && !is_elevated() &&
-            fs::is_regular_file(base / L"tools" / L"battle" / L"server.mjs")) {
-            const auto mode = MessageBoxW(nullptr, L"启动离线战斗？\n\n是 · 本地选关、编队和部署\n否 · 打开游戏插件工作台",
-                                          L"ArkFramework", MB_YESNOCANCEL | MB_ICONQUESTION);
-            if (mode == IDYES) return offline(base, false);
-            if (mode != IDNO) return 0;
+        if (args && !wcscmp(args, L"--check-console")) {
+            // Verify the linked binary too. A console build could otherwise pass by reusing stdout.
+            const auto base = reinterpret_cast<const BYTE*>(instance);
+            const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+            const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+            if (nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI) return 7;
+            if (ensure_status_console() || ensure_status_console()) return 5;
+            DWORD pid = 0;
+            return GetConsoleProcessList(&pid, 1) ? 0 : 5;
         }
+        if (args && *args && !check) return 1;
         return run(check);
     } catch (...) {
         return check ? 6 : notice(L"无法读取运行目录或桌面会话。请检查文件和访问权限。", 6);
