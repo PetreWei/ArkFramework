@@ -8,6 +8,26 @@
 
 > 本项目仅供学习与研究。使用第三方工具可能违反游戏的用户协议，由此产生的一切后果由使用者自行承担。
 
+## 离线战斗
+
+在本地开发目录双击 **ArkFramework.exe**，选「是」在浏览器打开离线战斗，选「否」继续使用游戏插件工作台。也可以直接运行 `ArkFramework.exe --battle`。离线入口无需启动游戏、提升权限或加载 `local_battle.dll`，不读取账号，不提交战斗结果。
+
+1. 默认载入 1-7 并暂停。搜索关卡编号或 ID，按干员名编队，选择技能，点击「载入关卡并暂停」应用变更。
+2. 点击「继续」，等费用足够后选择干员卡和朝向，点击可部署的格子。点击已部署干员可发动技能或撤退。暂停时操作会推进一帧。
+3. 切换到其他标签页会暂停，10 分钟无请求后本地服务退出，重新打开即可开始新局。
+
+此模式使用外部 [Universal Engine](https://github.com/ArknightsDevs/Arknights-Universal-Engine) 读取本地地图、路线和波次，处理部署和结算。页面以色块和文字表示战场。只提供普通难度和满练度预设，特殊机关、敌人能力、召唤和技能支持有限。列表按本地文件生成，遇到引擎不支持的关卡可能无法载入。
+
+本地依赖均需自行准备，仓库不分发游戏数据或外部引擎。使用默认安装目录的 Node.js 22.15+（已测 26.12.1）。默认路径相对 ArkFramework 根目录，亦可设置环境变量。
+
+| 依赖 | 默认路径 | 环境变量 |
+| --- | --- | --- |
+| Universal Engine 源码（已测 95da381） | `../Arknights-Universal-Engine` | `ARK_AUE` |
+| 敌人数据库（已测 Arknights-Simulator 8388e30） | `../Arknights-Simulator/data/gamedata/enemy_database.json` | `ARK_ENEMY_DB` |
+| 包含 excel 和 levels 的本地数据目录 | `.tools/wave-data/zh_CN/gamedata` | `ARK_GAMEDATA` |
+
+运行 `node tools/battle/check.mjs` 可查看回归测试结果。EXE 也提供静默的 `--battle-check`，成功返回 0。配置 CMake 时加 `-DARK_TEST_OFFLINE_BATTLE=ON` 可加入本地集成测试。
+
 ## 功能
 
 **核心**
