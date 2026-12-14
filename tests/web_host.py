@@ -58,6 +58,15 @@ def run(exe, root, real):
         request("/api/v1/stop", 404, auth, "GET")
         request("/api/v1/status", 405, auth, "POST")
         request("/api/v1/avatars/unknown", 404)
+        if not real:
+            body, _ = request("/api/v1/images/char_promoted")
+            assert body.startswith(b"\x89PNG")
+        request("/api/v1/images/missing", 404)
+        request("/api/v1/images/enemy_fixture", 401, {})
+        if not real:
+            body, meta = request("/api/v1/images/enemy_fixture")
+            assert meta["Content-Type"] == "image/png" and body.startswith(b"\x89PNG")
+            request("/api/v1/images/enemy_fixture", 304, dict(auth, **{"If-None-Match":meta["ETag"]}))
         request("/not-an-api", 404)
         rows, headers = request("/api/v1/stages")
         assert len(json.loads(rows)) == status["stages"]
@@ -123,4 +132,10 @@ if __name__ == "__main__":
             images = root/"ArknightsGameResource/avatar"
             images.mkdir(parents=True)
             (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
+            portraits = images.parent / "portrait"
+            portraits.mkdir()
+            (portraits/"char_promoted_2.png").write_bytes((images/"char_test.png").read_bytes())
+            enemies = images.parent / "enemy"
+            enemies.mkdir()
+            (enemies/"enemy_fixture.png").write_bytes((images/"char_test.png").read_bytes())
             run(sys.argv[1], root, False)

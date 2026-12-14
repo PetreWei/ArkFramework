@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <fstream>
 #include <thread>
 
 #include "provider.h"
@@ -198,6 +199,34 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
             return;
         }
         cached(r, s, bytes, "image/png");
+    });
+    auto resources = base;
+    for (int i = 0; i < 6; ++i) {
+        if (std::filesystem::is_directory(resources / "ArknightsGameResource" / "enemy", ec)) {
+            resources /= "ArknightsGameResource";
+            break;
+        }
+        resources = resources.parent_path();
+    }
+    server.Get(R"(/api/v1/images/(enemy_[a-zA-Z0-9_]+|char_[a-zA-Z0-9_]+))",
+               [&](const Request& r, Response& s) {
+        if (resources.filename() != "ArknightsGameResource") { s.status = 404; return; }
+        const auto id = r.matches[1].str();
+        auto file = id.starts_with("enemy_") ? resources / "enemy" / (id + ".png")
+                                            : resources / "portrait" / (id + "_1.png");
+        std::error_code missing;
+        if (id.starts_with("char_") && !std::filesystem::is_regular_file(file, missing)) {
+            file = resources / "portrait" / (id + "_2.png");
+        }
+        std::ifstream in(file, std::ios::binary | std::ios::ate);
+        auto size = in.tellg();
+        if (size < 24 || size > 4 * 1024 * 1024) { s.status = 404; return; }
+        std::string body(static_cast<size_t>(size), '\0');
+        if (!in.seekg(0).read(body.data(), size) || !body.starts_with("\x89PNG\r\n\x1a\n")) {
+            s.status = 404;
+            return;
+        }
+        cached(r, s, body, "image/png");
     });
     server.Get("/api/v1/events", [&](const Request&, Response& res) {
         if (streams.fetch_add(1) >= 2) {
