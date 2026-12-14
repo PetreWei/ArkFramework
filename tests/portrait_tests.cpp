@@ -1,10 +1,10 @@
-#include "../plugins/workspace/resource_browser.h"
+#include "portrait.h"
 #include <fstream>
 #include <iterator>
 #include <algorithm>
 #include <filesystem>
 int main(int argc, char** argv) {
-    ark::workspace::Portrait portrait;
+    ark::resources::Portrait portrait;
     std::vector<unsigned char> data(256, 0);
     if (portrait.decode(data)) return 1;
     if (argc == 2) {

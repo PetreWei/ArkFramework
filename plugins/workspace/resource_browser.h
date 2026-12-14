@@ -1,16 +1,11 @@
 #pragma once
 #include <ark/resources.h>
-#include <array>
+#include "portrait.h"
 #include <string>
 #include <vector>
 
 namespace ark::workspace {
-struct Portrait {
-    static constexpr int side = 80;
-    std::array<unsigned, side * side> rgba{};
-    bool decode(std::vector<unsigned char>& png);
-};
-
+using ark::resources::Portrait;
 class ResourceBrowser {
 public:
     void draw(const ArkResourcesV1& service);

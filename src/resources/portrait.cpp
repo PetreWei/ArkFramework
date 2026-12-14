@@ -1,8 +1,8 @@
-#include "resource_browser.h"
+#include "portrait.h"
 #include <windows.h>
 #include <wincodec.h>
 
-namespace ark::workspace {
+namespace ark::resources {
 namespace {
 struct Apartment {
     HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -44,4 +44,4 @@ bool Portrait::decode(std::vector<unsigned char>& png) {
         SUCCEEDED(converted->CopyPixels(nullptr, side * 4, sizeof(rgba),
                                        reinterpret_cast<BYTE*>(rgba.data())));
 }
-} // namespace ark::workspace
+} // namespace ark::resources

@@ -6,7 +6,7 @@
 #include <fstream>
 #include <string_view>
 
-namespace ark::workspace {
+namespace ark::resources {
 namespace {
 using Entry = ArkResourceEntryV1;
 using Entries = std::vector<Entry>;
@@ -161,4 +161,4 @@ size_t ResourceCatalog::avatar(const char* id, void* buffer, size_t capacity) {
     return bytes.size();
 }
 
-} // namespace ark::workspace
+} // namespace ark::resources

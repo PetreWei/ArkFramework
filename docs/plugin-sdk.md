@@ -135,3 +135,22 @@ python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata 
 - 资源库在独立窗口右上角，可按名称、ID、编号或职业查找。预览仅解码选中项。
 
 核心更新后，插件管理器会显示手动重载的请求编号和结果。处理过程中会禁用冲突操作。替换磁盘上的核心 DLL 后，已启动的进程仍使用此前加载的内核。
+
+## 无界面资源查询
+
+C++20 工具可用 CMake 直接链接 `ark_resources`。该静态库位于 `src/resources`，只读取本地资源，不需要加载工作台或创建 ImGui 上下文。
+
+```cpp
+#include "resource_catalog.h"
+
+ark::resources::ResourceCatalog catalog;
+if (catalog.load(root)) {
+    const auto *api = catalog.service();
+    ArkResourceEntryV1 entry{};
+    if (api->character_at(api->context, 0, &entry)) {
+        // entry 是调用方拥有的副本
+    }
+}
+```
+
+在发布给读取线程前完成加载。服务指针仅在所属目录对象存活期间有效，切换目录时创建新对象，等待旧读者结束后再释放旧对象。每个实例独立缓存至多 24 张 PNG。浏览器宿主可以按 ID 读取 PNG 原始字节，桌面 UI 可以通过 `portrait.h` 中的 `ark::resources::Portrait` 解码。插件间继续通过 `ArkResourcesV1` 交换数据。

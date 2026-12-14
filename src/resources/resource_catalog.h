@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace ark::workspace {
+namespace ark::resources {
 
 class ResourceCatalog {
 public:
@@ -31,4 +31,4 @@ private:
     std::list<Avatar> cache_;
 };
 
-} // namespace ark::workspace
+} // namespace ark::resources

@@ -114,10 +114,10 @@ ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 
 # ---------------------------------------------------------------------------
 # Plugins
+add_subdirectory(src/resources)
 add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp
-    plugins/workspace/resource_catalog.cpp plugins/workspace/resource_browser.cpp
-    plugins/workspace/portrait.cpp)
-target_link_libraries(workspace PRIVATE ark_headers ArkImGui ole32 windowscodecs)
+    plugins/workspace/resource_browser.cpp)
+target_link_libraries(workspace PRIVATE ark_headers ArkImGui ark_resources)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
 
 # ---------------------------------------------------------------------------
@@ -144,16 +144,16 @@ if(BUILD_TESTING)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)
 
-  add_executable(resource_catalog_tests tests/resource_catalog_tests.cpp plugins/workspace/resource_catalog.cpp)
-  target_link_libraries(resource_catalog_tests PRIVATE ark_headers)
+  add_executable(resource_catalog_tests tests/resource_catalog_tests.cpp)
+  target_link_libraries(resource_catalog_tests PRIVATE ark_resources)
   add_test(NAME resource_catalog COMMAND resource_catalog_tests)
   add_executable(portrait_gpu_tests tests/portrait_gpu_tests.cpp)
   target_link_libraries(portrait_gpu_tests PRIVATE ark_headers ArkImGui d3d11)
   ark_output_directory("${ARK_TEST_DIRECTORY}" portrait_gpu_tests)
   add_dependencies(portrait_gpu_tests resource_browser_tests)
   add_test(NAME portrait_gpu COMMAND portrait_gpu_tests)
-  add_executable(portrait_tests tests/portrait_tests.cpp plugins/workspace/portrait.cpp)
-  target_link_libraries(portrait_tests PRIVATE ark_headers ole32 windowscodecs)
+  add_executable(portrait_tests tests/portrait_tests.cpp)
+  target_link_libraries(portrait_tests PRIVATE ark_resources)
   add_test(NAME portrait_decode COMMAND portrait_tests)
   add_executable(workspace_tests tests/workspace_tests.cpp)
   target_link_libraries(workspace_tests PRIVATE ark_headers)

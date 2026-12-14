@@ -8,7 +8,7 @@
 
 namespace {
 ark::workspace::WorkspaceLayout layout;
-ark::workspace::ResourceCatalog resources;
+ark::resources::ResourceCatalog resources;
 ark::workspace::ResourceBrowser browser;
 const ArkPluginApiV1* api = nullptr;
 

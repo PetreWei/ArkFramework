@@ -1,4 +1,4 @@
-#include "../plugins/workspace/resource_catalog.h"
+#include "resource_catalog.h"
 
 #include <chrono>
 #include <cstdio>
@@ -9,7 +9,7 @@ namespace fs = std::filesystem;
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "%d: %s\n", __LINE__, #expr); return 1; } } while (0)
 
 int main(int argc, char** argv) {
-    ark::workspace::ResourceCatalog catalog;
+    ark::resources::ResourceCatalog catalog;
     auto s = catalog.service();
     auto ctx = s->context;
     ArkResourceEntryV1 result{};
