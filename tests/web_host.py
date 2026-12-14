@@ -54,6 +54,16 @@ def run(exe, root, real):
         request("/api/v1/status", 401, {})
         request("/api/v1/status", 403, dict(auth, Host="localhost"))
         request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))
+        battle = "/api/v1/battle"
+        request(battle, 401, {})
+        request(battle, 401, {}, "POST")
+        request(battle, 403, dict(auth, Origin="https://example.org"), "POST")
+        request(battle, 403, dict(auth, **{"Sec-Fetch-Site": "cross-site"}))
+        if status["details"]:
+            request(battle, 403, auth, "POST")
+            request(battle, 403, dict(auth, Origin="http://" + url.netloc), "POST")
+        else:
+            request(battle, 404)
         request("/api/v1/stop", 401, {}, "POST")
         request("/api/v1/stop", 404, auth, "GET")
         request("/api/v1/status", 405, auth, "POST")

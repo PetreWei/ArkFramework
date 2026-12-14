@@ -103,6 +103,7 @@ function nav() {
   $("stop").title = t("关闭本地服务", "Stop local service");
   $("stop").setAttribute("aria-label", $("stop").title);
   status();
+  battleBar();
   $("nav").innerHTML =
     '<button id="stageTab">' +
     t("关卡情报", "Stage intel") +
@@ -940,6 +941,14 @@ async function start() {
     } catch {
       sessionStorage.removeItem("squad");
     }
+    if (info.details) {
+      await pollBattle(true);
+      if (!sessionStorage.squad && !sessionStorage.stage && live?.connected && valid(live.members)) {
+        team = live.members;
+        sessionStorage.stage = live.stage;
+        sessionStorage.squad = JSON.stringify(team);
+      }
+    }
     ready = true;
     connection = "online";
     load(stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || stages[0]);
@@ -967,5 +976,134 @@ async function start() {
   }
   connection = "off";
   status();
+}
+
+let live = null,
+  sending = false,
+  reading = false,
+  lastBar = "";
+function battleBar() {
+  const bar = $("battle");
+  if (!info?.details) return;
+  bar.hidden = false;
+  const online = live?.connected;
+  const canEnd = online && (live.queued || (live.owned && [1, 2].includes(live.phase)));
+  const canSend = online && live.ready && current && team.length && !sending;
+  const state = !online
+    ? t("插件未连接", "Plugin offline")
+    : live.queued
+      ? t("等待启动", "Queued")
+      : [
+          live.ready ? t("主页就绪", "Ready") : t("等待主页", "Waiting for home"),
+          t("启动中", "Starting"),
+          t("本地战斗中", "In local battle"),
+          t("正在返回", "Returning"),
+          t("启动失败", "Failed"),
+        ][live.phase];
+  const nativeStage = online ? stages.find((s) => s.id === live.stage)?.code || live.stage : "";
+  const summary = online ? esc(nativeStage) + " · " + live.members.length + "/12" : "";
+  const html =
+    "<b>" +
+    state +
+    '</b><small title="' +
+    esc((live?.members || []).map((id) => lookup(id)?.name || id).join(" / ")) +
+    '">' +
+    summary +
+    "</small>" +
+    '<button id="pull" ' +
+    (!online || sending ? "disabled" : "") +
+    ">" +
+    t("读取原生编队", "Pull native") +
+    "</button>" +
+    '<button id="sync" ' +
+    (!canSend ? "disabled" : "") +
+    ">" +
+    t("同步到原生", "Sync to native") +
+    "</button>" +
+    '<button id="launch" class="primary" ' +
+    (!canSend ? "disabled" : "") +
+    ">" +
+    t("开始本地战斗", "Start local battle") +
+    " · " +
+    esc(current?.code || "") +
+    " (" +
+    team.length +
+    ")</button>" +
+    '<button id="end" class="return" ' +
+    (!canEnd || sending ? "disabled" : "") +
+    ">" +
+    t("结束并返回", "End & return") +
+    "</button>";
+  if (lastBar === html) return;
+  lastBar = bar.innerHTML = html;
+  $("pull").onclick = () => {
+    const stage = stages.find((s) => s.id === live.stage);
+    if (!stage || !valid(live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
+    team = [...live.members];
+    chosen = -1;
+    save();
+    load(stage);
+  };
+  $("sync").onclick = () => sendBattle("sync");
+  $("launch").onclick = () => sendBattle("start");
+  $("end").onclick = () => sendBattle("end");
+}
+async function pollBattle(initial = false) {
+  if (!initial && (sending || reading || document.hidden)) return;
+  reading = true;
+  try {
+    const result = await json("battle");
+    if (!sending && result.error !== "busy") live = result;
+  } catch {
+    if (!sending) live = null;
+  } finally {
+    reading = false;
+    battleBar();
+    setTimeout(tick, live?.connected ? 700 : 3000);
+  }
+}
+function tick() {
+  if (sending || reading || document.hidden) {
+    setTimeout(tick, 750);
+    return;
+  }
+  pollBattle();
+}
+async function sendBattle(action) {
+  if (sending || !live?.connected) return;
+  const payload = { action, instance: live.instance, stage: current.id, members: [...team] };
+  sending = true;
+  battleBar();
+  try {
+    const r = await fetch("/api/v1/battle", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) throw Error();
+    const reply = await r.json();
+    if (reply.connected) live = reply;
+    if (reply.error) {
+      flash(
+        reply.error === "preset"
+          ? t("预设关卡请使用原生面板", "Use the native panel for preset stages")
+          : t("请求未执行", "Request rejected") + " · " + reply.error,
+      );
+    } else if (!reply.connected) throw Error();
+    else
+      flash(
+        action === "sync"
+          ? t("已更新原生草稿", "Native draft updated")
+          : action === "start"
+            ? t("启动请求已接收", "Launch queued")
+            : t("正在返回", "Returning"),
+      );
+  } catch {
+    live = null;
+    flash(t("未确认执行结果，请检查原生面板", "No confirmation. Check native panel."));
+  } finally {
+    sending = false;
+    battleBar();
+  }
 }
 start();

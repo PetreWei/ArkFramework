@@ -150,7 +150,7 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
             res.status = 401;
             return R::Handled;
         }
-        if (req.method != "GET" && !(req.method == "POST" && req.path == "/api/v1/stop")) {
+        if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" || req.path == "/api/v1/battle"))) {
             res.status = 405;
             return R::Handled;
         }
@@ -163,6 +163,23 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
         res.set_header("Cache-Control", "no-store");
         res.set_content(html, "text/html; charset=utf-8");
     });
+    auto battle = [&](const Request& req, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        if (!data.provider) { res.status = 404; return; }
+        bool write = req.method == "POST";
+        if (write && (req.get_header_value("Origin") != origin ||
+                      req.get_header_value("Content-Type") != "application/json")) {
+            res.status = 403;
+            return;
+        }
+        try {
+            auto body = data.provider->battle(write ? "edit" : "status", req.body);
+            if (body.empty()) res.status = 404;
+            else res.set_content(body, json);
+        } catch (...) { res.status = 400; }
+    };
+    server.Get("/api/v1/battle", battle);
+    server.Post("/api/v1/battle", battle);
     server.Get("/api/v1/status", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
         res.set_content(data.status, json);

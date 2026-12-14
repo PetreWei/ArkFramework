@@ -807,4 +807,33 @@ button[aria-pressed="true"] {
   }
 }
 
-#dock .slot img { object-fit: contain; }
+#dock .slot img {
+  object-fit: contain;
+}
+
+#battle:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+#battle b {
+  font-size: 14px;
+  color: var(--mint);
+}
+#battle small {
+  margin-right: auto;
+}
+#battle button {
+  font-size: 13px;
+}
+#battle .return {
+  background: #572d28;
+  color: #ffc6b8;
+  border-color: #a75d4d;
+}
+#battle button:disabled {
+  cursor: not-allowed;
+}
