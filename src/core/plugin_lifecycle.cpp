@@ -231,14 +231,21 @@ bool PluginManager::unload(const std::shared_ptr<Plugin>& plugin, uint32_t timeo
     }
     if (!plugin->cleanup_complete) {
         bool stopped = false;
+        bool threw = false;
         try {
             stopped = plugin->shutdown();
         } catch (...) {
+            threw = true;
         }
         if (!stopped) {
             std::lock_guard lock(plugin->mutex);
-            plugin->error = "Plugin declined shutdown; DLL retained";
-            log(kLogError, plugin->error);
+            // SDK cleanup calls can already have reported a more precise failure.
+            if (threw) {
+                plugin->error = "Plugin shutdown threw; DLL retained";
+            } else if (plugin->error.empty()) {
+                plugin->error = "Plugin declined shutdown; DLL retained";
+            }
+            log(kLogError, plugin->name + ": " + plugin->error);
             return false;
         }
         std::lock_guard lock(plugin->mutex);
@@ -287,6 +294,9 @@ void PluginManager::stop() {
     running_ = false;
     if (worker_.joinable()) {
         worker_.join();
+    }
+    if (!preferences_.flush()) {
+        log(kLogWarning, "Could not save ui-settings.txt");
     }
     std::lock_guard lifecycle_lock(lifecycle_mutex_);
     std::vector<std::shared_ptr<Plugin>> pending;

@@ -17,21 +17,6 @@ constexpr size_t kLogRingCapacity = 256;
 
 PluginManager* current_manager = nullptr;
 
-const char* status_name(PluginState state) {
-    switch (state) {
-    case PluginState::Loading:
-        return "Loading";
-    case PluginState::Active:
-        return "Loaded";
-    case PluginState::Stopping:
-        return "Stopping";
-    case PluginState::Unloaded:
-        return "Unloaded";
-    default:
-        return "Failed";
-    }
-}
-
 std::string log_prefix(uint32_t level) {
     SYSTEMTIME now{};
     GetLocalTime(&now);
@@ -77,7 +62,8 @@ Invocation::~Invocation() {
 PluginManager::PluginManager(std::filesystem::path root, bool test_host)
     : root_(std::filesystem::absolute(std::move(root))),
       root_utf8_(to_utf8(root_)),
-      test_host_(test_host) {
+      test_host_(test_host),
+      preferences_(root_) {
     if (current_manager) {
         throw std::runtime_error("Only one plugin manager per process is supported");
     }
@@ -95,7 +81,8 @@ PluginManager::~PluginManager() {
 void PluginManager::log(uint32_t level, const std::string& message) {
     const std::string line = log_prefix(level) + message;
     std::lock_guard lock(log_mutex_);
-    logs_.push_back(line);
+    logs_.push_back({level, line});
+    ++log_revision_;
     while (logs_.size() > kLogRingCapacity) {
         logs_.pop_front();
     }
@@ -103,9 +90,14 @@ void PluginManager::log(uint32_t level, const std::string& message) {
     file << line << '\n';
 }
 
-std::vector<std::string> PluginManager::recent_logs() {
+bool PluginManager::refresh_logs(LogSnapshot& snapshot) {
     std::lock_guard lock(log_mutex_);
-    return {logs_.begin(), logs_.end()};
+    if (snapshot.revision == log_revision_) {
+        return false;
+    }
+    snapshot.lines.assign(logs_.begin(), logs_.end());
+    snapshot.revision = log_revision_;
+    return true;
 }
 
 std::shared_ptr<Plugin> PluginManager::find_plugin(void* owner) {
@@ -217,13 +209,14 @@ std::vector<PluginView> PluginManager::views() {
         snapshot = plugins_;
     }
     std::vector<PluginView> result;
+    result.reserve(snapshot.size());
     for (auto& plugin : snapshot) {
         std::lock_guard lock(plugin->mutex);
         result.push_back({
+            .state = plugin->state,
             .file = to_utf8(plugin->source.filename()),
             .name = plugin->name,
             .version = plugin->version,
-            .status = status_name(plugin->state),
             .error = plugin->error,
             .active = plugin->state == PluginState::Active,
             .unloadable = (plugin->flags & ARK_PLUGIN_PROCESS_LIFETIME) == 0,

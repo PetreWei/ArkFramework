@@ -64,6 +64,9 @@ void PluginManager::run() {
     DirectoryWatch watch;
     while (running_) {
         process_requests();
+        if (!preferences_.flush()) {
+            log(kLogWarning, "Could not save ui-settings.txt");
+        }
         if (auto_reload && std::chrono::steady_clock::now() >= watch.next_scan) {
             poll_plugin_directory(watch);
         }

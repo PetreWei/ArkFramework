@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -337,8 +338,40 @@ void test_queued_reload_batch(const Environment& env) {
     manager.stop();
 }
 
+// Existing Windows x64 binaries access V1 fields by offset.
+static_assert(sizeof(ArkPluginApiV1) >= 128);
+static_assert(sizeof(ArkPluginInfoV1) == 64);
+static_assert(sizeof(ArkFrameV1) == 24);
+static_assert(sizeof(ArkInputAdapterV1) == 40);
+static_assert(offsetof(ArkPluginApiV1, size) == 0);
+static_assert(offsetof(ArkPluginApiV1, abi_version) == 4);
+static_assert(offsetof(ArkPluginApiV1, imgui_version) == 8);
+static_assert(offsetof(ArkPluginApiV1, test_host) == 12);
+static_assert(offsetof(ArkPluginApiV1, owner) == 16);
+static_assert(offsetof(ArkPluginApiV1, root_directory) == 24);
+static_assert(offsetof(ArkPluginApiV1, log) == 32);
+static_assert(offsetof(ArkPluginApiV1, on_frame) == 40);
+static_assert(offsetof(ArkPluginApiV1, on_draw) == 48);
+static_assert(offsetof(ArkPluginApiV1, remove_callback) == 56);
+static_assert(offsetof(ArkPluginApiV1, queue_game_task) == 64);
+static_assert(offsetof(ArkPluginApiV1, pump_game_tasks) == 72);
+static_assert(offsetof(ArkPluginApiV1, provide_service) == 80);
+static_assert(offsetof(ArkPluginApiV1, require_service) == 88);
+static_assert(offsetof(ArkPluginApiV1, set_input_adapter) == 96);
+static_assert(offsetof(ArkPluginApiV1, create_native_hook) == 104);
+static_assert(offsetof(ArkPluginApiV1, enable_native_hook) == 112);
+static_assert(offsetof(ArkPluginApiV1, remove_native_hook) == 120);
+
 void test_abi_rejection(PluginManager& manager) {
     ARK_CHECK(!manager.load_now("bad_abi.dll"));
+    const auto expected = "SDK ABI mismatch: plugin 999, host " + std::to_string(ARK_ABI_VERSION);
+    bool diagnosed = false;
+    for (const auto& view : manager.views()) {
+        if (view.file == "bad_abi.dll") {
+            diagnosed = !view.active && view.error.find(expected) != std::string::npos;
+        }
+    }
+    ARK_CHECK(diagnosed);
 }
 
 void test_frame_callback_drain(PluginManager& manager, const Environment& env) {
@@ -376,6 +409,11 @@ void test_shutdown_refusal(PluginManager& manager, const Environment& env) {
     refuse_shutdown(module, true);
     ARK_CHECK(!manager.unload_now("fixture.dll"));
     ARK_CHECK(loaded_module(env.root) == module);
+    ark::core::LogSnapshot failure;
+    ARK_CHECK(manager.refresh_logs(failure));
+    ARK_CHECK(failure.lines.back().level == 3);
+    ARK_CHECK(failure.lines.back().text.ends_with(
+        "Lifecycle Fixture: Plugin declined shutdown; DLL retained"));
     refuse_shutdown(module, false);
     ARK_CHECK(manager.unload_now("fixture.dll"));
     ARK_CHECK(!loaded_module(env.root));
@@ -453,6 +491,46 @@ void test_dependency_validation(PluginManager& manager, const Environment& env) 
     ARK_CHECK(!manager.load_now("cycle_a.dll"));
     ARK_CHECK(!loaded_module(env.root, L"cycle_a"));
     ARK_CHECK(!loaded_module(env.root, L"cycle_b"));
+}
+
+// Independent adapters can be registered in either order. A retained DLL must
+// still receive releases while its peer is reloaded, then detach on retry.
+void test_input_shutdown_retry(PluginManager& manager, const Environment& env) {
+    const auto route = [&](uint32_t message) {
+        return manager.route_window_input(message, kWparam, kLparam);
+    };
+    for (bool provider_first : {true, false}) {
+        for (bool retain_provider : {true, false}) {
+            ARK_CHECK(manager.load_now(provider_first ? "provider.dll" : "undeclared.dll"));
+            ARK_CHECK(manager.load_now(provider_first ? "undeclared.dll" : "provider.dll"));
+            const auto* retained = retain_provider ? "provider.dll" : "undeclared.dll";
+            const auto* other = retain_provider ? "undeclared.dll" : "provider.dll";
+            const auto* stem = retain_provider ? L"provider" : L"undeclared";
+            const auto module = loaded_module(env.root, stem);
+            ARK_CHECK(module);
+            manager.set_input_capture(true, true);
+            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
+            refuse_shutdown(module, true);
+            ARK_CHECK(!manager.unload_now(retained));
+            ARK_CHECK(manager.reload_now(other));
+            ARK_CHECK(loaded_module(env.root, stem) == module);
+            manager.set_input_capture(true, true);
+            const int before = call_int(module, "fixture_input_routes");
+            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
+            ARK_CHECK(call_int(module, "fixture_input_routes") == before + 2);
+            refuse_shutdown(module, false);
+            ARK_CHECK(manager.unload_now(retained));
+            ARK_CHECK(!loaded_module(env.root, stem));
+            ARK_CHECK(!route(retain_provider ? kProviderMessage : kPeerMessage));
+            ARK_CHECK(route(retain_provider ? kPeerMessage : kProviderMessage));
+            ARK_CHECK(manager.load_now(retained));
+            manager.set_input_capture(true, true);
+            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
+            ARK_CHECK(manager.unload_now(retained));
+            ARK_CHECK(manager.unload_now(other));
+            ARK_CHECK(!manager.has_input_adapter());
+        }
+    }
 }
 
 void test_input_adapters(PluginManager& manager, HMODULE provider, HMODULE peer) {
@@ -836,10 +914,45 @@ Environment make_environment(int argc, wchar_t** argv) {
     return env;
 }
 
+void test_preferences(const Environment& env) {
+    using ark::core::UiPreferences;
+    using ark::core::UiPreferenceStore;
+    const auto root = env.root / "preferences";
+    fs::create_directories(root);
+    const auto path = root / "ui-settings.txt";
+    for (const char* bad : {"", "ArkUI-1 -1 1", "ArkUI-1 7 1", "ArkUI-1 0 2",
+                            "ArkUI-2 2 1", "ArkUI-1 1 0 extra"}) {
+        std::ofstream(path) << bad;
+        ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
+    }
+    UiPreferenceStore settings(root);
+    const UiPreferences expected{6, false};
+    settings.update({0, true});
+    settings.update(expected);
+    settings.update({999, true});
+    ARK_CHECK(settings.get() == expected);
+    ARK_CHECK(settings.flush());
+    ARK_CHECK(UiPreferenceStore(root).get() == expected);
+    settings.update(UiPreferences{});
+    ARK_CHECK(settings.flush());
+    ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
+}
+
 void run_all(const Environment& env) {
+    test_preferences(env);
     test_queued_reload_batch(env);
 
     PluginManager manager(env.root, true);
+    ark::core::LogSnapshot snapshot;
+    ARK_CHECK(!manager.refresh_logs(snapshot));
+    manager.log(1, "snapshot first");
+    ARK_CHECK(manager.refresh_logs(snapshot));
+    ARK_CHECK(snapshot.lines.size() == 1 && snapshot.lines.back().level == 1);
+    ARK_CHECK(snapshot.lines.back().text.ends_with("snapshot first"));
+    ARK_CHECK(!manager.refresh_logs(snapshot));
+    manager.log(1, "snapshot second");
+    ARK_CHECK(snapshot.lines.size() == 1);
+    ARK_CHECK(manager.refresh_logs(snapshot) && snapshot.lines.size() == 2);
     test_abi_rejection(manager);
     test_frame_callback_drain(manager, env);
     test_shutdown_refusal(manager, env);
@@ -850,6 +963,7 @@ void run_all(const Environment& env) {
 
     install_service_fixtures(env);
     test_dependency_validation(manager, env);
+    test_input_shutdown_retry(manager, env);
     test_service_access(manager, env);
     test_provider_input_and_tasks(manager, env);
     test_provider_protection(manager, env);

@@ -131,6 +131,7 @@ private:
     Session session_;
     // UI preferences survive session resets.
     bool show_dps_ = true;
+    char actor_filter_[128]{};
 };
 
 } // namespace ark::damage_meter

@@ -152,14 +152,20 @@ bool can_unload(char* reason, std::size_t capacity) {
 bool shutdown() {
     if (Backend* backend = active_backend.load()) {
         if (!backend->input.can_unload()) {
+            backend->host.log(backend->host.owner, kLogError, "Shutdown blocked by captured input");
             return false;
         }
         backend->stopping = true;
-        if (!backend->input.shutdown() || !backend->capture.shutdown()) {
+        if (!backend->input.shutdown()) {
+            return false;
+        }
+        if (!backend->capture.shutdown()) {
+            backend->host.log(backend->host.owner, kLogError, "Battle capture shutdown incomplete");
             return false;
         }
         if (!backend->host.test_host &&
             !backend->host.set_input_adapter(backend->host.owner, nullptr)) {
+            backend->host.log(backend->host.owner, kLogError, "Input adapter release failed");
             return false;
         }
         active_backend.store(nullptr);

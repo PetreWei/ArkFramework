@@ -19,6 +19,7 @@
 #include <ark/plugin.h>
 
 #include "native_hooks.h"
+#include "ui_preferences.h"
 
 namespace ark::core {
 
@@ -80,11 +81,21 @@ enum class CallbackKind {
     GameTask
 };
 
+struct LogEntry {
+    uint32_t level;
+    std::string text;
+};
+
+struct LogSnapshot {
+    uint64_t revision = 0;
+    std::vector<LogEntry> lines;
+};
+
 struct PluginView {
+    PluginState state = PluginState::Loading;
     std::string file;
     std::string name;
     std::string version;
-    std::string status;
     std::string error;
     bool active = false;
     bool unloadable = true;
@@ -131,7 +142,8 @@ public:
     bool remove(void* owner, uint64_t token);
 
     void log(uint32_t level, const std::string& message);
-    std::vector<std::string> recent_logs();
+    bool refresh_logs(LogSnapshot& snapshot);
+    UiPreferenceStore& preferences() { return preferences_; }
 
     bool test_host() const { return test_host_; }
 
@@ -233,6 +245,7 @@ private:
     std::filesystem::path root_;
     std::string root_utf8_;
     bool test_host_;
+    UiPreferenceStore preferences_;
 
     // Lock order: lifecycle_mutex_, then mutex_, then Plugin::mutex. No plugin
     // callback runs with mutex_ or a Plugin::mutex held. Lifecycle operations
@@ -245,7 +258,8 @@ private:
     std::vector<Service> services_;
     std::vector<std::shared_ptr<InputAdapter>> input_adapters_;
     std::deque<Request> requests_;
-    std::deque<std::string> logs_;
+    std::deque<LogEntry> logs_;
+    uint64_t log_revision_ = 0;
     std::atomic<bool> running_{false};
     std::thread worker_;
     std::atomic<uint64_t> next_token_{1};

@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <cstdio>
+#include <string_view>
 
 #include <imgui.h>
 
@@ -9,10 +11,10 @@ namespace ark::damage_meter {
 namespace {
 
 constexpr ImVec2 kWindowSize{790, 430};
-// Default window position, chosen by display width.
-constexpr float kWideDisplayWidth = 1300;
-constexpr ImVec2 kWideWindowPosition{500, 18};
-constexpr ImVec2 kNarrowWindowPosition{40, 210};
+// Leave room for the manager at the left, or stack on narrow displays.
+// At 200% scaling a 1080p display has 960 logical pixels. The table scrolls
+// horizontally, so leave the space below the manager free for other plugins.
+constexpr float kSideBySideWidth = 900;
 // Height reserved below the table for the export button and path.
 constexpr float kFooterHeight = 62;
 
@@ -37,7 +39,12 @@ void draw_amount_columns(double actual, double calculated, double total, double 
         ImGui::Text("%.2f", actual * inverse_duration);
     }
     ImGui::TableNextColumn();
-    ImGui::Text("%.1f%%", total ? actual / total * 100 : 0);
+    const double share = total > 0 ? actual / total : 0;
+    char label[32];
+    std::snprintf(label, sizeof(label), "%.1f%%", share * 100);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4{.10f, .42f, .43f, 1.f});
+    ImGui::ProgressBar(static_cast<float>(share), {-1, ImGui::GetTextLineHeight()}, label);
+    ImGui::PopStyleColor();
 }
 
 } // namespace
@@ -49,14 +56,22 @@ void Meter::draw(const ArkFrameV1& frame, Backend* backend) {
         return;
     }
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    ui::fitting_window_layout(kWindowSize, display.x >= kWideDisplayWidth ? kWideWindowPosition
-                                                                          : kNarrowWindowPosition);
+    if (display.x >= kSideBySideWidth) {
+        ui::fitting_window_layout({(std::min)(kWindowSize.x, display.x - 516), kWindowSize.y},
+                                  {500, 18});
+    } else {
+        const float height = std::clamp(display.y - 438, 280.f, kWindowSize.y);
+        ui::fitting_window_layout({kWindowSize.x, height}, {18, 422});
+    }
     if (!ImGui::Begin("干员伤害统计##ArkDamageMeter", &session_.window_open)) {
         ImGui::End();
         return;
     }
     draw_status(backend);
     ImGui::Checkbox("显示 DPS", &show_dps_);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth((std::min)(240.f, ImGui::GetContentRegionAvail().x));
+    ImGui::InputTextWithHint("##actor", "筛选干员名称或 ID", actor_filter_, sizeof(actor_filter_));
     const double actual_total = session_.stats.total(true);
     const double calculated_total = session_.stats.total(false);
     ImGui::Text("实际扣血：%.2f    计算伤害：%.2f", actual_total, calculated_total);
@@ -107,21 +122,32 @@ void Meter::draw_status(Backend* backend) {
 
 void Meter::draw_table(double actual_total) {
     constexpr ImGuiTableFlags kTableFlags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
-                                            ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
-    if (!ImGui::BeginTable("damage", kColumnCount, kTableFlags, {0, -kFooterHeight})) {
+                                            ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY |
+                                            ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingStretchProp;
+    const float width = (std::max)(ImGui::GetContentRegionAvail().x, show_dps_ ? 700.f : 610.f);
+    if (!ImGui::BeginTable("damage", kColumnCount, kTableFlags, {0, -kFooterHeight}, width)) {
         return;
     }
-    for (const char* title : {"干员", "伤害类型", "实际扣血", "计算伤害"}) {
-        ImGui::TableSetupColumn(title);
-    }
+    ImGui::TableSetupColumn("干员", ImGuiTableColumnFlags_WidthStretch, 1.8f);
+    ImGui::TableSetupColumn("伤害类型", ImGuiTableColumnFlags_WidthStretch, .9f);
+    ImGui::TableSetupColumn("实际扣血", ImGuiTableColumnFlags_WidthStretch, 1.15f);
+    ImGui::TableSetupColumn("计算伤害", ImGuiTableColumnFlags_WidthStretch, 1.15f);
     ImGui::TableSetupColumn("DPS", show_dps_ ? ImGuiTableColumnFlags_None
-                                           : ImGuiTableColumnFlags_Disabled);
-    ImGui::TableSetupColumn("占比");
+                                           : ImGuiTableColumnFlags_Disabled, 1.f);
+    ImGui::TableSetupColumn("占比", ImGuiTableColumnFlags_WidthStretch, 1.f);
+    ImGui::TableSetupScrollFreeze(1, 1);
     ImGui::TableHeadersRow();
     const double duration = show_dps_ ? session_.stats.duration() : 0;
     const double inverse_duration = duration > 0 ? 1.0 / duration : 0;
 
+    int visible = 0;
     for (const ActorRow* row : sorted_rows()) {
+        const char* label = display_name(session_.actor_names, row->id);
+        if (*actor_filter_ && std::string_view(label).find(actor_filter_) == std::string_view::npos &&
+            row->id.find(actor_filter_) == std::string::npos) {
+            continue;
+        }
+        ++visible;
         const bool has_types = has_typed_damage(*row);
         ImGuiTreeNodeFlags flags =
             ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
@@ -130,8 +156,10 @@ void Meter::draw_table(double actual_total) {
         }
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        const char* label = display_name(session_.actor_names, row->id);
         const bool expanded = ImGui::TreeNodeEx(row->id.c_str(), flags, "%s", label);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s\n%s", label, row->id.c_str());
+        }
         ImGui::TableNextColumn();
         ImGui::TextUnformatted("合计");
         draw_amount_columns(row->actual, row->calculated, actual_total, inverse_duration);
@@ -151,6 +179,10 @@ void Meter::draw_table(double actual_total) {
             draw_amount_columns(amount.actual, amount.calculated, actual_total, inverse_duration);
         }
         ImGui::TreePop();
+    }
+    if (!visible) {
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled(*actor_filter_ ? "无匹配干员" : "暂无伤害");
     }
     ImGui::EndTable();
 }

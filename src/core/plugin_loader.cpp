@@ -149,9 +149,23 @@ bool PluginManager::map_plugin(Plugin& plugin, ArkPluginInitialize& initialize,
         reason = "Plugin query threw";
         return false;
     }
-    if (!info || info->size < sizeof(ArkPluginInfoV1) || info->abi_version != ARK_ABI_VERSION ||
-        info->imgui_version != IMGUI_VERSION_NUM) {
-        reason = "SDK/ImGui ABI version mismatch";
+    if (!info) {
+        reason = "Plugin query returned null";
+        return false;
+    }
+    if (info->size < sizeof(ArkPluginInfoV1)) {
+        reason = "Plugin metadata too small: " + std::to_string(info->size) +
+                 " bytes, minimum " + std::to_string(sizeof(ArkPluginInfoV1));
+        return false;
+    }
+    if (info->abi_version != ARK_ABI_VERSION) {
+        reason = "SDK ABI mismatch: plugin " + std::to_string(info->abi_version) +
+                 ", host " + std::to_string(ARK_ABI_VERSION);
+        return false;
+    }
+    if (info->imgui_version != IMGUI_VERSION_NUM) {
+        reason = "ImGui mismatch: plugin " + std::to_string(info->imgui_version) +
+                 ", host " + std::to_string(IMGUI_VERSION_NUM);
         return false;
     }
     {

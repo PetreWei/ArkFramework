@@ -22,7 +22,8 @@ namespace ark::core {
 // lock while forwarding to the application's own window procedure.
 class Overlay {
 public:
-    explicit Overlay(PluginManager& plugins) : plugins_(plugins) {}
+    explicit Overlay(PluginManager& plugins)
+        : plugins_(plugins), preferences_(plugins.preferences().get()) {}
 
     // Probes the IDXGISwapChain vtable with a throwaway device and installs the
     // Present/ResizeBuffers hooks.
@@ -38,8 +39,6 @@ private:
     using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
     using ResizeBuffersFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT, UINT,
                                                         DXGI_FORMAT, UINT);
-
-    static constexpr int kDefaultUiScaleIndex = 2;
 
     // Hook detours (overlay.cpp).
     static HRESULT STDMETHODCALLTYPE present_detour(IDXGISwapChain* chain, UINT sync_interval,
@@ -68,6 +67,8 @@ private:
     // Plugin manager window and UI scale (overlay_manager_ui.cpp).
     void draw_manager();
     void draw_plugin_entry(const PluginView& plugin);
+    void draw_plugin_list();
+    void draw_logs();
     void apply_ui_scale();
 
     // The hooks and window procedure are free functions from the OS point of
@@ -96,9 +97,14 @@ private:
     bool ready_ = false;
     bool overlay_visible_ = true;
     bool menu_visible_ = true;
+    char plugin_filter_[128]{};
+    char log_filter_[128]{};
+    bool errors_only_ = false;
+    UiPreferences preferences_;
+    int log_filter_level_ = 0;
+    LogSnapshot log_snapshot_;
     bool platform_ready_ = false;
     bool renderer_ready_ = false;
-    int ui_scale_index_ = kDefaultUiScaleIndex;
     std::atomic<bool> stopping_{false};
     std::atomic<bool> rendered_{false};
 };

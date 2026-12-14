@@ -305,6 +305,21 @@ struct UnityInput::Impl {
                 disable();
             }
             if (!drained_.wait_for(lock, kDrainTimeout, [&] { return disabled(); })) {
+                unsigned blocked = 0;
+                unsigned held = 0;
+                for (const auto& state : states_) {
+                    blocked += state.blocked;
+                    held += state.window_held;
+                }
+                lock.unlock();
+                char message[192];
+                std::snprintf(message, sizeof(message),
+                              "Input drain timed out after %lld s (blocked=%u, window-held=%u). "
+                              "Release input and retry after Unity resumes polling.",
+                              static_cast<long long>(kDrainTimeout.count()), blocked, held);
+                if (host_.log) {
+                    host_.log(host_.owner, 3, message);
+                }
                 return false;
             }
         }
@@ -318,6 +333,9 @@ struct UnityInput::Impl {
             } else {
                 complete = false;
             }
+        }
+        if (!complete && host_.log) {
+            host_.log(host_.owner, 3, "Input hook removal incomplete");
         }
         return complete;
     }
