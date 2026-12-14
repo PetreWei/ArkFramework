@@ -1222,10 +1222,81 @@ let live = null,
   sending = false,
   reading = false,
   lastBar = "";
+let meterActive = false,
+  previousMeter = "";
+function damageMeter() {
+  const box = $("meter");
+  box.hidden = false;
+  const m = live?.damage,
+    active = !!(live?.owned || live?.queued);
+  if (active && !meterActive) box.open = true;
+  meterActive = active;
+  $("meterTitle").textContent = t("伤害统计", "Damage meter");
+  const elapsed = m?.elapsed || 0;
+  const rows = [...(m?.rows || [])].sort((a, b) => b.actual - a.actual);
+  const total = rows.reduce((sum, r) => sum + r.actual, 0);
+  const fmt = (value) =>
+    value.toLocaleString(en ? "en-US" : "zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dps = (value) => (elapsed > 0 ? fmt(value / elapsed) : "—");
+  const label = !live?.connected
+    ? t("连接已断开", "Disconnected")
+    : live.queued
+      ? t("等待战斗事件", "Waiting for events")
+      : !m?.available
+        ? active
+          ? t("统计未连接", "Meter unavailable")
+          : t("等待本地战斗", "Waiting for a local battle")
+        : !m.battle
+          ? t("等待战斗事件", "Waiting for events")
+          : m.ended || !active
+            ? t("上次战斗", "Last battle")
+            : t("实时", "Live");
+  $("meterStatus").textContent =
+    label +
+    (m?.partial ? t(" · 部分数据", " · Partial") : "") +
+    (m?.battle
+      ? "  /  " +
+        elapsed.toFixed(2) +
+        " s  /  " +
+        t("总伤害 ", "Total ") +
+        fmt(total) +
+        "  /  " +
+        dps(total) +
+        " DPS"
+      : "");
+  const body = rows.length
+    ? "<table><thead><tr>" +
+      [t("干员", "Operator"), t("实际伤害", "HP damage"), "DPS", t("占比", "Share")]
+        .map((x) => "<th>" + x + "</th>")
+        .join("") +
+      "</tr></thead><tbody>" +
+      rows
+        .map((r) => {
+          const percent = total > 0 ? (100 * r.actual) / total : 0;
+          return (
+            "<tr><td>" +
+            esc(lookup(r.id)?.name || r.id) +
+            "</td><td>" +
+            fmt(r.actual) +
+            "</td><td>" +
+            dps(r.actual) +
+            '</td><td><progress max="100" value="' +
+            percent +
+            '"></progress>' +
+            percent.toFixed(2) +
+            "%</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table>"
+    : "";
+  if (body !== previousMeter) previousMeter = $("meterRows").innerHTML = body;
+}
 function battleBar() {
   const bar = $("battle");
   if (!info?.details) return;
   bar.hidden = false;
+  damageMeter();
   const online = live?.connected;
   const canEnd = online && (live.queued || (live.owned && [1, 2].includes(live.phase)));
   const canSend =
@@ -1314,7 +1385,7 @@ async function pollBattle(initial = false) {
   } finally {
     reading = false;
     battleBar();
-    setTimeout(tick, live?.connected ? 700 : 3000);
+    setTimeout(tick, live?.owned ? 280 : live?.connected ? 700 : 3000);
   }
 }
 function tick() {
