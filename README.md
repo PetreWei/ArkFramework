@@ -3,7 +3,7 @@
 面向 Windows x64 / Unity IL2CPP 游戏的原生插件框架，以及基于它实现的游戏内伤害统计插件。加载器与伤害统计插件当前适配《明日方舟》PC 客户端（`Arknights.exe`）。
 
 - **通用核心** `ArkFramework.dll`：插件动态加载、卸载与热重载，依赖与命名服务，游戏线程任务队列，共享 Dear ImGui 浮层，原生函数钩子及其安全排空。
-- **加载器** `ArkFrameworkLoader.exe`：等待游戏启动后用标准 `LoadLibraryExW` 载入核心，不修改游戏目录。
+- **统一入口** `ArkFramework.exe`：打开游戏工作台或等待游戏启动。不需要脚本、测试宿主或单独启动加载器。
 - **伤害统计** `plugins/damage_meter.dll`：采集战斗伤害事件，按干员和伤害类型统计实际扣血与计算伤害，并导出 CSV。
 
 > 本项目仅供学习与研究。使用第三方工具可能违反游戏的用户协议，由此产生的一切后果由使用者自行承担。
@@ -42,7 +42,8 @@
 ```text
 include/ark/            插件 SDK 头文件（plugin.h、battle.h、imgui_config.h）
 src/core/               核心：插件管理、原生钩子、D3D11 浮层与入口
-src/loader/             外部加载器 ArkFrameworkLoader.exe
+src/app/                日常使用的 ArkFramework.exe
+src/loader/             共用启动逻辑与开发诊断程序 ArkFrameworkLoader.exe
 src/bootstrap/          窗口消息钩子引导 ArkBootstrap.dll（--method window-hook）
 plugins/common/         插件共用的 IL2CPP 运行时、Unity 输入适配与窗口布局
 plugins/damage_meter/   伤害统计插件
@@ -76,6 +77,7 @@ docs/plugin-sdk.md      插件开发文档
 cmake -S . -B build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release --toolchain cmake/zig-toolchain.cmake
 cmake --build build-cmake
 ctest --test-dir build-cmake --output-on-failure
+cmake --install build-cmake --prefix package/ArkFramework
 ```
 
 ## 使用
@@ -83,24 +85,25 @@ ctest --test-dir build-cmake --output-on-failure
 发布目录结构如下，保持文件夹完整即可放在任意位置：
 
 ```text
-ArkFrameworkLoader.exe
-ArkFramework.dll
-ArkImGui.dll
-ArkBootstrap.dll
-plugins\damage_meter.dll
-plugins\workspace.dll
+ArkFramework.exe
+runtime\ArkFramework.dll
+runtime\ArkImGui.dll
+runtime\ArkBootstrap.dll
+runtime\plugins\damage_meter.dll
+runtime\plugins\workspace.dll
 LICENSE
 licenses\
 ```
 
-双击 `ArkFrameworkLoader.exe`：
+双击 **ArkFramework.exe**。已打开的游戏工作台会回到前台，离线测试窗口不参与匹配。使用 Insert 隐藏界面后，请在游戏内再按一次 Insert。
 
-1. 加载器会先检查已就绪的框架会话。需要启动监听或普通权限无法读取会话时，会请求一次 UAC 提权。
-2. 若框架已经运行，重新打开同一目录的加载器即可跟随该进程的新日志，无需重启游戏。重连的控制台在会话结束时退出。若当前游戏尚未加载框架，请保持加载器打开并重启游戏一次。
-3. 检测到游戏后载入核心，加载与启动共限时 120 秒；失败时显示阶段与 Windows 错误码，不对同一进程重试。
-4. 首次载入成功后实时显示 `logs\ArkFramework.log`。保留此窗口，游戏退出后会继续等待下一次启动。更新插件可用「重新加载」，更新核心或共享 ImGui 库需要重启游戏。
+首次使用时按 Windows 提示授权，保留启动状态窗口，再从鹰角启动器启动游戏。若当前游戏尚未加载框架，需要在入口启动后重新启动游戏一次。状态窗口会显示日志，游戏退出后继续等待下一次启动。插件可在工作台重载，更新核心或共享 ImGui 需要重启游戏。
 
-命令行：
+发布版的插件、日志和设置位于 `runtime` 下。开发构建直接使用产物目录。升级旧版时可将自用插件及 `ui-settings.txt` 复制到新运行目录的对应位置。不要用旧版核心覆盖新版本。
+
+### 开发诊断
+
+`ArkFramework.exe --check` 只检查启动文件和桌面会话，不申请提权或启动加载器。返回 0 代表检查通过。以下命令行工具和测试宿主仅随开发构建提供。
 
 ```text
 ArkFrameworkLoader.exe --watch [--method remote-thread|window-hook] [--timeout-seconds N] [--report file.json]

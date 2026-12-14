@@ -2,6 +2,7 @@
 /build/
 /build-*/
 /dist/
+/ArkFramework.exe
 /package/
 /packages/
 *.o

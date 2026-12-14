@@ -90,6 +90,13 @@ target_link_libraries(ArkFramework PRIVATE ArkImGui ark_headers ark_minhook d3d1
 
 add_executable(ArkFrameworkLoader ${ARK_LOADER_SOURCES})
 target_link_libraries(ArkFrameworkLoader PRIVATE ark_headers user32 advapi32 shell32)
+set(ARK_APP_SOURCES ${ARK_LOADER_SOURCES})
+list(FILTER ARK_APP_SOURCES EXCLUDE REGEX "/main\\.cpp$")
+add_executable(ArkFrameworkApp WIN32 src/app/main.cpp ${ARK_APP_SOURCES})
+set_target_properties(ArkFrameworkApp PROPERTIES OUTPUT_NAME ArkFramework PDB_NAME ArkFrameworkApp)
+target_link_libraries(ArkFrameworkApp PRIVATE ark_headers user32 advapi32 shell32)
+ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkApp)
+ark_wide_entry_point(ArkFrameworkApp)
 
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
 target_link_libraries(ArkBootstrap PRIVATE user32)
@@ -111,6 +118,16 @@ ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
 target_link_libraries(damage_meter PRIVATE ark_headers ArkImGui user32)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
+
+# Only the daily entry point and the runtime are distributed. Test hosts,
+# diagnostic utilities and any third-party plugins stay in the build tree.
+install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION .)
+install(FILES "$<TARGET_FILE:ArkFramework>" "$<TARGET_FILE:ArkImGui>"
+  "$<TARGET_FILE:ArkBootstrap>" DESTINATION runtime)
+install(FILES "$<TARGET_FILE:workspace>" "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
+install(FILES LICENSE DESTINATION .)
+install(FILES "${IMGUI_DIR}/LICENSE.txt" DESTINATION licenses RENAME Dear-ImGui.txt)
+install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.txt)
 
 # ---------------------------------------------------------------------------
 # Tests
@@ -169,6 +186,7 @@ if(BUILD_TESTING)
   ark_wide_entry_point(workspace_tests damage_meter_tests lifecycle_tests native_hook_tests)
 
   add_test(NAME workspace_grid COMMAND workspace_tests)
+  add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
   add_test(NAME damage_meter_model COMMAND damage_meter_tests)
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME native_hook_lifetime COMMAND native_hook_tests "${ARK_TEST_DIRECTORY}")

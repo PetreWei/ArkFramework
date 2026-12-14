@@ -260,6 +260,11 @@ if ($Target -eq 'All') {
     New-Executable (Join-Path $Dist 'ArkFrameworkLoader.exe') @(
         Invoke-CompileAll @(Get-Sources 'src\loader')) @('-luser32', '-ladvapi32', '-lshell32')
 
+    $appSources = @(Get-Sources 'src\loader' | Where-Object { (Split-Path $_ -Leaf) -ne 'main.cpp' })
+    New-Executable (Join-Path $Dist 'ArkFramework.exe') @(
+        Invoke-CompileAll ($appSources + @('src\app\main.cpp'))) @(
+        '-luser32', '-ladvapi32', '-lshell32', '-Wl,--subsystem,windows')
+
     # The bootstrap is plain C; link it with the C driver so no C++ runtime is pulled in.
     $bootstrap = Join-Path $Dist 'ArkBootstrap.dll'
     $bootstrapObjects = @(Invoke-CompileAll @(Get-Sources 'src\bootstrap' '*.c'))

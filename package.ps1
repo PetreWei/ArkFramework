@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Runs build.ps1 -Target All -Release (including the automated tests unless -SkipTests is
-    given) and copies the loader, core, shared ImGui, bootstrap, plugins and licenses into
+    given) and copies the app, core, shared ImGui, bootstrap, plugins and licenses into
     <OutputDirectory>\ArkFramework. Nothing is installed into the game directory.
 
 .PARAMETER OutputDirectory
@@ -35,17 +35,17 @@ $Release = Join-Path $Output 'ArkFramework'
 if (Test-Path -LiteralPath $Output) {
     Remove-Item -LiteralPath $Output -Recurse -Force
 }
-foreach ($directory in @($Release, (Join-Path $Release 'plugins'), (Join-Path $Release 'licenses'))) {
+foreach ($directory in @($Release, (Join-Path $Release 'runtime\plugins'), (Join-Path $Release 'licenses'))) {
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 
 $Files = [ordered]@{
-    'ArkFrameworkLoader.exe'   = Join-Path $Dist 'ArkFrameworkLoader.exe'
-    'ArkFramework.dll'         = Join-Path $Dist 'ArkFramework.dll'
-    'ArkImGui.dll'             = Join-Path $Dist 'ArkImGui.dll'
-    'ArkBootstrap.dll'         = Join-Path $Dist 'ArkBootstrap.dll'
-    'plugins\damage_meter.dll' = Join-Path $Dist 'plugins\damage_meter.dll'
-    'plugins\workspace.dll' = Join-Path $Dist 'plugins\workspace.dll'
+    'ArkFramework.exe'                 = Join-Path $Dist 'ArkFramework.exe'
+    'runtime\ArkFramework.dll'         = Join-Path $Dist 'ArkFramework.dll'
+    'runtime\ArkImGui.dll'             = Join-Path $Dist 'ArkImGui.dll'
+    'runtime\ArkBootstrap.dll'         = Join-Path $Dist 'ArkBootstrap.dll'
+    'runtime\plugins\damage_meter.dll' = Join-Path $Dist 'plugins\damage_meter.dll'
+    'runtime\plugins\workspace.dll'    = Join-Path $Dist 'plugins\workspace.dll'
     'LICENSE'                  = Join-Path $Root 'LICENSE'
     'licenses\Dear-ImGui.txt'  = Join-Path $Root 'third_party\imgui-1.91.9b\LICENSE.txt'
     'licenses\MinHook.txt'     = Join-Path $Root 'third_party\minhook-1.3.4\LICENSE.txt'
@@ -57,6 +57,15 @@ foreach ($entry in $Files.GetEnumerator()) {
     Copy-Item -LiteralPath $entry.Value -Destination (Join-Path $Release $entry.Key)
 }
 
+$entry = Join-Path $Release 'ArkFramework.exe'
+$executables = @(Get-ChildItem -LiteralPath $Release -Recurse -File -Filter '*.exe')
+if ($executables.Count -ne 1 -or $executables[0].FullName -ne $entry) {
+    throw 'The release must contain only the unified entry executable.'
+}
+$check = Start-Process -FilePath $entry -ArgumentList '--check' -WindowStyle Hidden -Wait -PassThru
+if ($check.ExitCode -ne 0) {
+    throw "Entry point check failed with code $($check.ExitCode)"
+}
 Write-Output "Release ready: $Release"
 Get-ChildItem -LiteralPath $Release -Recurse -File |
     Select-Object @{ Name = 'Path'; Expression = { $_.FullName.Substring($Release.Length + 1) } }, Length |
