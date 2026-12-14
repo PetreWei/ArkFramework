@@ -143,17 +143,58 @@ $("stop").onclick = async () => {
     status();
   }
 };
+let category = "",
+  squadPanel = false,
+  showLabels = true;
+const categories = {
+  MAIN: ["主线", "Main"],
+  SUB: ["支线", "Side"],
+  ACTIVITY: ["活动", "Events"],
+  DAILY: ["资源", "Supplies"],
+  CAMPAIGN: ["剿灭", "Annihilation"],
+  CLIMB_TOWER: ["保全派驻", "SSS"],
+  GUIDE: ["教学", "Tutorial"],
+};
+function coordName(row, col) {
+  let label = "";
+  for (let n = row + 1; n; n = Math.floor((n - 1) / 26))
+    label = String.fromCharCode(65 + ((n - 1) % 26)) + label;
+  return label + (Number(col) + 1);
+}
 function pick() {
   const dialog = $("picker");
   dialog.innerHTML =
     '<div class="flex"><input type="search" id="search" placeholder="' +
     t("关卡名称、编号或 ID", "Name, code or ID") +
-    '"><button id="close">✕</button></div><div id="results"></div>';
+    '"><button id="close">✕</button></div><div id="categories"></div><div id="results"></div>';
   const input = $("search"),
     results = $("results");
+  const counts = new Map([["", stages.length]]);
+  for (const e of stages) counts.set(e.category, (counts.get(e.category) || 0) + 1);
+  for (const id of [
+    "",
+    ...Object.keys(categories),
+    ...Array.from(counts.keys()).filter((id) => id && !categories[id]),
+  ]) {
+    if (!counts.has(id)) continue;
+    const b = document.createElement("button");
+    b.textContent =
+      (id ? (categories[id] ? t(...categories[id]) : id) : t("全部", "All")) + " · " + counts.get(id);
+    b.setAttribute("aria-pressed", id === category);
+    b.onclick = () => {
+      category = id;
+      for (const btn of $("categories").children) btn.setAttribute("aria-pressed", btn === b);
+      search();
+    };
+    $("categories").append(b);
+  }
   function search() {
     const q = input.value.trim().toLowerCase();
-    const rows = stages.filter((e) => [e.name, e.code, e.id].some((x) => x.toLowerCase().includes(q)));
+    const rows = stages.filter(
+      (e) =>
+        (!category || category === e.category) &&
+        [e.name, e.code, e.id].some((x) => x.toLowerCase().includes(q)),
+    );
     if (q) rows.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
     results.scrollTop = 0;
     results.replaceChildren();
@@ -245,7 +286,7 @@ function stage() {
     "beforeend",
     '<div class="layout"><section><div class="head"><h2>' +
       t("战术地图", "Tactical map") +
-      '</h2><div class="controls"><button id="route"></button><button id="minus">−</button><button id="fit"></button><button id="plus">+</button></div></div><div id="field"></div><div class="legend">' +
+      '</h2><div class="controls"><button id="coords"></button><button id="route"></button><button id="minus">−</button><button id="fit"></button><button id="plus">+</button></div></div><div id="field"></div><div class="legend">' +
       [
         ["#ff7565", t("入口", "Entry")],
         ["#61adff", t("目标点", "Goal")],
@@ -254,8 +295,32 @@ function stage() {
       ]
         .map(([c, n]) => '<span><i style="background:' + c + '"></i>' + n + "</span>")
         .join("") +
-      '<span id="coord"></span></div></section><section id="enemies"></section></div><section id="timeline"></section>',
+      '<span id="coord"></span></div></section><section id="side"><div id="switches"></div><div id="enemies"></div><div id="dock"></div></section></div><section id="timeline"></section>',
   );
+  const toggle = () => {
+    $("enemies").hidden = squadPanel;
+    $("dock").hidden = !squadPanel;
+    $("switches").innerHTML =
+      '<button id="showEnemies">' +
+      t("敌人情报", "Enemies") +
+      " · " +
+      d.enemies.length +
+      '</button><button id="showSquad">' +
+      t("编队", "Squad") +
+      ' <span id="badge">' +
+      team.length +
+      "/12</span></button>";
+    for (const id of ["showEnemies", "showSquad"]) {
+      const squad = id === "showSquad";
+      $(id).setAttribute("aria-pressed", squad === squadPanel);
+      $(id).onclick = () => {
+        squadPanel = squad;
+        toggle();
+      };
+    }
+    if (squadPanel && !$("slots")) roster($("dock"));
+  };
+  toggle();
   enemies();
   timeline();
   map();
@@ -281,6 +346,7 @@ function map() {
     " " +
     (H + 32) +
     '"><defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#ffffff28" stroke-width="2"/></pattern></defs><g id="grid">';
+  let labels = "";
   d.cells.forEach((row, y) =>
     row.forEach((c, x) => {
       const entry = c.key.startsWith("tile_start") || c.key === "tile_flystart",
@@ -313,6 +379,8 @@ function map() {
           '" fill="none" stroke="' +
           stroke +
           '" stroke-width="3"/>';
+      if (showLabels && !entry && !goal)
+        labels += `<text class="cellLabel" x="${x * 50 + 4}" y="${y * 50 + 13}">${coordName(rows - 1 - y, x)}</text>`;
       svg += '<rect width="48" height="48" fill="transparent"/></g>';
     }),
   );
@@ -330,7 +398,13 @@ function map() {
         .join("") +
       "</g>";
   }
-  f.innerHTML = svg + "</g></svg>";
+  f.innerHTML = svg + labels + "</g></svg>";
+  $("coords").textContent = t("坐标", "Grid");
+  $("coords").setAttribute("aria-pressed", showLabels);
+  $("coords").onclick = () => {
+    showLabels = !showLabels;
+    map();
+  };
   function transform() {
     zoom = Math.min(4, Math.max(1, zoom));
     dx = Math.max((-W * zoom) / 2, Math.min((W * zoom) / 2, dx));
@@ -371,7 +445,15 @@ function map() {
     const { x, y } = tile.dataset,
       c = d.cells[y][x];
     $("coord").textContent =
-      "(" + x + ", " + (rows - 1 - y) + ")  " + c.key.replace("tile_", "") + " · " + c.terrain;
+      coordName(rows - 1 - y, x) +
+      "  (" +
+      x +
+      ", " +
+      (rows - 1 - y) +
+      ")  " +
+      c.key.replace("tile_", "") +
+      " · " +
+      c.terrain;
   }
   let drag;
   f.onpointerdown = (e) => {
@@ -419,14 +501,10 @@ function enemies() {
   const box = $("enemies"),
     scroll = box.querySelector(".table")?.scrollTop || 0;
   box.innerHTML =
-    '<div class="head"><h2>' +
-    t("敌人情报", "Enemies") +
-    " · " +
-    d.enemies.length +
-    '</h2><button id="all">' +
+    '<div class="table"><div class="line labels"><button id="all">' +
     t("全部敌人", "All enemies") +
-    '</button></div><div class="table"><div class="line labels">' +
-    t("敌人,生命,攻击,防御,数量", "Enemy,HP,ATK,DEF,Qty")
+    "</button>" +
+    t("生命,攻击,防御,数量", "HP,ATK,DEF,Qty")
       .split(",")
       .map((x) => "<span>" + x + "</span>")
       .join("") +
@@ -622,7 +700,8 @@ function drag(b, id) {
 function slots() {
   const list = $("slots");
   list.replaceChildren();
-  $("total").textContent = team.length + " / 12";
+  if ($("badge")) $("badge").textContent = team.length + "/12";
+  if ($("total")) $("total").textContent = team.length + " / 12";
   for (let i = 0; i < 12; i++) {
     const b = document.createElement("div"),
       id = team[i];
@@ -686,7 +765,10 @@ function cards() {
       (!stars || o.rarity === +stars) &&
       [o.id, o.name, o.code].some((x) => x.toLowerCase().includes(search.trim().toLowerCase())),
   );
+  if ($("quick"))
+    for (const btn of $("quick").children) btn.setAttribute("aria-pressed", btn.dataset.role === profession);
   const list = $("cards");
+  list.scrollTop = 0;
   list.replaceChildren();
   $("pages").textContent =
     matches.length + " · " + (matches.length ? page + 1 : 0) + " / " + Math.ceil(matches.length / 24);
@@ -701,7 +783,7 @@ function cards() {
       ["", "#ccc", "#a6df72", "#61bbfa", "#ceacff", "#ffcf73", "#ff9756"][o.rarity],
     );
     b.innerHTML =
-      '<img data-large data-id="' +
+      (mode === "stage" ? '<img data-id="' : '<img data-large data-id="') +
       esc(o.id) +
       '" alt=""><b>' +
       (index >= 0 ? "✓ " + (index + 1) : o.rarity + " ★") +
@@ -725,8 +807,8 @@ function cards() {
   }
   pictures(list);
 }
-function roster() {
-  $("app").innerHTML =
+function roster(target = $("app")) {
+  target.innerHTML =
     '<div class="title"><h1>' +
     t("本地编队", "Local squad") +
     '</h1><div class="flex"><button id="import">' +
@@ -758,6 +840,23 @@ function roster() {
       "Tab only. Export JSON before closing. Game and desktop squads stay unchanged.",
     ) +
     "</footer>";
+  if (target.id === "dock") {
+    target.querySelector(".title").remove();
+    target.querySelector(".head").remove();
+    const quick = document.createElement("div");
+    quick.id = "quick";
+    target.querySelector(".bar").before(quick);
+    for (const [id, names] of Object.entries(roles)) {
+      const b = document.createElement("button");
+      b.textContent = t(...names);
+      b.dataset.role = id;
+      b.onclick = () => {
+        $("role").value = profession === id ? "" : id;
+        $("role").onchange();
+      };
+      quick.append(b);
+    }
+  }
   $("query").value = search;
   $("role").value = profession;
   $("stars").value = stars;
@@ -779,6 +878,11 @@ function roster() {
     page++;
     cards();
   };
+  if (target.id === "dock") {
+    slots();
+    cards();
+    return;
+  }
   $("clear").onclick = () => {
     if (confirm(t("清空当前编队？", "Clear squad?"))) {
       team = [];
