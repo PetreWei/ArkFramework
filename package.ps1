@@ -45,6 +45,7 @@ $Files = [ordered]@{
     'ArkImGui.dll'             = Join-Path $Dist 'ArkImGui.dll'
     'ArkBootstrap.dll'         = Join-Path $Dist 'ArkBootstrap.dll'
     'plugins\damage_meter.dll' = Join-Path $Dist 'plugins\damage_meter.dll'
+    'plugins\workspace.dll' = Join-Path $Dist 'plugins\workspace.dll'
     'LICENSE'                  = Join-Path $Root 'LICENSE'
     'licenses\Dear-ImGui.txt'  = Join-Path $Root 'third_party\imgui-1.91.9b\LICENSE.txt'
     'licenses\MinHook.txt'     = Join-Path $Root 'third_party\minhook-1.3.4\LICENSE.txt'

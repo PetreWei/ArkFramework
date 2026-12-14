@@ -141,10 +141,11 @@ void Overlay::draw_manager() {
                     plugins_.preferences().update(preferences_);
                 }
                 bool reload = plugins_.auto_reload.load();
-                if (ImGui::Checkbox("文件变化时热重载", &reload)) {
+                ImGui::TextWrapped("工作台布局更新后自动重载。");
+                if (ImGui::Checkbox("其他插件更新时也热重载", &reload)) {
                     plugins_.auto_reload = reload;
                 }
-                ImGui::TextDisabled("热重载仅在本次运行期间生效");
+                ImGui::TextDisabled("其他插件的设置仅本次有效");
                 ImGui::Separator();
                 ImGui::TextDisabled("Insert   显示或隐藏全部插件界面");
                 ImGui::EndTabItem();

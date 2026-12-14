@@ -9,6 +9,7 @@
       Tests   Builds and runs the automated tests only.
       Plugin  Rebuilds the plugins only; requires a previous All build in the same
               dist directory.
+      Workspace  Rebuilds and publishes only the desktop layout plugin.
 
     Objects are rebuilt when their source, any project header or this script changes.
 
@@ -24,7 +25,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Tests', 'Plugin')]
+    [ValidateSet('All', 'Tests', 'Plugin', 'Workspace')]
     [string]$Target = 'All',
     [string]$DistDirectory = 'dist',
     [switch]$Release,
@@ -256,6 +257,19 @@ if ($Target -eq 'All') {
 }
 
 if ($Target -ne 'Tests') {
+    $workspaceObjects = @(Invoke-CompileAll @(Get-Sources 'plugins\workspace'))
+    # Link outside plugins so the directory watcher only sees a complete DLL.
+    $staged = Join-Path $Dist 'workspace.dll'
+    $published = Join-Path $PluginDirectory 'workspace.dll'
+    New-SharedLibrary $staged $workspaceObjects @($ImGuiImportLibrary)
+    if ([IO.File]::Exists($published)) {
+        [IO.File]::Replace($staged, $published, "$published.bak")
+    } else {
+        [IO.File]::Move($staged, $published)
+    }
+}
+
+if ($Target -eq 'All' -or $Target -eq 'Plugin') {
     $damageMeterObjects = Invoke-CompileAll (@(Get-Sources 'plugins\damage_meter') +
         @(Get-Sources 'plugins\common'))
     New-SharedLibrary (Join-Path $PluginDirectory 'damage_meter.dll') $damageMeterObjects @(

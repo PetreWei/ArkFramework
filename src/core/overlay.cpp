@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <MinHook.h>
+#include <ark/workspace.h>
 #include <backends/imgui_impl_dx11.h>
 #include <backends/imgui_impl_win32.h>
 #include <imgui.h>
@@ -202,21 +203,38 @@ void Overlay::draw_frame(IDXGISwapChain* chain) {
     plugins_.dispatch(CallbackKind::Frame, frame, &frame_leases);
     const bool visible = overlay_visible_ && (!desktop_ || !IsIconic(desktop_));
     if (visible) {
-        if (desktop_) {
-            menu_visible_ = true;
-            layout_.begin();
-        }
-        try {
+        auto draw = [&] {
             draw_manager();
             plugins_.dispatch(CallbackKind::Draw, frame, &frame_leases);
-        } catch (...) {
-            if (desktop_) {
-                layout_.end();
-            }
-            throw;
-        }
+        };
+        bool drawn = false;
         if (desktop_) {
-            layout_.end();
+            menu_visible_ = true;
+            struct DrawContext {
+                decltype(draw)& panels;
+                bool& drawn;
+            } context{draw, drawn};
+            // Keep the layout DLL leased across all Begin calls. Never cache its
+            // callbacks across frames, even when panel construction throws.
+            plugins_.with_external_service(
+                kWorkspaceService, kWorkspaceAbi, sizeof(ArkWorkspaceV1),
+                [](const void* table, void* data) {
+                    const auto& service = *static_cast<const ArkWorkspaceV1*>(table);
+                    auto& context = *static_cast<DrawContext*>(data);
+                    if (!service.begin || !service.end) {
+                        return;
+                    }
+                    struct ResetPlacement {
+                        ~ResetPlacement() { ArkSetWindowPlacement(nullptr, nullptr); }
+                    } reset;
+                    service.begin();
+                    context.drawn = true;
+                    context.panels();
+                    service.end();
+                }, &context);
+        }
+        if (!drawn) {
+            draw();
         }
         if (!desktop_ && !plugins_.test_host() && !plugins_.input_protected()) {
             draw_input_warning();

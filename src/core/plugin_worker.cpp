@@ -67,7 +67,7 @@ void PluginManager::run() {
         if (!preferences_.flush()) {
             log(kLogWarning, "Could not save ui-settings.txt");
         }
-        if (auto_reload && std::chrono::steady_clock::now() >= watch.next_scan) {
+        if (std::chrono::steady_clock::now() >= watch.next_scan) {
             poll_plugin_directory(watch);
         }
         std::this_thread::sleep_for(kWorkerPollInterval);
@@ -150,15 +150,38 @@ size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, 
 
 void PluginManager::poll_plugin_directory(DirectoryWatch& watch) {
     watch.next_scan = std::chrono::steady_clock::now() + kDirectoryScanInterval;
+    const bool all = auto_reload.load();
     std::map<std::string, DirectoryWatch::Stamp> current;
     std::error_code error;
-    for (auto& file : std::filesystem::directory_iterator(root_ / "plugins", error)) {
-        if (!file.is_regular_file() || !is_leaf_dll(file.path().filename())) {
+    const auto directory = root_ / "plugins";
+    // A layout-only rebuild must not restart capture or other active plugins.
+    // Never interpret an incomplete directory scan as a deletion.
+    for (std::filesystem::directory_iterator it(directory, error), end;
+         !error && it != end; it.increment(error)) {
+        const auto leaf = it->path().filename();
+        if (!is_leaf_dll(leaf) || (!all && path_key(leaf) != L"workspace.dll")) {
             continue;
         }
-        const auto name = to_utf8(file.path().filename());
-        const DirectoryWatch::Stamp stamp{file.last_write_time(), file.file_size()};
-        current[name] = stamp;
+        if (!it->is_regular_file(error)) {
+            if (error) {
+                return;
+            }
+            continue;
+        }
+        const auto time = it->last_write_time(error);
+        if (error) {
+            return;
+        }
+        const auto size = it->file_size(error);
+        if (error) {
+            return;
+        }
+        current[to_utf8(leaf)] = {time, size};
+    }
+    if (error) {
+        return;
+    }
+    for (const auto& [name, stamp] : current) {
         if (!watch.seen.contains(name)) {
             watch.seen[name] = stamp;
             request("load", name);
@@ -170,14 +193,17 @@ void PluginManager::poll_plugin_directory(DirectoryWatch& watch) {
             } else {
                 watch.pending[name] = stamp;
             }
+        } else {
+            watch.pending.erase(name);
         }
     }
     for (auto& [name, stamp] : watch.seen) {
-        if (!current.contains(name)) {
+        if (!current.contains(name) && (all || path_key(from_utf8(name)) == L"workspace.dll")) {
             request("unload", name);
         }
     }
     std::erase_if(watch.seen, [&](const auto& item) { return !current.contains(item.first); });
+    std::erase_if(watch.pending, [&](const auto& item) { return !current.contains(item.first); });
 }
 
 } // namespace ark::core

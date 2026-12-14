@@ -4,7 +4,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-namespace ark::core {
+namespace ark::workspace {
 namespace {
 constexpr float gap = 10.f;
 constexpr float nav_height = 48.f;
@@ -105,4 +105,4 @@ void WorkspaceLayout::end() {
         selected_ = pages_.empty() ? 0 : pages_.front().id;
     }
 }
-} // namespace ark::core
+} // namespace ark::workspace

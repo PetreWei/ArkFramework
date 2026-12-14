@@ -9,7 +9,6 @@
 #include <mutex>
 
 #include "plugin_manager.h"
-#include "overlay_layout.h"
 
 struct ImGuiContext;
 
@@ -111,7 +110,6 @@ private:
     bool ready_ = false;
     bool overlay_visible_ = true;
     bool menu_visible_ = true;
-    WorkspaceLayout layout_;
     char plugin_filter_[128]{};
     char log_filter_[128]{};
     bool errors_only_ = false;

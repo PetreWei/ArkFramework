@@ -18,10 +18,10 @@
 - 工作台跟随游戏渲染帧更新。若游戏最小化或在后台停止渲染，工作台也会暂停刷新。建议双屏时保持游戏窗口可见。
 - 「插件」页可按名称或文件名搜索、只看异常、复制错误信息，也可扫描目录、加载、卸载和重新加载插件。版本不兼容时会列出插件和宿主各自的 SDK 或 ImGui 版本号。
 - 「日志」页可按级别和关键词筛选最近 256 条记录、跟随最新记录或复制筛选结果。分享日志前请检查其中的本地路径和其他个人信息。
-- 可开启“文件变化时热重载”；插件以影子副本加载，可直接覆盖重编的 DLL。
+- 工作台布局由 `plugins/workspace.dll` 提供。框架运行期间会自动重载更新后的布局。布局插件暂时不可用时，管理器和各插件仍能独立绘制。
 - 依赖链整体预检、按依赖顺序停止与恢复；提供方仍有消费者时拒绝单独卸载。
 - 卸载前排空回调、任务、当前 ImGui 帧与原生钩子调用；超时或清理失败时保留 DLL，不强制释放仍在执行的代码。
-- 「设置」页可调整 UI 缩放（50%–200%），只影响插件界面。界面缩放和「跟随最新」保存在核心目录下的 `ui-settings.txt` 中。文件缺失或无效时使用默认值。热重载每次启动时默认关闭。
+- 「设置」页可调整 UI 缩放（50%–200%），只影响插件界面。界面缩放和「跟随最新」保存在核心目录下的 `ui-settings.txt` 中。文件缺失或无效时使用默认值。其他插件的自动重载默认关闭，可在「设置」中按会话开启。
 - 日志、缓存与导出均位于核心所在目录下的 `logs`、`cache`、`exports`。
 
 **伤害统计**
@@ -43,6 +43,7 @@ src/loader/             外部加载器 ArkFrameworkLoader.exe
 src/bootstrap/          窗口消息钩子引导 ArkBootstrap.dll（--method window-hook）
 plugins/common/         插件共用的 IL2CPP 运行时、Unity 输入适配与窗口布局
 plugins/damage_meter/   伤害统计插件
+plugins/workspace/      可单独重载的工作台布局和页面导航
 tests/                  单元测试、生命周期与原生钩子测试、测试夹具、D3D11 测试宿主
 third_party/            Dear ImGui 1.91.9b、MinHook 1.3.4
 cmake/                  CMake 的 Zig 工具链文件
@@ -57,11 +58,14 @@ docs/plugin-sdk.md      插件开发文档
 .\build.ps1                 # 运行测试并构建全部组件到 dist\
 .\build.ps1 -Target Tests   # 仅构建并运行自动测试
 .\build.ps1 -Target Plugin  # 仅重编插件（需先完成一次完整构建）
+.\build.ps1 -Target Workspace  # 仅更新工作台布局，保留伤害统计和其他插件
 .\build.ps1 -Release        # 无调试信息的发布构建，中间文件位于 build\release
 .\package.ps1               # 发布构建 + 全部测试，生成 package\ArkFramework
 ```
 
 核心运行中时 `ArkFramework.dll` 与 `ArkImGui.dll` 无法覆盖，可用 `-DistDirectory <目录>` 构建到其他目录；插件可直接覆盖后热重载。
+
+开发时先完整构建一次，再从该目录启动。修改布局后运行 `.\build.ps1 -Target Workspace`，自定义目录需追加原来的 `-DistDirectory` 参数。脚本在插件目录外完成链接后替换文件，保留上一份 `plugins/workspace.dll.bak`。在独立窗口可见时，日志出现 `Workspace layout active` 表示新布局已开始绘制。重新加载布局会重建页面导航，不会主动重载伤害统计。升级旧版核心或更新共享 ImGui 库仍需重启一次游戏。
 
 也可使用 CMake 3.22+ 与 Ninja。`cmake/zig-toolchain.cmake` 使用 Zig 自带的 Clang（`x86_64-windows-gnu`），该配置已验证可构建并通过全部 CTest；MSVC 尚未验证。
 
@@ -81,6 +85,7 @@ ArkFramework.dll
 ArkImGui.dll
 ArkBootstrap.dll
 plugins\damage_meter.dll
+plugins\workspace.dll
 LICENSE
 licenses\
 ```

@@ -103,6 +103,10 @@ ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 
 # ---------------------------------------------------------------------------
 # Plugins
+add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp)
+target_link_libraries(workspace PRIVATE ark_headers ArkImGui)
+ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
+
 # ---------------------------------------------------------------------------
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
 target_link_libraries(damage_meter PRIVATE ark_headers ArkImGui user32)

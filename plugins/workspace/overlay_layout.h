@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace ark::core {
+namespace ark::workspace {
 
 class WorkspaceLayout {
 public:
@@ -25,4 +25,4 @@ private:
     float top_ = 0;
 };
 
-} // namespace ark::core
+} // namespace ark::workspace
