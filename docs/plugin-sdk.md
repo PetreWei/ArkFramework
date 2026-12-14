@@ -116,3 +116,22 @@ ARK_EXPORT bool ark_plugin_shutdown() {
 - `il2cpp_runtime.*`：IL2CPP 反射与托管调用辅助。只在已附加的线程上调用托管方法，持有所需 GC 根，并按**方法声明类型**决定是否拆箱接收者（值类型继承的 `System.Enum` / `System.Object` 方法仍需装箱接收者）。
 - `unity_input.*`：Unity 原生输入轮询适配，配合 `ArkInputAdapterV1` 使用。
 - `window_layout.h`：按当前显示区域约束窗口初始大小与位置。
+
+## 工作台资源服务
+
+工作台 1.3.0 提供 `ark.resources` v1。使用 `include/ark/resources.h`，在消费者依赖中声明 `workspace.dll` 并通过 `require_service` 获取 `ArkResourcesV1`。服务表和 context 只在依赖有效期间使用。返回的条目和 PNG 副本由调用方持有。
+
+从仓库根目录运行以下命令，按实际部署位置调整输出目录。Python 3.9+ 只用于生成索引。
+
+```sh
+python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata --output build-640/dist/resource-index.tsv
+```
+
+把生成的 `resource-index.tsv` 与核心 DLL 放在同一目录，重新加载工作台即可刷新。工作台从该目录逐级向上查找 `ArknightsGameResource/avatar`，最多检查六层。缺少索引时条目数为零，缺少图片时仍可浏览文本。
+
+- 用 `stage`、`character` 按完整 ID 查找。普通和突袭关卡可能共用编号。
+- 用 `stage_at`、`character_at` 从下标 0 遍历当前快照。不要跨重载保存下标。
+- 调用 `avatar(context, id, nullptr, 0)` 获取 PNG 大小。返回 0 表示无可用图片。分配缓冲区后再次调用并检查返回长度。服务缓存最近的 24 张图片，单张不超过 512 KiB。
+- 资源库在独立窗口右上角，可按名称、ID、编号或职业查找。预览仅解码选中项。
+
+核心更新后，插件管理器会显示手动重载的请求编号和结果。处理过程中会禁用冲突操作。替换磁盘上的核心 DLL 后，已启动的进程仍使用此前加载的内核。

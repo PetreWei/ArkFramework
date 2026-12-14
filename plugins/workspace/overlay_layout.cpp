@@ -18,6 +18,10 @@ struct Tint {
     ImVec4 value;
 };
 constexpr Tint palette[] = {
+    {ImGuiCol_Text,           {.91f, .94f, .97f, 1.f}},
+    {ImGuiCol_PopupBg,        {.075f, .11f, .15f, 1.f}},
+    {ImGuiCol_TableRowBgAlt,  {.46f, .74f, .9f, .044f}},
+    {ImGuiCol_Separator,      {.18f, .25f, .30f, 1.f}},
     {ImGuiCol_WindowBg,       {.065f, .085f, .11f, 1.f}},
     {ImGuiCol_ChildBg,        {.045f, .062f, .084f, 1.f}},
     {ImGuiCol_TitleBg,        {.09f, .135f, .17f, 1.f}},
@@ -49,11 +53,17 @@ void rectangle(Rect r) {
     ImGui::SetNextWindowCollapsed(false);
 }
 
-bool toggle(const char* label, bool enabled) {
-    if (enabled) ImGui::PushStyleColor(ImGuiCol_Button, {.10f, .34f, .35f, 1.f});
+float button_width(const char* label) {
+    return ImGui::CalcTextSize(label, nullptr, true).x + 2 * ImGui::GetStyle().FramePadding.x;
+}
+
+bool toggle(const char* label, bool enabled, const char* hint) {
+    ImGui::PushStyleColor(ImGuiCol_Button, enabled ? ImVec4{.10f, .24f, .27f, 1.f}
+                                                   : ImVec4{.12f, .16f, .20f, 1.f});
+    if (enabled) ImGui::PushStyleColor(ImGuiCol_Text, {.53f, .95f, .88f, 1.f});
     const bool clicked = ImGui::Button(label);
-    if (enabled) ImGui::PopStyleColor();
-    ImGui::SameLine();
+    ImGui::PopStyleColor(enabled ? 2 : 1);
+    ImGui::SetItemTooltip("%s  ·  %s", hint, enabled ? "已开启" : "已关闭");
     return clicked;
 }
 } // namespace
@@ -63,19 +73,108 @@ bool WorkspaceLayout::tab(Kind kind) const {
     return kind != Kind::Meter || !grid_.split;
 }
 
-void WorkspaceLayout::draw_tabs() {
-    if (!ImGui::BeginTabBar("##pages", ImGuiTabBarFlags_FittingPolicyScroll |
-                                       ImGuiTabBarFlags_TabListPopupButton)) return;
+void WorkspaceLayout::draw_tabs(float width) {
+    float total = 0;
+    const char* preview = "选择面板";
     for (const auto& page : pages_) {
         if (!tab(page.kind)) continue;
-        const auto flags = page.id == pending_ ? ImGuiTabItemFlags_SetSelected : 0;
-        if (ImGui::BeginTabItem(page.label.c_str(), nullptr, flags)) {
-            selected_ = page.id;
-            ImGui::EndTabItem();
+        if (page.id == pending_) selected_ = page.id;
+        if (page.id == selected_) preview = page.label.c_str();
+        total += button_width(page.label.c_str()) + ImGui::GetStyle().ItemSpacing.x;
+    }
+    pending_ = 0;
+    if (!total) {
+        ImGui::Dummy({1, ImGui::GetFrameHeight()});
+        return;
+    }
+    if (total > width) {
+        const std::string title(preview, ImGui::FindRenderedTextEnd(preview));
+        ImGui::SetNextItemWidth((std::max)(width, ImGui::GetFrameHeight()));
+        if (ImGui::BeginCombo("##pages", title.c_str())) {
+            for (const auto& page : pages_) {
+                if (!tab(page.kind)) continue;
+                if (ImGui::Selectable(page.label.c_str(), selected_ == page.id)) selected_ = page.id;
+                if (page.id == selected_) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        return;
+    }
+    bool first = true;
+    for (const auto& page : pages_) {
+        if (!tab(page.kind)) continue;
+        if (!first) ImGui::SameLine();
+        first = false;
+        const bool active = selected_ == page.id;
+        ImGui::PushStyleColor(ImGuiCol_Button, active ? ImVec4{.10f, .27f, .30f, 1.f}
+                                                     : ImVec4{0.f, 0.f, 0.f, 0.f});
+        if (ImGui::Button(page.label.c_str())) selected_ = page.id;
+        ImGui::PopStyleColor();
+        if (active) {
+            const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRectFilled({lo.x + 6, hi.y - 2}, {hi.x - 6, hi.y},
+                                                       IM_COL32(91, 224, 204, 255), 1);
         }
     }
-    ImGui::EndTabBar();
-    pending_ = 0;
+}
+
+void WorkspaceLayout::draw_navigation(bool can_pin) {
+    const auto size = ImGui::GetIO().DisplaySize;
+    const bool can_sidebar = can_show_sidebar(size.x, size.y);
+    const bool waves = !waves_.stages.empty();
+    const float space = ImGui::GetStyle().ItemSpacing.x;
+    const float available = ImGui::GetContentRegionAvail().x;
+    const float layout_width = button_width("布局") + space;
+    const float controls = (can_sidebar ? button_width("侧栏") + space : 0) +
+                           (can_pin ? button_width("固定统计") + space : 0) +
+                           button_width("光标") + space;
+    const float extras = (waves ? button_width("出兵表") + space : 0) +
+                         (tools_ ? button_width("资源库") + space : 0);
+    const bool compact = available - controls - extras < ImGui::GetFontSize() * 21;
+    const float tools = (compact ? layout_width : controls) + extras;
+    const float left = ImGui::GetCursorPosX();
+    const float tabs = available - tools;
+    const bool show_status = !status_.empty() &&
+                             tabs > ImGui::GetFontSize() * 26 + ImGui::CalcTextSize(status_.c_str()).x;
+    const float reserved = show_status ? ImGui::CalcTextSize(status_.c_str()).x + 24 : 0;
+    if (tabs >= ImGui::GetFrameHeight()) {
+        draw_tabs(tabs - reserved);
+        if (show_status) {
+            ImGui::SameLine(left + tabs - reserved + 8);
+            ImGui::TextDisabled("%s", status_.c_str());
+        }
+        ImGui::SameLine(left + tabs + space);
+    } else {
+        // Very small windows get two rows instead of clipping the active selector.
+        draw_tabs(available);
+    }
+    if (compact) {
+        if (ImGui::Button("布局")) ImGui::OpenPopup("##layout");
+        if (ImGui::BeginPopup("##layout")) {
+            ImGui::MenuItem("侧栏", nullptr, &sidebar_, can_sidebar);
+            ImGui::MenuItem("固定统计", nullptr, &pin_, can_pin);
+            ImGui::MenuItem("光标", nullptr, &pointer_);
+            ImGui::EndPopup();
+        }
+    } else {
+        if (can_sidebar) {
+            if (toggle("侧栏", sidebar_, "固定插件管理器")) sidebar_ = !sidebar_;
+            ImGui::SameLine();
+        }
+        if (can_pin) {
+            if (toggle("固定统计", pin_, "在面板下方显示伤害统计")) pin_ = !pin_;
+            ImGui::SameLine();
+        }
+        if (toggle("光标", pointer_, "工作台绘制额外光标")) pointer_ = !pointer_;
+    }
+    if (waves) {
+        ImGui::SameLine();
+        draw_waves();
+    }
+    if (tools_) {
+        ImGui::SameLine();
+        tools_();
+    }
 }
 
 void WorkspaceLayout::draw_divider() {
@@ -260,7 +359,6 @@ void WorkspaceLayout::draw_waves() {
         }
         ImGui::EndPopup();
     }
-    ImGui::SameLine();
 }
 
 void WorkspaceLayout::begin() {
@@ -272,6 +370,7 @@ void WorkspaceLayout::begin() {
         pointer_ = state.GetBool(4, true);
         pin_ = state.GetBool(2, true);
         fraction_ = state.GetFloat(3, .34f);
+        if (pages_.empty()) selected_ = static_cast<unsigned>(state.GetInt(5, 0));
     }
     bool launcher = false, meter = false, content = false;
     for (const auto& page : pages_) {
@@ -279,29 +378,36 @@ void WorkspaceLayout::begin() {
         meter |= page.kind == Kind::Meter;
         content |= page.kind == Kind::Content;
     }
-    grid_ = arrange(size.x, size.y, sidebar_, launcher, meter && content, fraction_);
+    const float row_height = ImGui::GetFontSize() + 12;
+    const float minimum_width = 2 * gap + 16 + row_height + ImGui::CalcTextSize("布局").x + 28 +
+                                (tools_ ? ImGui::CalcTextSize("资源库").x + 28 : 0) +
+                                (!waves_.stages.empty() ? ImGui::CalcTextSize("出兵表").x + 28 : 0);
+    const float header = (std::max)(nav_height, 16 + row_height) +
+                         (size.x < minimum_width ? row_height + 4 : 0);
+    grid_ = arrange(size.x, size.y, sidebar_, launcher, meter && content, fraction_, header);
     const bool can_pin = grid_.split;
-    if (!pin_ && can_pin) grid_ = arrange(size.x, size.y, sidebar_, launcher, false, fraction_);
+    if (!pin_ && can_pin) grid_ = arrange(size.x, size.y, sidebar_, launcher, false, fraction_, header);
     seen_.clear();
     for (const auto& tint : palette) ImGui::PushStyleColor(tint.slot, tint.value);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 3.f);
     if (grid_.split) draw_divider();
 
     rectangle(grid_.navigation);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {10, 6});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {8, 8});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, 4});
     if (ImGui::Begin(navigation, nullptr, locked | ImGuiWindowFlags_NoDecoration)) {
-        if (can_show_sidebar(size.x, size.y) && toggle("侧栏", sidebar_)) sidebar_ = !sidebar_;
-        if (can_pin && toggle("固定统计", pin_)) pin_ = !pin_;
-        if (!waves_.stages.empty() && size.x >= 320) draw_waves();
-        if (grid_.navigation.w >= 540 && toggle("光标", pointer_)) pointer_ = !pointer_;
+        draw_navigation(can_pin);
         auto* state = ImGui::GetStateStorage();
         state->SetBool(4, pointer_);
         state->SetBool(1, sidebar_);
         state->SetBool(2, pin_);
         state->SetFloat(3, fraction_);
-        draw_tabs();
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(3);
     ArkSetWindowPlacement(place, this);
 }
 
@@ -336,6 +442,7 @@ void WorkspaceLayout::place(void* state, const char* name, bool*& open, int& fla
 
 void WorkspaceLayout::end() {
     ArkSetWindowPlacement(nullptr, nullptr);
+    ImGui::PopStyleVar(3);
     ImGui::PopStyleColor(IM_ARRAYSIZE(palette));
     // Unity can hide the OS pointer even over a separate desktop window.
     // Use the same logical coordinates as hit testing. The core resets
@@ -350,6 +457,7 @@ void WorkspaceLayout::end() {
     }
     unsigned first = 0;
     bool found = false;
+    const bool restoring = pages_.empty() && selected_ != 0;
     for (const auto& page : seen_) {
         if (!tab(page.kind)) continue;
         if (!first) first = page.id;
@@ -359,7 +467,11 @@ void WorkspaceLayout::end() {
                 return old.id == page.id;
             })) pending_ = page.id;
     }
+    if (restoring && found) pending_ = 0;
     if (!found) selected_ = first;
+    if (auto* nav = ImGui::FindWindowByName(navigation)) {
+        nav->StateStorage.SetInt(5, static_cast<int>(selected_));
+    }
     pages_.swap(seen_);
 }
 } // namespace ark::workspace

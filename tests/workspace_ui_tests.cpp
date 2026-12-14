@@ -14,6 +14,15 @@ const char* reply = nullptr;
 std::string result;
 bool ended = false;
 int cursor_vertices = 0;
+ImVec2 tool_min{}, tool_max{};
+int tool_calls = 0;
+
+void resource_button() {
+    ++tool_calls;
+    ImGui::Button("资源库");
+    tool_min = ImGui::GetItemRectMin();
+    tool_max = ImGui::GetItemRectMax();
+}
 
 void frame(float x = -1, float y = -1, bool down = false) {
     auto& io = ImGui::GetIO();
@@ -63,14 +72,18 @@ int wmain() {
     CHECK(cursor_vertices > 0);
     frame(-1, -1);
     CHECK(cursor_vertices == 0);
-    const float third_button = 448 + ImGui::CalcTextSize("侧栏").x + 28 +
-                               ImGui::CalcTextSize("固定统计").x + 28 + 10;
-    click(third_button, 26);
+    const auto left_of = [](const char* label, float right) {
+        return right - ImGui::CalcTextSize(label).x - 28;
+    };
+    const float cursor_x = left_of("光标", io.DisplaySize.x - 18) + 18;
+    const float pin_x = left_of("固定统计", cursor_x - 18) + 18;
+    const float sidebar_x = left_of("侧栏", pin_x - 18) + 18;
+    click(cursor_x, 26);
     layout = {};
     settle();
     frame(740, 440);
     CHECK(cursor_vertices == 0);
-    click(third_button, 26);
+    click(cursor_x, 26);
     frame(740, 440);
     CHECK(cursor_vertices > 0);
     auto* page = ImGui::FindWindowByName(content);
@@ -84,10 +97,9 @@ int wmain() {
     settle();
     CHECK(stats->Pos.y < y - 45);
     const float adjusted = stats->Pos.y;
-    click(457, 26);
+    click(sidebar_x, 26);
     CHECK(page->Pos.x == 10);
     CHECK(ImGui::FindWindowByName(manager)->Hidden);
-    const float pin_x = 18 + ImGui::CalcTextSize("侧栏").x + 20 + 8 + 10;
     click(pin_x, 26);
     CHECK(stats->Hidden && !page->Hidden);
     layout = {};
@@ -95,7 +107,7 @@ int wmain() {
     CHECK(page->Pos.x == 10 && stats->Hidden);
     click(pin_x, 26);
     CHECK(!stats->Hidden && stats->Pos.y == adjusted);
-    click(28, 26);
+    click(sidebar_x, 26);
     CHECK(page->Pos.x == 440);
     io.DisplaySize = {950, 600};
     settle();
@@ -131,7 +143,7 @@ int wmain() {
     CHECK(layout.load_waves(file));
     std::filesystem::remove(file);
     settle();
-    const float waves_x = third_button;
+    const float waves_x = left_of("出兵表", io.DisplaySize.x - 18) + 18;
     click(waves_x, 26);
     auto* popup = ImGui::FindWindowByName("出兵表###WaveIndex");
     CHECK(popup && popup->Active);
@@ -149,8 +161,26 @@ int wmain() {
     CHECK(result.empty());
     click(popup->Pos.x + popup->Size.x - 12, popup->Pos.y + 12);
     CHECK(!popup->Active);
-    click(457, 26);
+    click(left_of("出兵表", sidebar_x), 26);
     CHECK(page->Pos.x == 10);
+    click(28, 26);
+    CHECK(!ImGui::FindWindowByName(manager)->Hidden);
+    layout = {};
+    settle();
+    CHECK(!ImGui::FindWindowByName(manager)->Hidden);
+    layout.set_status("3366 stages / 443 operators");
+    layout.set_tools(resource_button);
+    for (float width : {240.f, 420.f, 760.f, 1280.f, 1920.f}) {
+        io.DisplaySize = {width, 600};
+        const int before = tool_calls;
+        settle();
+        auto* nav = ImGui::FindWindowByName(ark::ui::navigation);
+        CHECK(tool_calls == before + 6 && nav);
+        CHECK(tool_max.x <= nav->Pos.x + nav->Size.x);
+        CHECK(tool_min.x >= nav->Pos.x && tool_max.y <= nav->Pos.y + nav->Size.y);
+        CHECK(nav->Pos.y + nav->Size.y < ImGui::FindWindowByName(manager)->Pos.y);
+    }
+    CHECK(ImGui::GetCurrentContext()->StyleVarStack.empty());
     CHECK(std::memcmp(original.Colors, ImGui::GetStyle().Colors, sizeof(original.Colors)) == 0);
     CHECK(ImGui::GetCurrentContext()->ColorStack.empty());
     ImGui::DestroyContext();

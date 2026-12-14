@@ -73,7 +73,7 @@ private:
 
     // Plugin manager window and UI scale (overlay_manager_ui.cpp).
     void draw_manager();
-    void draw_plugin_entry(const PluginView& plugin);
+    void draw_plugin_entry(const PluginView& plugin, bool pending);
     void draw_plugin_list();
     void draw_logs();
     void apply_ui_scale();

@@ -37,11 +37,39 @@ void PluginManager::request(std::string operation, std::string filename) {
     requests_.push_back({std::move(operation), std::move(filename)});
 }
 
+bool PluginManager::request_ui_reload(const std::string& filename) {
+    if (!is_leaf_dll(from_utf8(filename))) {
+        return false;
+    }
+    std::lock_guard lock(mutex_);
+    if (reload_notice_.state == ReloadNotice::State::Pending) {
+        return false;
+    }
+    requests_.push_back({"reload", filename, true});
+    reload_notice_ = {ReloadNotice::State::Pending, filename, reload_notice_.serial + 1};
+    return true;
+}
+
+ReloadNotice PluginManager::reload_notice() {
+    std::lock_guard lock(mutex_);
+    return reload_notice_;
+}
+
 void PluginManager::scan() {
-    for (auto& file : std::filesystem::directory_iterator(root_ / "plugins")) {
-        if (file.is_regular_file() && is_leaf_dll(file.path().filename())) {
-            load_now(file.path().filename());
+    // A directory temporarily missing during deployment must not kill the worker.
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(root_ / "plugins", error), end;
+         !error && it != end; it.increment(error)) {
+        std::error_code entry_error;
+        if (is_leaf_dll(it->path().filename()) && it->is_regular_file(entry_error)) {
+            load_now(it->path().filename());
         }
+        if (entry_error) {
+            log(kLogWarning, "Plugin entry unavailable: " + entry_error.message());
+        }
+    }
+    if (error) {
+        log(kLogWarning, "Plugin scan failed: " + error.message());
     }
 }
 
@@ -54,7 +82,11 @@ void PluginManager::start() {
             run();
         } catch (const std::exception& error) {
             log(kLogError, std::string("Plugin worker: ") + error.what());
+            std::lock_guard lock(mutex_);
             running_ = false;
+            if (reload_notice_.state == ReloadNotice::State::Pending) {
+                reload_notice_.state = ReloadNotice::State::Failed;
+            }
         }
     });
 }
@@ -81,7 +113,8 @@ void PluginManager::process_requests() {
         requests.swap(requests_);
     }
     for (size_t index = 0; index < requests.size();) {
-        const auto& [operation, filename] = requests[index];
+        const auto& operation = requests[index].operation;
+        const auto& filename = requests[index].filename;
         if (operation == "reload") {
             index = process_reload_batch(requests, index);
             continue;
@@ -102,9 +135,14 @@ void PluginManager::process_requests() {
 // refused cascade covers its queued consumers.
 size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, size_t begin) {
     size_t end = begin;
+    std::wstring interactive;
     std::map<std::wstring, std::string> wanted;
     while (end < requests.size() && requests[end].operation == "reload") {
-        wanted[path_key(from_utf8(requests[end].filename))] = requests[end].filename;
+        const auto key = path_key(from_utf8(requests[end].filename));
+        wanted[key] = requests[end].filename;
+        if (requests[end].interactive) {
+            interactive = key;
+        }
         ++end;
     }
 
@@ -142,7 +180,17 @@ size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, 
     std::vector<std::wstring> handled;
     for (auto& name : providers_first) {
         if (std::find(handled.begin(), handled.end(), name) == handled.end()) {
-            reload_now(wanted.at(name), kRundownTimeoutMs, &handled);
+            const auto before = handled.size();
+            const bool ok = reload_now(wanted.at(name), kRundownTimeoutMs, &handled);
+            // A provider's veto also settles an interactive reload of its consumer.
+            if (!interactive.empty() &&
+                (name == interactive ||
+                 std::find(handled.begin() + before, handled.end(), interactive) != handled.end())) {
+                std::lock_guard lock(mutex_);
+                reload_notice_.state = ok ? ReloadNotice::State::Succeeded
+                                          : ReloadNotice::State::Failed;
+                interactive.clear();
+            }
         }
     }
     return end;

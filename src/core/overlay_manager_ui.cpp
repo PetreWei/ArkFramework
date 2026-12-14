@@ -160,6 +160,8 @@ void Overlay::draw_manager() {
 
 void Overlay::draw_plugin_list() {
     const auto views = plugins_.views();
+    const auto notice = plugins_.reload_notice();
+    const bool pending = notice.state == ReloadNotice::State::Pending;
     int active = 0;
     int errors = 0;
     for (const auto& view : views) {
@@ -171,8 +173,18 @@ void Overlay::draw_plugin_list() {
     if (errors) ImGui::TextColored(kWarning, "异常 %d", errors);
     else ImGui::TextDisabled("无异常");
     ImGui::SameLine();
+    ImGui::BeginDisabled(pending);
     if (ImGui::SmallButton("扫描目录")) {
         plugins_.request("scan", "");
+    }
+    ImGui::EndDisabled();
+    if (notice.state != ReloadNotice::State::None) {
+        const bool failed = notice.state == ReloadNotice::State::Failed;
+        ImGui::PushStyleColor(ImGuiCol_Text, failed ? kWarning : kAccent);
+        ImGui::TextWrapped("#%llu  %s  %s", static_cast<unsigned long long>(notice.serial),
+                           pending ? "正在重新加载" : failed ? "重载失败，请查看日志" : "已重新加载",
+                           notice.file.c_str());
+        ImGui::PopStyleColor();
     }
     ImGui::SetNextItemWidth((std::max)(90.f, ImGui::GetContentRegionAvail().x - 95));
     const bool edited = ImGui::InputTextWithHint("##plugins", "名称、文件名或错误信息",
@@ -188,7 +200,7 @@ void Overlay::draw_plugin_list() {
                  !matches(view.error, plugin_filter_))) {
                 continue;
             }
-            draw_plugin_entry(view);
+            draw_plugin_entry(view, pending);
             found = true;
         }
         if (!found) {
@@ -259,7 +271,7 @@ void Overlay::draw_logs() {
     }
 }
 
-void Overlay::draw_plugin_entry(const PluginView& plugin) {
+void Overlay::draw_plugin_entry(const PluginView& plugin, bool pending) {
     ImGui::PushID(plugin.file.c_str());
     ImGui::Separator();
     const auto color = !plugin.error.empty() ? kWarning
@@ -269,12 +281,13 @@ void Overlay::draw_plugin_entry(const PluginView& plugin) {
     ImGui::SameLine();
     ImGui::TextWrapped("%s  %s", plugin.name.c_str(), plugin.version.c_str());
     ImGui::TextDisabled("%s", plugin.file.c_str());
+    ImGui::BeginDisabled(pending);
     if (plugin.active && plugin.unloadable) {
-        if (ImGui::SmallButton("重新加载")) {
-            plugins_.request("reload", plugin.file);
+        if (ImGui::Button("重新加载")) {
+            plugins_.request_ui_reload(plugin.file);
         }
         ImGui::SameLine();
-        if (ImGui::SmallButton("卸载")) {
+        if (ImGui::Button("卸载")) {
             plugins_.request("unload", plugin.file);
         }
     } else if (plugin.active) {
@@ -289,6 +302,7 @@ void Overlay::draw_plugin_entry(const PluginView& plugin) {
     } else if (plugin.state != PluginState::Loading && ImGui::SmallButton("加载")) {
         plugins_.request("load", plugin.file);
     }
+    ImGui::EndDisabled();
     if (!plugin.error.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, kWarning);
         ImGui::TextWrapped("%s", plugin.error.c_str());

@@ -331,6 +331,27 @@ void test_workspace_reload(const Environment& env) {
     manager.stop();
 }
 
+void test_scan_recovery(const Environment& env) {
+    const auto root = env.root / "scan-recovery";
+    PluginManager manager(root, true);
+    install_fixture(env, root, L"fixture.dll");
+    fs::rename(root / "plugins", root / "staged");
+    manager.start();
+    wait_until([&] {
+        ark::core::LogSnapshot entries;
+        manager.refresh_logs(entries);
+        for (auto& [level, line] : entries.lines) {
+            if (line.find("Plugin scan failed") != std::string::npos) return true;
+        }
+        return false;
+    }, 3000);
+    fs::rename(root / "staged", root / "plugins");
+    manager.request("scan", "");
+    wait_until([&] { return loaded_module(root) != nullptr; }, 3000);
+    ARK_CHECK(loaded_module(root));
+    manager.stop();
+}
+
 void test_queued_reload_batch(const Environment& env) {
     const auto root = env.root / "queued";
     fs::create_directories(root / "plugins");
@@ -348,7 +369,11 @@ void test_queued_reload_batch(const Environment& env) {
 
     // Queue before the worker starts so these requests form one deterministic batch.
     manager.request("reload", "consumer.dll");
-    manager.request("reload", "indirect.dll");
+    using State = ark::core::ReloadNotice::State;
+    ARK_CHECK(!manager.request_ui_reload("../indirect.dll"));
+    ARK_CHECK(manager.request_ui_reload("indirect.dll"));
+    ARK_CHECK(!manager.request_ui_reload("INDIRECT.DLL"));
+    ARK_CHECK(manager.reload_notice().state == State::Pending);
     manager.request("reload", "provider.dll");
     manager.request("reload", "consumer.dll");
     manager.request("unload", "fixture.dll");
@@ -356,11 +381,21 @@ void test_queued_reload_batch(const Environment& env) {
     wait_until([&] { return !GetModuleHandleW(marker.c_str()); }, 5000);
     ARK_CHECK(!GetModuleHandleW(marker.c_str()));
 
+    ARK_CHECK(manager.reload_notice().state == State::Failed);
+    ARK_CHECK(manager.reload_notice().file == "indirect.dll");
+    ARK_CHECK(manager.reload_notice().serial == 1);
+
     // A provider veto must also cover the queued consumer reloads.
     ARK_CHECK(chain_paths(root) == old);
     expect_no_chain_shutdowns(root);
     expect_functioning_chain(manager, root, env.frame, kServiceInitialValue);
     refuse_preflight(loaded_module(root, L"provider"), false);
+    ARK_CHECK(manager.request_ui_reload("provider.dll"));
+    wait_until([&] { return manager.reload_notice().state != State::Pending; }, 5000);
+    ARK_CHECK(manager.reload_notice().state == State::Succeeded);
+    ARK_CHECK(manager.reload_notice().serial == 2);
+    ARK_CHECK(chain_paths(root) != old);
+    expect_functioning_chain(manager, root, env.frame, kServiceInitialValue);
     manager.stop();
 }
 
@@ -973,6 +1008,7 @@ void test_preferences(const Environment& env) {
 void run_all(const Environment& env) {
     test_preferences(env);
     test_workspace_reload(env);
+    test_scan_recovery(env);
     test_queued_reload_batch(env);
 
     PluginManager manager(env.root, true);

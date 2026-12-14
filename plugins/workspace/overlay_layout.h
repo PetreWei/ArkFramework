@@ -12,6 +12,8 @@ class WorkspaceLayout {
 public:
     void begin();
     void end();
+    void set_tools(void (*draw)()) { tools_ = draw; }
+    void set_status(const std::string& text) { status_ = text; }
     bool load_waves(const std::filesystem::path& path) { return waves_.load(path); }
 
 private:
@@ -23,7 +25,10 @@ private:
     };
     static void place(void* state, const char* name, bool*& open, int& flags);
     bool tab(Kind kind) const;
-    void draw_tabs();
+    void draw_tabs(float width);
+    void draw_navigation(bool can_pin);
+    void (*tools_)() = nullptr;
+    std::string status_;
     void draw_divider();
     void draw_waves();
     WaveIndex waves_;

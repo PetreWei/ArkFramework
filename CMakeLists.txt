@@ -114,8 +114,10 @@ ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 
 # ---------------------------------------------------------------------------
 # Plugins
-add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp)
-target_link_libraries(workspace PRIVATE ark_headers ArkImGui)
+add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp
+    plugins/workspace/resource_catalog.cpp plugins/workspace/resource_browser.cpp
+    plugins/workspace/portrait.cpp)
+target_link_libraries(workspace PRIVATE ark_headers ArkImGui ole32 windowscodecs)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
 
 # ---------------------------------------------------------------------------
@@ -142,8 +144,21 @@ if(BUILD_TESTING)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)
 
+  add_executable(resource_catalog_tests tests/resource_catalog_tests.cpp plugins/workspace/resource_catalog.cpp)
+  target_link_libraries(resource_catalog_tests PRIVATE ark_headers)
+  add_test(NAME resource_catalog COMMAND resource_catalog_tests)
+  add_executable(portrait_tests tests/portrait_tests.cpp plugins/workspace/portrait.cpp)
+  target_link_libraries(portrait_tests PRIVATE ark_headers ole32 windowscodecs)
+  add_test(NAME portrait_decode COMMAND portrait_tests)
   add_executable(workspace_tests tests/workspace_tests.cpp)
   target_link_libraries(workspace_tests PRIVATE ark_headers)
+  add_executable(resource_browser_tests tests/resource_browser_tests.cpp)
+  target_link_libraries(resource_browser_tests PRIVATE ark_headers ArkImGui)
+  add_dependencies(resource_browser_tests workspace)
+  ark_output_directory("${ARK_TEST_DIRECTORY}" resource_browser_tests)
+  add_custom_command(TARGET resource_browser_tests POST_BUILD COMMAND ${CMAKE_COMMAND} -E
+    copy_if_different "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:resource_browser_tests>")
+  add_test(NAME resource_browser COMMAND resource_browser_tests "$<TARGET_FILE:workspace>" "${ARK_TEST_DIRECTORY}")
   add_executable(workspace_ui_tests tests/workspace_ui_tests.cpp plugins/workspace/overlay_layout.cpp)
   target_link_libraries(workspace_ui_tests PRIVATE ark_headers ArkImGui)
   ark_output_directory("${ARK_TEST_DIRECTORY}" workspace_ui_tests)

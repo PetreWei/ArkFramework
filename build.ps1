@@ -278,7 +278,7 @@ if ($Target -ne 'Tests') {
     # Link outside plugins so the directory watcher only sees a complete DLL.
     $staged = Join-Path $Dist 'workspace.dll'
     $published = Join-Path $PluginDirectory 'workspace.dll'
-    New-SharedLibrary $staged $workspaceObjects @($ImGuiImportLibrary)
+    New-SharedLibrary $staged $workspaceObjects @($ImGuiImportLibrary, '-lole32', '-lwindowscodecs')
     if ([IO.File]::Exists($published)) {
         [IO.File]::Replace($staged, $published, "$published.bak")
     } else {

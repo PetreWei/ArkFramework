@@ -91,6 +91,13 @@ struct LogSnapshot {
     std::vector<LogEntry> lines;
 };
 
+struct ReloadNotice {
+    enum class State { None, Pending, Succeeded, Failed };
+    State state = State::None;
+    std::string file;
+    uint64_t serial = 0;
+};
+
 struct PluginView {
     PluginState state = PluginState::Loading;
     std::string file;
@@ -115,6 +122,9 @@ public:
 
     // Queues "scan", "load", "unload" or "reload" for the worker thread.
     void request(std::string operation, std::string filename);
+    // One interactive transaction at a time. Automatic reloads keep their own queue.
+    bool request_ui_reload(const std::string& filename);
+    ReloadNotice reload_notice();
     bool load_now(const std::filesystem::path& path);
     bool unload_now(const std::string& filename, uint32_t timeout_ms = 3000);
     // Reloads `filename` together with every transitive consumer. `affected`
@@ -180,6 +190,7 @@ private:
     struct Request {
         std::string operation;
         std::string filename;
+        bool interactive = false;
     };
     struct DirectoryWatch;
 
@@ -258,6 +269,7 @@ private:
     std::vector<Service> services_;
     std::vector<std::shared_ptr<InputAdapter>> input_adapters_;
     std::deque<Request> requests_;
+    ReloadNotice reload_notice_;
     std::deque<LogEntry> logs_;
     uint64_t log_revision_ = 0;
     std::atomic<bool> running_{false};

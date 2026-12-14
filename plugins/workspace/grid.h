@@ -25,7 +25,7 @@ inline bool can_show_sidebar(float width, float height) {
 
 // Dimensions are logical ImGui units, after the host applies the user's scale.
 inline Grid arrange(float width, float height, bool sidebar, bool launcher,
-                    bool split, float meter_fraction) {
+                    bool split, float meter_fraction, float header = nav_height) {
     Grid g;
     g.sidebar = sidebar && can_show_sidebar(width, height);
     const float inner = (std::max)(32.f, height - 2 * gap);
@@ -41,8 +41,8 @@ inline Grid arrange(float width, float height, bool sidebar, bool launcher,
         x += w + gap;
     }
     const float w = (std::max)(32.f, width - x - gap);
-    g.navigation = {x, gap, w, nav_height};
-    g.page = {x, 2 * gap + nav_height, w, (std::max)(32.f, inner - nav_height - gap)};
+    g.navigation = {x, gap, w, header};
+    g.page = {x, 2 * gap + header, w, (std::max)(32.f, inner - header - gap)};
     g.split = split && w >= 740 && g.page.h >= min_page + gap + min_meter;
     if (g.split) {
         const float available = g.page.h - gap;
