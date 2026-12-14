@@ -185,6 +185,8 @@ if ($Target -eq 'Tests' -or ($Target -eq 'All' -and -not $SkipTests)) {
     }
     $nativeHookSources = $CoreSources | Where-Object { (Split-Path $_ -Leaf) -like 'native_hook*.cpp' }
 
+    New-Executable (Join-Path $TestDirectory 'workspace_tests.exe') @(
+        Invoke-Compile 'tests\workspace_tests.cpp')
     New-Executable (Join-Path $TestDirectory 'damage_meter_tests.exe') @(
         Invoke-Compile 'tests\damage_meter_tests.cpp')
 
@@ -219,6 +221,7 @@ if ($Target -eq 'Tests' -or ($Target -eq 'All' -and -not $SkipTests)) {
         @(Invoke-Compile 'tests\native_hook_tests.cpp' '' $TestIncludeFlags) + $MinHookObjects
     New-Executable (Join-Path $TestDirectory 'native_hook_tests.exe') $nativeHookObjects
 
+    Invoke-Test 'workspace_tests'
     Invoke-Test 'damage_meter_tests'
     Invoke-Test 'lifecycle_tests' @($TestDirectory)
     Invoke-Test 'native_hook_tests' @($TestDirectory)
@@ -236,6 +239,15 @@ if ($Target -eq 'All') {
     New-SharedLibrary (Join-Path $Dist 'ArkImGui.dll') $imguiObjects @(
         '-ld3d11', '-ldxgi', '-ldwmapi', '-lgdi32', '-luser32',
         "-Wl,--out-implib,$ImGuiImportLibrary")
+
+    if (-not $SkipTests) {
+        Copy-Item -LiteralPath (Join-Path $Dist 'ArkImGui.dll') -Destination $TestDirectory -Force
+        New-Executable (Join-Path $TestDirectory 'workspace_ui_tests.exe') @(
+            Invoke-Compile 'tests\workspace_ui_tests.cpp'
+            Invoke-Compile 'plugins\workspace\overlay_layout.cpp'
+        ) @($ImGuiImportLibrary)
+        Invoke-Test 'workspace_ui_tests'
+    }
 
     $coreObjects = @(Invoke-CompileAll $CoreSources) + $MinHookObjects
     New-SharedLibrary (Join-Path $Dist 'ArkFramework.dll') $coreObjects @(

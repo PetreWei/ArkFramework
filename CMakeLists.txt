@@ -121,6 +121,16 @@ if(BUILD_TESTING)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)
 
+  add_executable(workspace_tests tests/workspace_tests.cpp)
+  target_link_libraries(workspace_tests PRIVATE ark_headers)
+  add_executable(workspace_ui_tests tests/workspace_ui_tests.cpp plugins/workspace/overlay_layout.cpp)
+  target_link_libraries(workspace_ui_tests PRIVATE ark_headers ArkImGui)
+  ark_output_directory("${ARK_TEST_DIRECTORY}" workspace_ui_tests)
+  ark_wide_entry_point(workspace_ui_tests)
+  add_custom_command(TARGET workspace_ui_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:workspace_ui_tests>")
+  add_test(NAME workspace_interaction COMMAND workspace_ui_tests)
   add_executable(damage_meter_tests tests/damage_meter_tests.cpp)
   target_link_libraries(damage_meter_tests PRIVATE ark_headers)
 
@@ -154,10 +164,11 @@ if(BUILD_TESTING)
   foreach(fixture_target IN LISTS ark_fixtures)
     target_link_libraries(${fixture_target} PRIVATE ark_test_headers)
   endforeach()
-  ark_output_directory("${ARK_TEST_DIRECTORY}" damage_meter_tests lifecycle_tests native_hook_tests
+  ark_output_directory("${ARK_TEST_DIRECTORY}" workspace_tests damage_meter_tests lifecycle_tests native_hook_tests
     ${ark_fixtures})
-  ark_wide_entry_point(damage_meter_tests lifecycle_tests native_hook_tests)
+  ark_wide_entry_point(workspace_tests damage_meter_tests lifecycle_tests native_hook_tests)
 
+  add_test(NAME workspace_grid COMMAND workspace_tests)
   add_test(NAME damage_meter_model COMMAND damage_meter_tests)
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME native_hook_lifetime COMMAND native_hook_tests "${ARK_TEST_DIRECTORY}")

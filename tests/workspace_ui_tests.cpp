@@ -1,0 +1,82 @@
+#include "../plugins/workspace/overlay_layout.h"
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <cstdio>
+
+namespace {
+ark::workspace::WorkspaceLayout layout;
+constexpr auto meter = "干员伤害统计##ArkDamageMeter";
+constexpr auto content = "试验场";
+constexpr auto manager = "ArkFramework 插件管理器";
+
+void frame(float x = -1, float y = -1, bool down = false) {
+    auto& io = ImGui::GetIO();
+    io.AddMousePosEvent(x, y);
+    io.AddMouseButtonEvent(0, down);
+    ImGui::NewFrame();
+    layout.begin();
+    for (auto name : {manager, meter, "本地战斗", content}) {
+        if (ImGui::Begin(name)) ImGui::TextUnformatted(name);
+        ImGui::End();
+    }
+    layout.end();
+    ImGui::Render();
+}
+
+void settle() {
+    for (int i = 0; i < 6; ++i) frame();
+}
+
+void click(float x, float y) {
+    frame(x, y);
+    frame(x, y, true);
+    frame(x, y);
+    settle();
+}
+} // namespace
+
+#define CHECK(expr) do { if (!(expr)) { std::printf("FAIL %s\n", #expr); return 1; } } while (0)
+
+int wmain() {
+    ImGui::CreateContext();
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = {1920, 1080};
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    settle();
+    auto* page = ImGui::FindWindowByName(content);
+    auto* stats = ImGui::FindWindowByName(meter);
+    CHECK(page && stats && !page->Hidden && !stats->Hidden);
+    CHECK(page->Pos.x == 440 && stats->Pos.y > page->Pos.y + page->Size.y);
+    const float y = stats->Pos.y - 5;
+    frame(900, y);
+    frame(900, y, true);
+    frame(900, y - 60, true);
+    settle();
+    CHECK(stats->Pos.y < y - 45);
+    const float adjusted = stats->Pos.y;
+    click(457, 26);
+    CHECK(page->Pos.x == 10);
+    CHECK(ImGui::FindWindowByName(manager)->Hidden);
+    const float pin_x = 18 + ImGui::CalcTextSize("侧栏").x + 20 + 8 + 10;
+    click(pin_x, 26);
+    CHECK(stats->Hidden && !page->Hidden);
+    layout = {};
+    settle();
+    CHECK(page->Pos.x == 10 && stats->Hidden);
+    click(pin_x, 26);
+    CHECK(!stats->Hidden && stats->Pos.y == adjusted);
+    click(28, 26);
+    CHECK(page->Pos.x == 440);
+    io.DisplaySize = {950, 600};
+    settle();
+    CHECK(page->Pos.x == 10 && stats->Hidden);
+    io.DisplaySize = {1920, 1080};
+    settle();
+    CHECK(page->Pos.x == 440 && !stats->Hidden && stats->Pos.y == adjusted);
+    ImGui::DestroyContext();
+    std::puts("PASS workspace clicks, drag, recreation and responsive layout");
+    return 0;
+}
