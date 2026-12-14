@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <map>
+#include <memory>
 #include <mutex>
 
 #include "plugin_manager.h"
@@ -98,7 +99,8 @@ private:
     IDXGISwapChain* desktop_chain_ = nullptr;
     ID3D11RenderTargetView* desktop_target_ = nullptr;
     UINT desktop_width_ = 0, desktop_height_ = 0;
-    bool desktop_closed_ = false;
+    struct DesktopSession;
+    std::shared_ptr<DesktopSession> desktop_session_;
     WNDPROC previous_window_proc_ = nullptr;
     // Every window ever subclassed, so late messages still reach their
     // original procedure after the overlay rebinds.
