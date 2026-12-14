@@ -124,6 +124,12 @@ void Overlay::draw_manager() {
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("设置")) {
+                bool desktop = preferences_.desktop;
+                if (ImGui::Checkbox("所有插件使用独立窗口", &desktop)) {
+                    set_desktop(desktop);
+                }
+                ImGui::TextDisabled("优先在副屏打开，关闭窗口可返回游戏内。");
+                ImGui::Separator();
                 ImGui::SetNextItemWidth(110);
                 bool changed = ImGui::Combo("界面缩放", &preferences_.scale, kUiScaleLabels);
                 ImGui::SameLine();

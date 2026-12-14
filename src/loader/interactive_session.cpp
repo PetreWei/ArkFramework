@@ -8,6 +8,7 @@
 #include "log_tail.h"
 #include "process_watch.h"
 #include "scoped_handle.h"
+#include "win32_utils.h"
 
 namespace ark::loader {
 
@@ -15,6 +16,31 @@ namespace {
 
 constexpr ULONGLONG kInteractiveLoadTimeoutMs = 120000;
 constexpr DWORD kLogPumpIntervalMs = 250;
+
+// A reopened console is just a reader. Never reinitialize a running core.
+bool resume_session(const std::filesystem::path& root) {
+    const DWORD pid = running_framework_pid();
+    if (!pid) {
+        return false;
+    }
+    const auto path = root / L"logs" / L"ArkFramework.log";
+    LogTail log(path, pid);
+    print_status(L"已连接运行中的框架（PID %lu）。按 Insert 显示插件，可在管理器中重载插件。", pid);
+    print_status(L"仅跟随本目录下的新日志：%ls。若从其他目录启动，请使用原目录的加载器。", path.c_str());
+    const auto ready = framework_object_name(L"Ready", pid);
+    for (;;) {
+        log.pump();
+        Sleep(kLogPumpIntervalMs);
+        // Drop the handle between polls so we never keep a departed session alive.
+        ScopedHandle event(OpenEventW(SYNCHRONIZE, FALSE, ready.c_str()));
+        if (!event.valid() || WaitForSingleObject(event.get(), 0) != WAIT_OBJECT_0) {
+            break;
+        }
+    }
+    log.pump();
+    print_status(L"会话结束。如需监听下次启动，请重新打开加载器。");
+    return true;
+}
 
 bool framework_files_present(const std::filesystem::path& root) {
     for (const wchar_t* name : {L"ArkFramework.dll", L"ArkImGui.dll"}) {
@@ -30,7 +56,7 @@ bool framework_files_present(const std::filesystem::path& root) {
 // the session; a failed load only skips that game process.
 bool serve_next_game(const std::filesystem::path& root) {
     if (is_game_running()) {
-        print_status(L"明日方舟已经在运行：请完全退出游戏后重新启动，加载器只在游戏启动时载入。");
+        print_status(L"当前游戏未检测到就绪的框架。首次载入请保持此窗口打开，再重启游戏。");
     }
     Target target{};
     LoadReport report;
@@ -69,6 +95,9 @@ bool serve_next_game(const std::filesystem::path& root) {
 
 int run_interactive_session(const std::filesystem::path& root) {
     SetConsoleTitleW(L"ArkFramework 加载器");
+    if (resume_session(root)) {
+        return 0;
+    }
     if (!is_elevated()) {
         print_status(L"游戏以管理员权限运行，加载器需要同样的权限，正在请求……");
         DWORD error = ERROR_SUCCESS;

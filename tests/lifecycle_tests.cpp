@@ -921,12 +921,15 @@ void test_preferences(const Environment& env) {
     fs::create_directories(root);
     const auto path = root / "ui-settings.txt";
     for (const char* bad : {"", "ArkUI-1 -1 1", "ArkUI-1 7 1", "ArkUI-1 0 2",
-                            "ArkUI-2 2 1", "ArkUI-1 1 0 extra"}) {
+                            "ArkUI-2 0 0", "ArkUI-2 1 0 2", "ArkUI-1 1 0 extra"}) {
         std::ofstream(path) << bad;
         ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
     }
+    std::ofstream(path) << "ArkUI-1 4 0";
+    const UiPreferences legacy{4, false, false};
+    ARK_CHECK(UiPreferenceStore(root).get() == legacy);
     UiPreferenceStore settings(root);
-    const UiPreferences expected{6, false};
+    const UiPreferences expected{6, false, true};
     settings.update({0, true});
     settings.update(expected);
     settings.update({999, true});

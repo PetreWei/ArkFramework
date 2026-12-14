@@ -132,6 +132,7 @@ bool Overlay::ensure_render_target() {
 }
 
 void Overlay::release_renderer() {
+    release_desktop();
     plugins_.set_input_capture(false, false);
     // Preserve native ownership quarantine until the physical release drains.
     if (window_) {

@@ -158,7 +158,7 @@ HRESULT STDMETHODCALLTYPE Overlay::resize_buffers_detour(IDXGISwapChain* chain, 
         self->render_target_->Release();
         self->render_target_ = nullptr;
     }
-    if (self->ready_) {
+    if (self->ready_ && chain == self->swap_chain_) {
         ImGui::SetCurrentContext(self->imgui_);
         ImGui_ImplDX11_InvalidateDeviceObjects();
     }
@@ -167,7 +167,7 @@ HRESULT STDMETHODCALLTYPE Overlay::resize_buffers_detour(IDXGISwapChain* chain, 
 
 void Overlay::draw_frame(IDXGISwapChain* chain) {
     std::lock_guard lock(mutex_);
-    if (stopping_) {
+    if (stopping_ || chain == desktop_chain_) {
         return;
     }
     if (!ready_ || chain != swap_chain_) {
@@ -180,6 +180,11 @@ void Overlay::draw_frame(IDXGISwapChain* chain) {
     }
 
     ImGui::SetCurrentContext(imgui_);
+    update_desktop();
+    if (!platform_ready_) {
+        release_renderer();
+        return;
+    }
     apply_ui_scale();
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
@@ -195,20 +200,24 @@ void Overlay::draw_frame(IDXGISwapChain* chain) {
     // frame has been rendered.
     std::vector<std::unique_ptr<Invocation>> frame_leases;
     plugins_.dispatch(CallbackKind::Frame, frame, &frame_leases);
-    if (overlay_visible_) {
+    const bool visible = overlay_visible_ && (!desktop_ || !IsIconic(desktop_));
+    if (visible) {
         draw_manager();
         plugins_.dispatch(CallbackKind::Draw, frame, &frame_leases);
-        if (!plugins_.test_host() && !plugins_.input_protected()) {
+        if (!desktop_ && !plugins_.test_host() && !plugins_.input_protected()) {
             draw_input_warning();
         }
     }
 
     ImGuiIO& io = ImGui::GetIO();
-    io.MouseDrawCursor = overlay_visible_ && (menu_visible_ || io.WantCaptureMouse);
+    io.MouseDrawCursor = !desktop_ && visible && (menu_visible_ || io.WantCaptureMouse);
     ImGui::Render();
     publish_input_capture();
-    if (overlay_visible_) {
+    if (visible) {
         render_draw_data();
+        if (desktop_chain_ && FAILED(desktop_chain_->Present(0, 0))) {
+            set_desktop(false);
+        }
     }
     rendered_ = true;
 }
@@ -231,7 +240,12 @@ void Overlay::render_draw_data() {
     ID3D11DepthStencilView* previous_depth = nullptr;
     context_->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, previous_targets,
                                  &previous_depth);
-    context_->OMSetRenderTargets(1, &render_target_, nullptr);
+    auto* target_view = desktop_ ? desktop_target_ : render_target_;
+    if (desktop_) {
+        constexpr float background[] = {.045f, .065f, .09f, 1.f};
+        context_->ClearRenderTargetView(target_view, background);
+    }
+    context_->OMSetRenderTargets(1, &target_view, nullptr);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     context_->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, previous_targets,
                                  previous_depth);

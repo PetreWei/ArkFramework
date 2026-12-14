@@ -27,20 +27,30 @@ bool verify_target_identity(HANDLE process, const Target& target) {
     return true;
 }
 
-bool is_game_running() {
+static DWORD find_game(bool require_ready) {
     ScopedHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
     if (!snapshot.valid()) {
-        return false;
+        return 0;
     }
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     for (BOOL ok = Process32FirstW(snapshot.get(), &entry); ok;
          ok = Process32NextW(snapshot.get(), &entry)) {
         if (_wcsicmp(entry.szExeFile, kGameImageName) == 0) {
-            return true;
+            if (require_ready) {
+                const auto name = framework_object_name(L"Ready", entry.th32ProcessID);
+                ScopedHandle event(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
+                if (!event.valid() || WaitForSingleObject(event.get(), 0) != WAIT_OBJECT_0) {
+                    continue;
+                }
+            }
+            return entry.th32ProcessID;
         }
     }
-    return false;
+    return 0;
 }
+
+bool is_game_running() { return find_game(false) != 0; }
+DWORD running_framework_pid() { return find_game(true); }
 
 } // namespace ark::loader

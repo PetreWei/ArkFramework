@@ -10,6 +10,7 @@ struct UiPreferences {
     static constexpr int kDefaultScale = 2;
     int scale = kDefaultScale;
     bool follow_logs = true;
+    bool desktop = false;
     bool operator==(const UiPreferences&) const = default;
 };
 

@@ -67,7 +67,9 @@ LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam,
             ImGui::ClearActiveID();
             ImGui::SetWindowFocus(nullptr);
         }
-        ImGui_ImplWin32_WndProcHandler(window, message, wparam, lparam);
+        if (!desktop_) {
+            ImGui_ImplWin32_WndProcHandler(window, message, wparam, lparam);
+        }
 
         bool mouse_capture = false;
         if (message == WM_KILLFOCUS) {
@@ -91,7 +93,7 @@ LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam,
                 return 1;
             }
         }
-        if (is_keyboard_message(message) && overlay_visible_ && ImGui::GetIO().WantCaptureKeyboard) {
+        if (!desktop_ && is_keyboard_message(message) && overlay_visible_ && ImGui::GetIO().WantCaptureKeyboard) {
             if (!routed || !is_key_release(message)) {
                 return 1;
             }
@@ -109,7 +111,7 @@ LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam,
 
 bool Overlay::publish_input_capture(UINT message, LPARAM lparam) {
     const bool active =
-        overlay_visible_ && ready_ && !stopping_ && GetForegroundWindow() == window_;
+        !desktop_ && overlay_visible_ && ready_ && !stopping_ && GetForegroundWindow() == window_;
     ImGuiIO& io = ImGui::GetIO();
     bool mouse = io.WantCaptureMouse;
 

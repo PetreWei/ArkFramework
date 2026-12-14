@@ -19,8 +19,18 @@ UiPreferenceStore::UiPreferenceStore(const std::filesystem::path& root)
     std::string version;
     int follow = 0;
     char extra = 0;
-    if (input >> version >> value.scale >> follow && version == "ArkUI-1" &&
-        valid_scale(value.scale) && (follow == 0 || follow == 1) && !(input >> extra)) {
+    if (!(input >> version >> value.scale >> follow) || !valid_scale(value.scale) ||
+        (follow != 0 && follow != 1)) {
+        return;
+    }
+    if (version == "ArkUI-2") {
+        if (!(input >> value.desktop)) {
+            return;
+        }
+    } else if (version != "ArkUI-1") {
+        return;
+    }
+    if (!(input >> extra)) {
         value.follow_logs = follow != 0;
         current_.store(value);
     }
@@ -43,7 +53,7 @@ bool UiPreferenceStore::flush() {
     if (!output) {
         return false;
     }
-    output << "ArkUI-1 " << value.scale << ' ' << value.follow_logs << '\n';
+    output << "ArkUI-2 " << value.scale << ' ' << value.follow_logs << ' ' << value.desktop << '\n';
     output.close();
     if (output && MoveFileExW(temp.c_str(), file_.c_str(),
                               MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {

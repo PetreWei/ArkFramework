@@ -24,5 +24,6 @@ bool verify_target_identity(HANDLE process, const Target& target);
 
 // True when any process with the game's image name currently exists.
 bool is_game_running();
+DWORD running_framework_pid();
 
 } // namespace ark::loader

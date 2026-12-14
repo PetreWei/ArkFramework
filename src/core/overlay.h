@@ -51,6 +51,12 @@ private:
     void draw_frame(IDXGISwapChain* chain);
     void draw_input_warning();
     void render_draw_data();
+    void update_desktop();
+    bool create_desktop();
+    bool resize_desktop();
+    void release_desktop();
+    void set_desktop(bool enabled);
+    static LRESULT CALLBACK desktop_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
     // Renderer binding (overlay_renderer.cpp).
     bool bind(IDXGISwapChain* chain);
@@ -88,6 +94,11 @@ private:
     ID3D11RenderTargetView* render_target_ = nullptr;
     IDXGISwapChain* swap_chain_ = nullptr;
     HWND window_ = nullptr;
+    HWND desktop_ = nullptr;
+    IDXGISwapChain* desktop_chain_ = nullptr;
+    ID3D11RenderTargetView* desktop_target_ = nullptr;
+    UINT desktop_width_ = 0, desktop_height_ = 0;
+    bool desktop_closed_ = false;
     WNDPROC previous_window_proc_ = nullptr;
     // Every window ever subclassed, so late messages still reach their
     // original procedure after the overlay rebinds.
