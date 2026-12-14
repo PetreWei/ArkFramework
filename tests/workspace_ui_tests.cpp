@@ -13,6 +13,7 @@ constexpr auto manager = "ArkFramework 插件管理器";
 const char* reply = nullptr;
 std::string result;
 bool ended = false;
+int cursor_vertices = 0;
 
 void frame(float x = -1, float y = -1, bool down = false) {
     auto& io = ImGui::GetIO();
@@ -27,7 +28,10 @@ void frame(float x = -1, float y = -1, bool down = false) {
         if (ImGui::Begin(name)) ImGui::TextUnformatted(name);
         ImGui::End();
     }
+    auto* foreground = ImGui::GetForegroundDrawList();
+    const int before = foreground->VtxBuffer.Size;
     layout.end();
+    cursor_vertices = foreground->VtxBuffer.Size - before;
     ImGui::Render();
 }
 
@@ -55,6 +59,20 @@ int wmain() {
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     const auto original = ImGui::GetStyle();
     settle();
+    frame(740, 440);
+    CHECK(cursor_vertices > 0);
+    frame(-1, -1);
+    CHECK(cursor_vertices == 0);
+    const float third_button = 448 + ImGui::CalcTextSize("侧栏").x + 28 +
+                               ImGui::CalcTextSize("固定统计").x + 28 + 10;
+    click(third_button, 26);
+    layout = {};
+    settle();
+    frame(740, 440);
+    CHECK(cursor_vertices == 0);
+    click(third_button, 26);
+    frame(740, 440);
+    CHECK(cursor_vertices > 0);
     auto* page = ImGui::FindWindowByName(content);
     auto* stats = ImGui::FindWindowByName(meter);
     CHECK(page && stats && !page->Hidden && !stats->Hidden);
@@ -113,8 +131,7 @@ int wmain() {
     CHECK(layout.load_waves(file));
     std::filesystem::remove(file);
     settle();
-    const float waves_x = 448 + ImGui::CalcTextSize("侧栏").x + 28 +
-                          ImGui::CalcTextSize("固定统计").x + 28 + 10;
+    const float waves_x = third_button;
     click(waves_x, 26);
     auto* popup = ImGui::FindWindowByName("出兵表###WaveIndex");
     CHECK(popup && popup->Active);

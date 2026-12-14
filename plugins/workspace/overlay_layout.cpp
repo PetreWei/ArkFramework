@@ -269,6 +269,7 @@ void WorkspaceLayout::begin() {
     if (auto* window = ImGui::FindWindowByName(navigation)) {
         auto& state = window->StateStorage;
         sidebar_ = state.GetBool(1, true);
+        pointer_ = state.GetBool(4, true);
         pin_ = state.GetBool(2, true);
         fraction_ = state.GetFloat(3, .34f);
     }
@@ -291,7 +292,9 @@ void WorkspaceLayout::begin() {
         if (can_show_sidebar(size.x, size.y) && toggle("侧栏", sidebar_)) sidebar_ = !sidebar_;
         if (can_pin && toggle("固定统计", pin_)) pin_ = !pin_;
         if (!waves_.stages.empty() && size.x >= 320) draw_waves();
+        if (grid_.navigation.w >= 540 && toggle("光标", pointer_)) pointer_ = !pointer_;
         auto* state = ImGui::GetStateStorage();
+        state->SetBool(4, pointer_);
         state->SetBool(1, sidebar_);
         state->SetBool(2, pin_);
         state->SetFloat(3, fraction_);
@@ -334,6 +337,17 @@ void WorkspaceLayout::place(void* state, const char* name, bool*& open, int& fla
 void WorkspaceLayout::end() {
     ArkSetWindowPlacement(nullptr, nullptr);
     ImGui::PopStyleColor(IM_ARRAYSIZE(palette));
+    // Unity can hide the OS pointer even over a separate desktop window.
+    // Use the same logical coordinates as hit testing. The core resets
+    // MouseDrawCursor before Render(), so submit directly to the foreground.
+    const auto& io = ImGui::GetIO();
+    const auto p = io.MousePos;
+    if (pointer_ && p.x >= 0 && p.y >= 0 && p.x < io.DisplaySize.x && p.y < io.DisplaySize.y) {
+        auto cursor = ImGui::GetMouseCursor();
+        if (cursor == ImGuiMouseCursor_None) cursor = ImGuiMouseCursor_Arrow;
+        ImGui::RenderMouseCursor(p, 1.35f, cursor, IM_COL32(126, 255, 232, 255),
+                                 IM_COL32(3, 14, 22, 255), IM_COL32(0, 0, 0, 130));
+    }
     unsigned first = 0;
     bool found = false;
     for (const auto& page : seen_) {
