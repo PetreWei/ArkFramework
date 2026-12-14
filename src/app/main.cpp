@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <shellapi.h>
 #include <tlhelp32.h>
 
 #include <filesystem>
@@ -10,6 +11,7 @@
 #include "../loader/scoped_handle.h"
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
+#include "host.h"
 
 namespace {
 using namespace ark::loader;
@@ -69,7 +71,9 @@ fs::path runtime_directory() {
     return base / L".tools" / L"live-workspace";
 #else
     // Installed builds keep the runtime separate. Developer builds are flat.
-    if (fs::is_directory(base / L"runtime")) return base / L"runtime";
+    if (fs::is_directory(base / L"runtime")) {
+        return base / L"runtime";
+    }
     if (!fs::is_regular_file(base / L"ArkFramework.dll") &&
         fs::is_directory(base / L".tools" / L"live-workspace")) {
         return base / L".tools" / L"live-workspace";
@@ -161,17 +165,38 @@ int run(bool check) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     const bool check = args && !wcscmp(args, L"--check");
     try {
+        if (args && !wcscmp(args, L"--web")) {
+            auto root = runtime_directory();
+            if (!fs::is_regular_file(root / L"resource-index.tsv")) {
+                auto dev = loader_directory().parent_path().parent_path().parent_path();
+                if (fs::is_regular_file(dev / L"CMakeLists.txt") &&
+                    fs::is_regular_file(dev / L".tools/live-workspace/resource-index.tsv")) {
+                    root = dev / L".tools/live-workspace";
+                }
+            }
+            auto result = ark::web::serve(root, [](const std::string& url) {
+                return reinterpret_cast<INT_PTR>(ShellExecuteA(
+                           nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+            });
+            return result ? notice(L"无法启动本地服务或默认浏览器。", result) : 0;
+        }
         if (args && !wcscmp(args, L"--check-console")) {
             // Verify the linked binary too. A console build could otherwise pass by reusing stdout.
             const auto base = reinterpret_cast<const BYTE*>(instance);
             const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
             const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-            if (nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI) return 7;
-            if (ensure_status_console() || ensure_status_console()) return 5;
+            if (nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI) {
+                return 7;
+            }
+            if (ensure_status_console() || ensure_status_console()) {
+                return 5;
+            }
             DWORD pid = 0;
             return GetConsoleProcessList(&pid, 1) ? 0 : 5;
         }
-        if (args && *args && !check) return 1;
+        if (args && *args && !check) {
+            return 1;
+        }
         return run(check);
     } catch (...) {
         return check ? 6 : notice(L"无法读取运行目录或桌面会话。请检查文件和访问权限。", 6);

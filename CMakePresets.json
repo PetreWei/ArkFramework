@@ -1,0 +1,41 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "web",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/web",
+      "toolchainFile": "${sourceDir}/cmake/zig-toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "web",
+      "configurePreset": "web",
+      "targets": [
+        "ArkFrameworkApp",
+        "web_host_tests",
+        "resource_catalog_tests"
+      ],
+      "jobs": 3
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "web",
+      "configurePreset": "web",
+      "filter": {
+        "include": {
+          "name": "^(web_host|resource_catalog)$"
+        }
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

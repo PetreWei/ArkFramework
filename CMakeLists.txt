@@ -115,6 +115,22 @@ ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 # ---------------------------------------------------------------------------
 # Plugins
 add_subdirectory(src/resources)
+add_library(ark_web STATIC src/web/host.cpp src/web/page.cpp)
+target_include_directories(ark_web PUBLIC src/web PRIVATE third_party/cpp-httplib-0.70.0)
+target_compile_definitions(ark_web PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0a00)
+target_link_libraries(ark_web PRIVATE ark_resources ws2_32 bcrypt crypt32)
+set(ARK_WEB_PROVIDER_DIR "" CACHE PATH "Optional source directory providing ark_stage_provider")
+if(ARK_WEB_PROVIDER_DIR)
+  add_subdirectory("${ARK_WEB_PROVIDER_DIR}" stage-provider)
+  target_compile_definitions(ark_web PRIVATE ARK_STAGE_PROVIDER)
+  target_link_libraries(ark_web PRIVATE ark_stage_provider)
+endif()
+target_link_libraries(ArkFrameworkApp PRIVATE ark_web)
+install(FILES third_party/cpp-httplib-0.70.0/LICENSE DESTINATION licenses RENAME cpp-httplib.txt COMPONENT Web)
+install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION . COMPONENT Web EXCLUDE_FROM_ALL)
+install(FILES LICENSE DESTINATION . COMPONENT Web EXCLUDE_FROM_ALL)
+
+
 add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp
     plugins/workspace/resource_browser.cpp)
 target_link_libraries(workspace PRIVATE ark_headers ArkImGui ark_resources)
@@ -140,6 +156,13 @@ install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.t
 # ---------------------------------------------------------------------------
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(web_host_tests tests/web_host.cpp)
+  target_link_libraries(web_host_tests PRIVATE ark_web)
+  find_package(Python3 QUIET COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_host.py" "$<TARGET_FILE:web_host_tests>")
+    set_tests_properties(web_host PROPERTIES TIMEOUT 35)
+  endif()
   add_library(ark_test_headers INTERFACE)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)

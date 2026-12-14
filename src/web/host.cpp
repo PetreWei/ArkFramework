@@ -1,0 +1,266 @@
+#include "host.h"
+
+#include <httplib.h>
+
+// Windows types must be available before the BCrypt declarations.
+#include <bcrypt.h>
+
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+#include "provider.h"
+#include "resource_catalog.h"
+
+namespace ark::web {
+using namespace std::chrono_literals;
+using namespace httplib;
+using Clock = std::chrono::steady_clock;
+std::string_view page();
+
+namespace {
+std::string secret() {
+    unsigned char bytes[32];
+    if (BCryptGenRandom(nullptr, bytes, sizeof bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG)) {
+        throw std::runtime_error("random");
+    }
+    std::string out;
+    constexpr char hex[] = "0123456789abcdef";
+    for (auto byte : bytes) {
+        out += hex[byte >> 4];
+        out += hex[byte & 15];
+    }
+    return out;
+}
+
+std::string quote(const char* value) {
+    std::string out = "\"";
+    for (; *value; ++value) {
+        if (*value == '"' || *value == '\\') {
+            out += '\\';
+        }
+        out += static_cast<unsigned char>(*value) < 32 ? ' ' : *value;
+    }
+    return out + '"';
+}
+
+std::string list(const ArkResourcesV1& api, bool stages) {
+    std::string out = "[";
+    auto count = stages ? api.stage_count : api.character_count;
+    auto at = stages ? api.stage_at : api.character_at;
+    for (unsigned i = 0; i < count; ++i) {
+        ArkResourceEntryV1 e{};
+        if (!at(api.context, i, &e)) {
+            throw std::runtime_error("catalog");
+        }
+        if (i) {
+            out += ',';
+        }
+        out += "{\"id\":" + quote(e.id) + ",\"name\":" + quote(e.name) +
+               ",\"code\":" + quote(e.code) + ",\"category\":" + quote(e.category) +
+               ",\"rarity\":" + std::to_string(e.rarity) + "}";
+    }
+    return out + ']';
+}
+
+struct Data {
+    resources::ResourceCatalog catalog;
+    std::unique_ptr<StageProvider> provider;
+    std::string stages, operators, status;
+
+    explicit Data(const std::filesystem::path& root) {
+        bool loaded = catalog.load(root);
+        auto& a = *catalog.service();
+        stages = list(a, true);
+        operators = list(a, false);
+#ifdef ARK_STAGE_PROVIDER
+        if (loaded) {
+            provider = loadProvider(root);
+        }
+#endif
+        status = "{\"version\":1,\"loaded\":" + std::string(loaded ? "true" : "false") +
+                 ",\"stages\":" + std::to_string(a.stage_count) +
+                 ",\"operators\":" + std::to_string(a.character_count) +
+                 ",\"details\":" + (provider ? "true" : "false") + "}";
+    }
+};
+
+void cached(const Request& req, Response& res, const std::string& body, const char* mime) {
+    auto tag = "\"" + std::to_string(std::hash<std::string>{}(body)) + "\"";
+    res.set_header("Cache-Control", "private, no-cache");
+    res.set_header("ETag", tag);
+    if (req.get_header_value("If-None-Match") == tag) {
+        res.status = 304;
+    } else {
+        res.set_content(body, mime);
+    }
+}
+
+constexpr auto json = "application/json; charset=utf-8";
+} // namespace
+
+int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
+    auto key = secret();
+    auto nonce = secret();
+    std::string html(page());
+    html.replace(html.find("arkpreview"), 10, nonce);
+    const auto base = std::filesystem::absolute(root).lexically_normal();
+    const auto index = base / "resource-index.tsv";
+    std::error_code ec;
+    auto stamp = std::filesystem::last_write_time(index, ec);
+    Data data(base);
+    std::atomic_bool stopping{false};
+    std::atomic_int streams{0};
+    std::atomic<Clock::duration::rep> last{Clock::now().time_since_epoch().count()};
+    auto touch = [&] {
+        last.store(Clock::now().time_since_epoch().count());
+    };
+    Server server;
+    server.new_task_queue = [] {
+        return new ThreadPool(5, 5, 24);
+    };
+    server.set_read_timeout(3, 0).set_write_timeout(3, 0).set_keep_alive_max_count(1);
+    server.set_payload_max_length(1024);
+    server.set_default_headers(
+        {{"X-Content-Type-Options", "nosniff"},
+         {"Referrer-Policy", "no-referrer"},
+         {"Content-Security-Policy",
+          "default-src 'none'; script-src 'nonce-" + nonce +
+              "'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; "
+              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+    int port = server.bind_to_any_port("127.0.0.1");
+    if (port <= 0) {
+        return 2;
+    }
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+    const std::string origin = "http://" + host;
+    server.set_pre_routing_handler([&](const Request& req, Response& res) {
+        using R = Server::HandlerResponse;
+        if (req.get_header_value_count("Host") != 1 || req.get_header_value("Host") != host ||
+            (req.has_header("Origin") && (req.get_header_value_count("Origin") != 1 ||
+                                          req.get_header_value("Origin") != origin)) ||
+            (req.has_header("Sec-Fetch-Site") && req.get_header_value("Sec-Fetch-Site") != "none" &&
+             req.get_header_value("Sec-Fetch-Site") != "same-origin")) {
+            res.status = 403;
+            return R::Handled;
+        }
+        if (req.path != "/" && (req.get_header_value_count("Authorization") != 1 ||
+                                req.get_header_value("Authorization") != "Bearer " + key)) {
+            res.status = 401;
+            return R::Handled;
+        }
+        if (req.method != "GET" && !(req.method == "POST" && req.path == "/api/v1/stop")) {
+            res.status = 405;
+            return R::Handled;
+        }
+        if (req.path != "/") {
+            touch();
+        }
+        return R::Unhandled;
+    });
+    server.Get("/", [&](const Request&, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(html, "text/html; charset=utf-8");
+    });
+    server.Get("/api/v1/status", [&](const Request&, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(data.status, json);
+    });
+    server.Get("/api/v1/stages",
+               [&](const Request& r, Response& s) { cached(r, s, data.stages, json); });
+    server.Get("/api/v1/operators",
+               [&](const Request& r, Response& s) { cached(r, s, data.operators, json); });
+    server.Get(R"(/api/v1/stages/([A-Za-z0-9_#-]+))", [&](const Request& r, Response& s) {
+        auto a = data.catalog.service();
+        ArkResourceEntryV1 e{};
+        if (!data.provider || !a->stage(a->context, r.matches[1].str().c_str(), &e)) {
+            s.status = 404;
+            return;
+        }
+        try {
+            auto body = data.provider->detail(e.id);
+            if (body.empty()) {
+                s.status = 404;
+            } else {
+                cached(r, s, body, json);
+            }
+        } catch (...) {
+            s.status = 422;
+        }
+    });
+    server.Get(R"(/api/v1/avatars/([A-Za-z0-9_]+))", [&](const Request& r, Response& s) {
+        auto a = data.catalog.service();
+        auto id = r.matches[1].str();
+        auto n = a->avatar(a->context, id.c_str(), nullptr, 0);
+        std::string bytes(n, '\0');
+        if (!n || a->avatar(a->context, id.c_str(), bytes.data(), n) != n) {
+            s.status = 404;
+            return;
+        }
+        cached(r, s, bytes, "image/png");
+    });
+    server.Get("/api/v1/events", [&](const Request&, Response& res) {
+        if (streams.fetch_add(1) >= 2) {
+            --streams;
+            res.status = 429;
+            return;
+        }
+        res.set_header("Cache-Control", "no-store");
+        res.set_chunked_content_provider(
+            "text/event-stream",
+            [&, changed = false](size_t offset, DataSink& sink) mutable {
+                if (offset) {
+                    for (int i = 0; i < 50 && !stopping; ++i) {
+                        std::this_thread::sleep_for(100ms);
+                        if (!sink.is_writable()) {
+                            return false;
+                        }
+                    }
+                }
+                if (stopping) {
+                    sink.done();
+                    return true;
+                }
+                auto msg = offset ? std::string(": heartbeat\n\n")
+                                  : "event: status\ndata: " + data.status + "\n\n";
+                std::error_code error;
+                if (offset && !changed && std::filesystem::last_write_time(index, error) != stamp) {
+                    changed = true;
+                    msg = "event: index-changed\ndata: {}\n\n";
+                }
+                if (!sink.write(msg.data(), msg.size())) {
+                    return false;
+                }
+                touch();
+                return true;
+            },
+            [&](bool) { --streams; });
+    });
+    server.Post("/api/v1/stop", [&](const Request&, Response& res) {
+        res.status = 204;
+        stopping = true;
+    });
+    std::thread listener([&] {
+        server.listen_after_bind();
+        stopping = true;
+    });
+    int code = 0;
+    try {
+        server.wait_until_ready();
+        if (!server.is_running() || !open(origin + "/#" + key)) {
+            code = 3;
+        }
+        while (!code && !stopping &&
+               Clock::now() - Clock::time_point(Clock::duration(last.load())) <
+                   std::chrono::seconds(idleSeconds)) {
+            std::this_thread::sleep_for(100ms);
+        }
+    } catch (...) {
+        code = 4;
+    }
+    stopping = true;
+    server.stop();
+    listener.join();
+    return code;
+}
+} // namespace ark::web

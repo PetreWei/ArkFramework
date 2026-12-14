@@ -1,0 +1,126 @@
+"""Exercise the real HTTP listener. Optional second argument selects a local data root."""
+from pathlib import Path
+import ctypes as ct
+import http.client
+import json
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+
+
+def usage(process):
+    # Windows PROCESS_MEMORY_COUNTERS and FILETIME, no third-party modules.
+    handle = ct.c_void_p(int(process._handle))
+    counters = (ct.c_size_t * 9)()
+    counters[0] = ct.sizeof(counters)
+    times = (ct.c_uint64 * 4)()
+    if not ct.windll.psapi.GetProcessMemoryInfo(handle, counters, ct.sizeof(counters)):
+        raise ct.WinError()
+    if not ct.windll.kernel32.GetProcessTimes(handle, *(ct.byref(times, 8*i) for i in range(4))):
+        raise ct.WinError()
+    return counters[2]/1048576, (times[2]+times[3])/1e7
+
+
+def run(exe, root, real):
+    start = time.perf_counter()
+    proc = subprocess.Popen([exe, root], stdout=subprocess.PIPE, text=True)
+    try:
+        url = urllib.parse.urlsplit(proc.stdout.readline().strip())
+        assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
+        auth = {"Authorization": "Bearer " + url.fragment}
+
+        def request(path, expected=200, headers=None, method="GET"):
+            c = http.client.HTTPConnection(url.hostname, url.port, timeout=6)
+            try:
+                c.request(method, path, headers=auth if headers is None else headers)
+                r = c.getresponse()
+                assert r.status == expected, (path, r.status, expected)
+                return r.read(), r.headers
+            finally:
+                c.close()
+
+        def read(path):
+            return json.loads(request("/api/v1/"+path)[0])
+
+        status = read("status")
+        ready = (time.perf_counter()-start)*1000
+        assert status["loaded"]
+        page, h = request("/", headers={})
+        assert b"ArkFramework" in page and url.fragment.encode() not in page
+        assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+        request("/api/v1/status", 401, {})
+        request("/api/v1/status", 403, dict(auth, Host="localhost"))
+        request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))
+        request("/api/v1/stop", 401, {}, "POST")
+        request("/api/v1/stop", 404, auth, "GET")
+        request("/api/v1/status", 405, auth, "POST")
+        request("/api/v1/avatars/unknown", 404)
+        request("/not-an-api", 404)
+        rows, headers = request("/api/v1/stages")
+        assert len(json.loads(rows)) == status["stages"]
+        request("/api/v1/stages", 304, dict(auth, **{"If-None-Match": headers["ETag"]}))
+        assert len(read("operators")) == status["operators"]
+        avatar = "char_286_cast3" if real else "char_test"
+        png, h = request("/api/v1/avatars/" + avatar)
+        assert h["Content-Type"] == "image/png" and png.startswith(b"\x89PNG")
+        if real and status["details"]:
+            first = read("stages/main_00-01")
+            rock = read("stages/main_01-07")
+            challenge = read("stages/main_01-07%23f%23")
+            assert challenge["id"] == "main_01-07#f#"
+            assert first["total"] == 11 and first["enemies"][0]["hp"] != "--"
+            assert rock["total"] == 41 and len(rock["routes"]) == 27
+            assert len(rock["cells"]) == 7 and len(rock["cells"][0]) == 11
+        streams = []
+        for _ in range(2):
+            c = http.client.HTTPConnection(url.hostname, url.port, timeout=6)
+            c.request("GET", "/api/v1/events", headers=auth)
+            r = c.getresponse()
+            assert r.status == 200 and r.readline().strip() == b"event: status"
+            assert json.loads(r.readline()[6:]) == status
+            streams.append((c,r))
+        request("/api/v1/events", 429)
+        if not real:
+            with (root / "resource-index.tsv").open("ab") as file:
+                file.write(b"\n")
+            reader = streams[0][1]
+            assert reader.readline().strip() == b""
+            assert reader.readline().strip() == b"event: index-changed"
+        ms = []
+        for _ in range(50):
+            begin = time.perf_counter()
+            read("status")
+            ms.append(1000*(time.perf_counter()-begin))
+        mem, cpu = usage(proc)
+        begin = time.perf_counter()
+        time.sleep(2)
+        pct = (usage(proc)[1]-cpu)*100/(time.perf_counter()-begin)
+        print(status, "ready %.0f ms, working set %.1f MiB, idle %.2f%% of one core, status p50 %.2f ms p95 %.2f ms"
+              % (ready, mem, pct, statistics.median(ms), sorted(ms)[47]))
+        request("/api/v1/stop", 204, method="POST")
+        assert proc.wait(timeout=6) == 0
+        for c,r in streams:
+            r.close()
+            c.close()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3:
+        run(sys.argv[1], Path(sys.argv[2]), True)
+    else:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/"resource-index.tsv").write_text(
+                "ark-resources-v1\t1\t1\nS\tmain\tTest\t0-1\tMAIN\t0\n"
+                "C\tchar_test\tTest unit\tT1\tMEDIC\t2\n", encoding="utf8")
+            images = root/"ArknightsGameResource/avatar"
+            images.mkdir(parents=True)
+            (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
+            run(sys.argv[1], root, False)
