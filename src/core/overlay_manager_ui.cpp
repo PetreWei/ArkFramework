@@ -168,27 +168,39 @@ void Overlay::draw_plugin_list() {
     }
     ImGui::TextColored(kAccent, "运行中 %d / %d", active, static_cast<int>(views.size()));
     ImGui::SameLine();
-    ImGui::TextDisabled("异常 %d", errors);
+    if (errors) ImGui::TextColored(kWarning, "异常 %d", errors);
+    else ImGui::TextDisabled("无异常");
     ImGui::SameLine();
     if (ImGui::SmallButton("扫描目录")) {
         plugins_.request("scan", "");
     }
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .62f);
-    ImGui::InputTextWithHint("##plugins", "搜索名称或文件名", plugin_filter_, sizeof(plugin_filter_));
+    ImGui::SetNextItemWidth((std::max)(90.f, ImGui::GetContentRegionAvail().x - 95));
+    const bool edited = ImGui::InputTextWithHint("##plugins", "名称、文件名或错误信息",
+                                                plugin_filter_, sizeof(plugin_filter_));
     ImGui::SameLine();
-    ImGui::Checkbox("仅异常", &errors_only_);
-    bool found = false;
-    for (const auto& view : views) {
-        if ((errors_only_ && view.error.empty()) ||
-            (!matches(view.name, plugin_filter_) && !matches(view.file, plugin_filter_))) {
-            continue;
+    const bool toggled = ImGui::Checkbox("仅异常", &errors_only_);
+    if (ImGui::BeginChild("##plugin_list")) {
+        if (edited || toggled) ImGui::SetScrollY(0);
+        bool found = false;
+        for (const auto& view : views) {
+            if ((errors_only_ && view.error.empty()) ||
+                (!matches(view.name, plugin_filter_) && !matches(view.file, plugin_filter_) &&
+                 !matches(view.error, plugin_filter_))) {
+                continue;
+            }
+            draw_plugin_entry(view);
+            found = true;
         }
-        draw_plugin_entry(view);
-        found = true;
+        if (!found) {
+            ImGui::TextDisabled("%s", views.empty() ? "尚无插件，请扫描目录" :
+                errors_only_ && !errors ? "所有插件均无报错" : "没有匹配的插件");
+            if ((*plugin_filter_ || errors_only_) && ImGui::SmallButton("清除筛选")) {
+                plugin_filter_[0] = 0;
+                errors_only_ = false;
+            }
+        }
     }
-    if (!found) {
-        ImGui::TextDisabled(views.empty() ? "尚无插件，请扫描目录" : "没有匹配的插件");
-    }
+    ImGui::EndChild();
 }
 
 void Overlay::draw_logs() {

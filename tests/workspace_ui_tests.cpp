@@ -2,6 +2,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 ark::workspace::WorkspaceLayout layout;
@@ -45,6 +46,7 @@ int wmain() {
     unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    const auto original = ImGui::GetStyle();
     settle();
     auto* page = ImGui::FindWindowByName(content);
     auto* stats = ImGui::FindWindowByName(meter);
@@ -76,6 +78,8 @@ int wmain() {
     io.DisplaySize = {1920, 1080};
     settle();
     CHECK(page->Pos.x == 440 && !stats->Hidden && stats->Pos.y == adjusted);
+    CHECK(std::memcmp(original.Colors, ImGui::GetStyle().Colors, sizeof(original.Colors)) == 0);
+    CHECK(ImGui::GetCurrentContext()->ColorStack.empty());
     ImGui::DestroyContext();
     std::puts("PASS workspace clicks, drag, recreation and responsive layout");
     return 0;

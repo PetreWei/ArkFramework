@@ -10,6 +10,36 @@ constexpr int locked = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 constexpr auto navigation = "##WorkspacePages";
 
+// Apply only while the independent workspace owns the frame. Keep the game
+// overlay's palette and each plugin's explicit style overrides intact.
+struct Tint {
+    ImGuiCol slot;
+    ImVec4 value;
+};
+constexpr Tint palette[] = {
+    {ImGuiCol_WindowBg,       {.065f, .085f, .11f, 1.f}},
+    {ImGuiCol_ChildBg,        {.045f, .062f, .084f, 1.f}},
+    {ImGuiCol_TitleBg,        {.09f, .135f, .17f, 1.f}},
+    {ImGuiCol_TitleBgActive,  {.10f, .21f, .25f, 1.f}},
+    {ImGuiCol_Border,         {.18f, .25f, .30f, 1.f}},
+    {ImGuiCol_FrameBg,        {.11f, .16f, .21f, 1.f}},
+    {ImGuiCol_FrameBgHovered, {.14f, .26f, .31f, 1.f}},
+    {ImGuiCol_FrameBgActive,  {.13f, .32f, .34f, 1.f}},
+    {ImGuiCol_Button,         {.12f, .23f, .29f, 1.f}},
+    {ImGuiCol_ButtonHovered,  {.14f, .37f, .39f, 1.f}},
+    {ImGuiCol_ButtonActive,   {.10f, .30f, .32f, 1.f}},
+    {ImGuiCol_Header,         {.12f, .32f, .34f, 1.f}},
+    {ImGuiCol_HeaderHovered,  {.16f, .38f, .40f, 1.f}},
+    {ImGuiCol_HeaderActive,   {.13f, .43f, .44f, 1.f}},
+    {ImGuiCol_CheckMark,      {.38f, .84f, .81f, 1.f}},
+    {ImGuiCol_SliderGrab,     {.38f, .84f, .81f, 1.f}},
+    {ImGuiCol_Tab,            {.10f, .17f, .22f, 1.f}},
+    {ImGuiCol_TabHovered,     {.15f, .41f, .43f, 1.f}},
+    {ImGuiCol_TabSelected,    {.12f, .35f, .37f, 1.f}},
+    {ImGuiCol_TableHeaderBg,  {.10f, .17f, .22f, 1.f}},
+    {ImGuiCol_TextDisabled,   {.61f, .69f, .74f, 1.f}},
+};
+
 void rectangle(Rect r) {
     const ImVec2 size{r.w, r.h};
     ImGui::SetNextWindowPos({r.x, r.y});
@@ -95,11 +125,10 @@ void WorkspaceLayout::begin() {
     const bool can_pin = grid_.split;
     if (!pin_ && can_pin) grid_ = arrange(size.x, size.y, sidebar_, launcher, false, fraction_);
     seen_.clear();
+    for (const auto& tint : palette) ImGui::PushStyleColor(tint.slot, tint.value);
     if (grid_.split) draw_divider();
 
     rectangle(grid_.navigation);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, {.065f, .085f, .11f, 1.f});
-    ImGui::PushStyleColor(ImGuiCol_TabSelected, {.12f, .35f, .37f, 1.f});
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {10, 6});
     if (ImGui::Begin(navigation, nullptr, locked | ImGuiWindowFlags_NoDecoration)) {
         if (can_show_sidebar(size.x, size.y) && toggle("侧栏", sidebar_)) sidebar_ = !sidebar_;
@@ -112,7 +141,6 @@ void WorkspaceLayout::begin() {
     }
     ImGui::End();
     ImGui::PopStyleVar();
-    ImGui::PopStyleColor(2);
     ArkSetWindowPlacement(place, this);
 }
 
@@ -147,6 +175,7 @@ void WorkspaceLayout::place(void* state, const char* name, bool*& open, int& fla
 
 void WorkspaceLayout::end() {
     ArkSetWindowPlacement(nullptr, nullptr);
+    ImGui::PopStyleColor(IM_ARRAYSIZE(palette));
     unsigned first = 0;
     bool found = false;
     for (const auto& page : seen_) {

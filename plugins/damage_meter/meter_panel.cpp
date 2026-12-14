@@ -1,8 +1,8 @@
 #include <algorithm>
 #include <cstdio>
-#include <string_view>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "../common/window_layout.h"
 #include "meter.h"
@@ -15,8 +15,6 @@ constexpr ImVec2 kWindowSize{790, 430};
 // At 200% scaling a 1080p display has 960 logical pixels. The table scrolls
 // horizontally, so leave the space below the manager free for other plugins.
 constexpr float kSideBySideWidth = 900;
-// Height reserved below the table for the export button and path.
-constexpr float kFooterHeight = 62;
 
 constexpr ImVec4 kWarningColor{1.f, .7f, .2f, 1.f};
 constexpr ImVec4 kTestHostColor{1.f, .72f, .25f, 1.f};
@@ -68,15 +66,31 @@ void Meter::draw(const ArkFrameV1& frame, Backend* backend) {
         return;
     }
     draw_status(backend);
-    ImGui::Checkbox("显示 DPS", &show_dps_);
+    const float width = ImGui::GetContentRegionAvail().x;
+    ImGui::SetNextItemWidth(148);
+    ImGui::Combo("##ranking", &ranking_, "实际扣血排序\0计算伤害排序\0");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth((std::min)(240.f, ImGui::GetContentRegionAvail().x));
+    ImGui::Checkbox("DPS", &show_dps_);
+    if (width >= 340) ImGui::SameLine();
+    const bool reset_expansion = ImGui::Checkbox("展开明细", &show_types_);
+    if (width >= 560) ImGui::SameLine();
+    ImGui::SetNextItemWidth((std::min)(240.f, ImGui::GetContentRegionAvail().x - 60));
     ImGui::InputTextWithHint("##actor", "筛选干员名称或 ID", actor_filter_, sizeof(actor_filter_));
+    if (*actor_filter_) {
+        ImGui::SameLine();
+        if (ImGui::Button("清空")) actor_filter_[0] = 0;
+    }
     const double actual_total = session_.stats.total(true);
     const double calculated_total = session_.stats.total(false);
-    ImGui::Text("实际扣血：%.2f    计算伤害：%.2f", actual_total, calculated_total);
+    ImGui::TextColored({.38f, .84f, .81f, 1.f}, "实际扣血  %.2f", actual_total);
+    if (width >= 400) ImGui::SameLine(0, 24);
+    ImGui::Text("计算伤害  %.2f", calculated_total);
+    if (width >= 610 && session_.stats.duration() > 0 && show_dps_) {
+        ImGui::SameLine(0, 24);
+        ImGui::Text("全队 DPS  %.2f", actual_total / session_.stats.duration());
+    }
     ImGui::Separator();
-    draw_table(actual_total);
+    draw_table(actual_total, reset_expansion);
     draw_footer();
     ImGui::End();
 }
@@ -120,12 +134,14 @@ void Meter::draw_status(Backend* backend) {
     }
 }
 
-void Meter::draw_table(double actual_total) {
+void Meter::draw_table(double actual_total, bool reset_expansion) {
     constexpr ImGuiTableFlags kTableFlags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
                                             ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY |
                                             ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingStretchProp;
     const float width = (std::max)(ImGui::GetContentRegionAvail().x, show_dps_ ? 700.f : 610.f);
-    if (!ImGui::BeginTable("damage", kColumnCount, kTableFlags, {0, -kFooterHeight}, width)) {
+    const float height = (std::max)(ImGui::GetFrameHeight() * 2.5f,
+        ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing());
+    if (!ImGui::BeginTable("damage", kColumnCount, kTableFlags, {0, height}, width)) {
         return;
     }
     ImGui::TableSetupColumn("干员", ImGuiTableColumnFlags_WidthStretch, 1.8f);
@@ -141,21 +157,26 @@ void Meter::draw_table(double actual_total) {
     const double inverse_duration = duration > 0 ? 1.0 / duration : 0;
 
     int visible = 0;
-    for (const ActorRow* row : sorted_rows()) {
+    for (const ActorRow* row : sorted_rows(ranking_ == 0)) {
         const char* label = display_name(session_.actor_names, row->id);
-        if (*actor_filter_ && std::string_view(label).find(actor_filter_) == std::string_view::npos &&
-            row->id.find(actor_filter_) == std::string::npos) {
+        if (reset_expansion && *actor_filter_) {
+            // Apply the bulk action to filtered-out rows too.
+            ImGui::GetStateStorage()->SetInt(ImGui::GetID(row->id.c_str()), show_types_);
+        }
+        if (*actor_filter_ && !ImStristr(label, nullptr, actor_filter_, nullptr) &&
+            !ImStristr(row->id.c_str(), nullptr, actor_filter_, nullptr)) {
             continue;
         }
         ++visible;
         const bool has_types = has_typed_damage(*row);
-        ImGuiTreeNodeFlags flags =
-            ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth;
+        if (show_types_) flags |= ImGuiTreeNodeFlags_DefaultOpen;
         if (!has_types) {
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
         }
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
+        if (has_types && reset_expansion) ImGui::SetNextItemOpen(show_types_, ImGuiCond_Always);
         const bool expanded = ImGui::TreeNodeEx(row->id.c_str(), flags, "%s", label);
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("%s\n%s", label, row->id.c_str());
@@ -188,12 +209,16 @@ void Meter::draw_table(double actual_total) {
 }
 
 void Meter::draw_footer() {
+    ImGui::BeginDisabled(session_.stats.rows.empty());
     if (ImGui::Button("导出 CSV")) {
         export_csv();
     }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
     if (!session_.exported_path.empty()) {
-        ImGui::TextDisabled("已保存：%s", session_.exported_path.c_str());
-    }
+        ImGui::TextDisabled("已保存 CSV");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", session_.exported_path.c_str());
+    } else ImGui::TextDisabled("共 %d 名干员", static_cast<int>(session_.stats.rows.size()));
 }
 
 } // namespace ark::damage_meter

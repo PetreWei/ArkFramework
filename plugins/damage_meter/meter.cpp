@@ -174,9 +174,10 @@ void Meter::export_finished_battle() {
     }
 }
 
-const std::vector<const ActorRow*>& Meter::sorted_rows() {
-    if (session_.order_dirty) {
-        session_.stats.sort_rows(session_.sorted_rows, true);
+const std::vector<const ActorRow*>& Meter::sorted_rows(bool by_actual) {
+    if (session_.order_dirty || session_.sorted_by_actual != by_actual) {
+        session_.stats.sort_rows(session_.sorted_rows, by_actual);
+        session_.sorted_by_actual = by_actual;
         session_.order_dirty = false;
     }
     return session_.sorted_rows;

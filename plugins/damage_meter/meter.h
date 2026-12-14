@@ -96,6 +96,7 @@ private:
 
         bool window_open = true;
         bool order_dirty = true;
+        bool sorted_by_actual = true;
         std::vector<const ActorRow*> sorted_rows;
         std::uint64_t exported_battle = 0;
         std::string exported_path;
@@ -116,11 +117,11 @@ private:
     void publish_names(NameLookupResult result, const std::string& stage_id);
 
     // Caller holds mutex_.
-    const std::vector<const ActorRow*>& sorted_rows();
+    const std::vector<const ActorRow*>& sorted_rows(bool by_actual = true);
     bool export_csv();
     const char* stage_display_name() const;
     void draw_status(Backend* backend);
-    void draw_table(double actual_total);
+    void draw_table(double actual_total, bool reset_expansion);
     void draw_footer();
 
     void log(std::uint32_t level, const std::string& message) const;
@@ -131,6 +132,8 @@ private:
     Session session_;
     // UI preferences survive session resets.
     bool show_dps_ = true;
+    bool show_types_ = false;
+    int ranking_ = 0;
     char actor_filter_[128]{};
 };
 
