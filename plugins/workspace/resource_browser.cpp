@@ -1,4 +1,5 @@
 #include "resource_browser.h"
+#include <ark/portrait_gpu.h>
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,7 @@ const char* variant(const ArkResourceEntryV1& entry) {
     if (id.ends_with("#s")) return "六星";
     return "";
 }
-void portrait(const Portrait& image) {
+void portrait(const Portrait& image, ark::ui::PortraitTexture& texture) {
     const auto p = ImGui::GetCursorScreenPos();
     auto* draw = ImGui::GetWindowDrawList();
     const float unit = ImGui::GetFontSize() > 20 ? 2.f : 1.f;
@@ -37,6 +38,7 @@ void portrait(const Portrait& image) {
     constexpr int n = Portrait::side;
     ImGui::Dummy({unit * n, unit * n});
     if (!ImGui::IsItemVisible()) return;
+    if (texture.draw(draw,{x,y},{x+unit*n,y+unit*n},image.rgba.data(),n,128)) return;
     for (int j = 0; j < n; ++j) {
         const auto* row = image.rgba.data() + j * n;
         for (int i = 0; i < n;) {
@@ -71,8 +73,10 @@ void ResourceBrowser::filter(const ArkResourcesV1& s) {
 }
 
 void ResourceBrowser::preview(const ArkResourcesV1& s, const ArkResourceEntryV1& e) {
+    static ark::ui::PortraitTexture texture;
     if (characters_) {
         if (portrait_id_ != e.id) {
+            texture = {};
             portrait_id_ = e.id;
             available_ = false;
             const auto size = s.avatar(s.context, e.id, nullptr, 0);
@@ -81,7 +85,7 @@ void ResourceBrowser::preview(const ArkResourcesV1& s, const ArkResourceEntryV1&
                 available_ = s.avatar(s.context, e.id, bytes.data(), size) == size && portrait_.decode(bytes);
             }
         }
-        if (available_) portrait(portrait_);
+        if (available_) portrait(portrait_,texture);
         else ImGui::TextDisabled("暂无本地头像");
     }
     ImGui::Spacing();
