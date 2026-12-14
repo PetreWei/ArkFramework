@@ -42,7 +42,7 @@ private:
     std::vector<Page> pages_, seen_;
     unsigned selected_ = 0;
     unsigned pending_ = 0;
-    bool sidebar_ = true;
+    bool sidebar_ = false;
     bool pointer_ = true;
     bool pin_ = true;
     float fraction_ = .34f;

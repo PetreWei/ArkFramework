@@ -366,7 +366,7 @@ void WorkspaceLayout::begin() {
     // Store only scalars in the host context. No plugin-owned pointers survive a reload.
     if (auto* window = ImGui::FindWindowByName(navigation)) {
         auto& state = window->StateStorage;
-        sidebar_ = state.GetBool(1, true);
+        sidebar_ = state.GetBool(6, false);
         pointer_ = state.GetBool(4, true);
         pin_ = state.GetBool(2, true);
         fraction_ = state.GetFloat(3, .34f);
@@ -402,7 +402,7 @@ void WorkspaceLayout::begin() {
         draw_navigation(can_pin);
         auto* state = ImGui::GetStateStorage();
         state->SetBool(4, pointer_);
-        state->SetBool(1, sidebar_);
+        state->SetBool(6, sidebar_);
         state->SetBool(2, pin_);
         state->SetFloat(3, fraction_);
     }
@@ -422,7 +422,7 @@ void WorkspaceLayout::place(void* state, const char* name, bool*& open, int& fla
     if (kind != Kind::Content) open = nullptr;
     auto* window = ImGui::FindWindowByName(name);
     const unsigned id = window->ID;
-    layout.seen_.push_back({id, kind, (kind == Kind::Manager ? "插件管理器" : title) +
+    layout.seen_.push_back({id, kind, (kind == Kind::Manager ? "设置" : title) +
                                       "###page" + std::to_string(id)});
     const auto& g = layout.grid_;
     if (!layout.tab(kind)) {
@@ -432,7 +432,7 @@ void WorkspaceLayout::place(void* state, const char* name, bool*& open, int& fla
         if (kind != Kind::Launcher || g.launcher.h) return;
         // Reserve space on the next frame before showing a new launcher.
     } else {
-        if (!layout.selected_) layout.selected_ = id;
+        if (!layout.selected_ && kind == Kind::Content) layout.selected_ = id;
         rectangle(g.page);
         if (layout.selected_ == id) return;
     }
@@ -468,7 +468,19 @@ void WorkspaceLayout::end() {
             })) pending_ = page.id;
     }
     if (restoring && found) pending_ = 0;
-    if (!found) selected_ = first;
+    if (!found) {
+        selected_ = first;
+        for (const auto& page : seen_) {
+            if (page.kind == Kind::Content) {
+                selected_ = page.id;
+                break;
+            }
+        }
+    }
+    auto manager = std::find_if(seen_.begin(), seen_.end(), [](const Page& page) {
+        return page.kind == Kind::Manager;
+    });
+    if (manager != seen_.end()) std::rotate(manager, manager + 1, seen_.end());
     if (auto* nav = ImGui::FindWindowByName(navigation)) {
         nav->StateStorage.SetInt(5, static_cast<int>(selected_));
     }

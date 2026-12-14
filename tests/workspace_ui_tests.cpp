@@ -56,7 +56,7 @@ void click(float x, float y) {
 }
 } // namespace
 
-#define CHECK(expr) do { if (!(expr)) { std::printf("FAIL %s\n", #expr); return 1; } } while (0)
+#define CHECK(expr) do { if (!(expr)) { std::printf("FAIL %d %s\n", __LINE__, #expr); return 1; } } while (0)
 
 int wmain() {
     ImGui::CreateContext();
@@ -78,6 +78,10 @@ int wmain() {
     const float cursor_x = left_of("光标", io.DisplaySize.x - 18) + 18;
     const float pin_x = left_of("固定统计", cursor_x - 18) + 18;
     const float sidebar_x = left_of("侧栏", pin_x - 18) + 18;
+    CHECK(ImGui::FindWindowByName(manager)->Hidden);
+    CHECK(ImGui::FindWindowByName(content)->Pos.x == 10);
+    click(sidebar_x, 26);
+    CHECK(!ImGui::FindWindowByName(manager)->Hidden);
     click(cursor_x, 26);
     layout = {};
     settle();
@@ -163,7 +167,7 @@ int wmain() {
     CHECK(!popup->Active);
     click(left_of("出兵表", sidebar_x), 26);
     CHECK(page->Pos.x == 10);
-    click(28, 26);
+    click(28 + 56 + ImGui::CalcTextSize("本地战斗").x + ImGui::CalcTextSize(content).x, 26);
     CHECK(!ImGui::FindWindowByName(manager)->Hidden);
     layout = {};
     settle();

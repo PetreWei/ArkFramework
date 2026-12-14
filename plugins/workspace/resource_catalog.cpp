@@ -141,7 +141,11 @@ size_t ResourceCatalog::avatar(const char* id, void* buffer, size_t capacity) {
     if (it != cache_.end()) {
         cache_.splice(cache_.begin(), cache_, it);
     } else {
-        const auto path = avatars_ / (std::string(key) + ".png");
+        auto path = avatars_ / (std::string(key) + ".png");
+        // Some alternate forms only ship the promoted portrait.
+        std::error_code missing;
+        if (!fs::exists(path, missing) && !missing)
+            path = avatars_ / (std::string(key) + "_2.png");
         std::error_code error;
         auto bytes = fs::file_size(path, error);
         if (error || bytes < 24 || bytes > 512 * 1024) return 0;

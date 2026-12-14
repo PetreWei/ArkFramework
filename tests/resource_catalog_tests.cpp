@@ -55,6 +55,9 @@ int main(int argc, char** argv) {
     CHECK(s->character_at(ctx, 0, &result) && result.rarity == 2);
     CHECK(!s->avatar(ctx, "../x", nullptr, 0));
     CHECK(!s->avatar(ctx, result.id, nullptr, 0));
+    std::ofstream(avatars / "char_test_2.png", std::ios::binary) << "\x89PNG\r\n\x1a\n" << std::string(16, 'z');
+    CHECK(s->avatar(ctx, result.id, nullptr, 0) == 24);
+    CHECK(catalog.load(dir));
     std::ofstream(image, std::ios::binary) << std::string(24, 'z');
     CHECK(!s->avatar(ctx, result.id, nullptr, 0));
     std::ofstream(image, std::ios::binary) << "\x89PNG\r\n\x1a\n" << std::string(16, 'z');
