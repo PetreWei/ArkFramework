@@ -43,7 +43,7 @@ def build(root, output):
     with tmp.open("w", encoding="utf-8", newline="\n") as stream:
         def emit(*fields):
             print(*(field(f) for f in fields), sep="\t", file=stream)
-        emit("ARK_WAVES_1")
+        emit("ARK_WAVES_2")
         for key, stage in stages.items():
             file = paths.get((stage.get("levelId") or "").lower())
             if not file:
@@ -55,7 +55,7 @@ def build(root, output):
                 empty += 1
                 continue
             emit("S", key, stage.get("code") or key, stage.get("name") or "-", difficulty(stage),
-                 int(bool(level.get("branches"))))
+                 int(bool(level.get("branches"))), stage["levelId"])
             for row in rows:
                 emit(*row)
             total += 1

@@ -5,6 +5,7 @@
 #include <imgui_internal.h>
 
 #include "../common/window_layout.h"
+#include "../common/stage_selection.h"
 #include "meter.h"
 
 namespace ark::damage_meter {
@@ -50,6 +51,7 @@ void draw_amount_columns(double actual, double calculated, double total, double 
 void Meter::draw(const ArkFrameV1& frame, Backend* backend) {
     ImGui::SetCurrentContext(static_cast<ImGuiContext*>(frame.imgui_context));
     std::lock_guard lock(mutex_);
+    ui::answer_stage_request(session_.stats.stage, session_.stats.ended);
     if (!session_.window_open) {
         return;
     }

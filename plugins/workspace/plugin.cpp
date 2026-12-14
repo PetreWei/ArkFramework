@@ -21,7 +21,7 @@ const ArkWorkspaceV1 service{begin, [] { layout.end(); }};
 
 ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
-        sizeof(ArkPluginInfoV1), ARK_ABI_VERSION, IMGUI_VERSION_NUM, "工作台布局", "1.1.0",
+        sizeof(ArkPluginInfoV1), ARK_ABI_VERSION, IMGUI_VERSION_NUM, "工作台布局", "1.2.0",
         "ArkFramework"};
     return &info;
 }

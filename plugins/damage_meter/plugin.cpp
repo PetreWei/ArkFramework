@@ -184,7 +184,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
         .abi_version = ARK_ABI_VERSION,
         .imgui_version = IMGUI_VERSION_NUM,
         .name = "Damage Meter",
-        .version = "1.0.0",
+        .version = "1.1.0",
         .author = "ArkFramework",
         .flags = ARK_PLUGIN_DEFAULT,
     };

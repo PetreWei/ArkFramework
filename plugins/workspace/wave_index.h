@@ -20,6 +20,7 @@ struct WaveIndex {
         int total = 0;
         bool branches = false;
         bool conditional = false;
+        std::string level{};
     };
 
     using Row = std::array<size_t, 9>;
@@ -28,6 +29,46 @@ struct WaveIndex {
     std::vector<Row> rows;
 
     const char* cell(const Row& row, int i) const { return data.c_str() + row[i]; }
+
+    static std::string normalize(std::string key) {
+        for (char& c : key) {
+            if (c == '\\') {
+                c = '/';
+            }
+            if (c >= 'A' && c <= 'Z') {
+                c += 'a' - 'A';
+            }
+        }
+        if (key.ends_with(".json")) {
+            key.resize(key.size() - 5);
+        }
+        return key;
+    }
+
+    // Level files can be shared by different difficulties. Never silently
+    // promote a partial match or a shared filename to an exact stage ID.
+    std::vector<int> find_stage(const std::string& id) const {
+        const auto key = normalize(id);
+        if (key.empty()) {
+            return {};
+        }
+        std::vector<int> exact, levels;
+        const bool basename = key.find('/') == std::string::npos;
+        for (int i = 0; i < static_cast<int>(stages.size()); ++i) {
+            auto& s = stages[i];
+            if (normalize(s.id) == key) {
+                exact.push_back(i);
+            }
+            std::string_view level = s.level;
+            if (basename) {
+                level.remove_prefix(level.rfind('/') + 1);
+            }
+            if (level == key) {
+                levels.push_back(i);
+            }
+        }
+        return exact.empty() ? levels : exact;
+    }
 
     static int number(std::string_view s) {
         int value = 0;
@@ -51,7 +92,8 @@ struct WaveIndex {
 
     bool parse(std::string content) {
         constexpr std::string_view header = "ARK_WAVES_1\n";
-        if (!content.starts_with(header) ||
+        const bool v2 = content.starts_with("ARK_WAVES_2\n");
+        if ((!v2 && !content.starts_with(header)) ||
             content.find_first_of("\r\0", 0, 2) != std::string::npos) {
             return false;
         }
@@ -81,7 +123,7 @@ struct WaveIndex {
             auto col = [&](int i) {
                 return next.cell(r, i);
             };
-            if (buf[pos] == 'S' && fields == 5) {
+            if (buf[pos] == 'S' && fields == (v2 ? 6 : 5)) {
                 if (next.stages.size() >= 20000 ||
                     (!next.stages.empty() && !next.stages.back().rows)) {
                     return false;
@@ -90,6 +132,9 @@ struct WaveIndex {
                             std::string(col(1)) + "   " + col(2) + "   /   " + col(3),
                             next.rows.size()};
                 stage.branches = number(col(4)) == 1;
+                if (v2) {
+                    stage.level = normalize(col(5));
+                }
                 next.stages.push_back(std::move(stage));
             } else if (buf[pos] == 'A' && fields == 9 && !next.stages.empty()) {
                 int count = number(col(3));

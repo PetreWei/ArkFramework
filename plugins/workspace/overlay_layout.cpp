@@ -1,4 +1,5 @@
 #include "overlay_layout.h"
+#include "../common/stage_selection.h"
 
 #include <algorithm>
 #include <imgui.h>
@@ -8,7 +9,7 @@ namespace ark::workspace {
 namespace {
 constexpr int locked = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
-constexpr auto navigation = "##WorkspacePages";
+constexpr auto navigation = ui::navigation;
 
 // Apply only while the independent workspace owns the frame. Keep the game
 // overlay's palette and each plugin's explicit style overrides intact.
@@ -116,11 +117,33 @@ void WorkspaceLayout::draw_waves() {
     ImGui::SetNextWindowSize({(std::min)(1020.f, size.x - 28), (std::min)(710.f, size.y - 28)});
     bool open = true;
     if (ImGui::BeginPopupModal(title, &open, locked)) {
-        ImGui::SetNextItemWidth(-72);
+        if (locating_) {
+            locating_ = false;
+            bool ended = false;
+            const auto id = ui::read_stage(ended);
+            candidates_ = waves_.find_stage(id);
+            search_[0] = 0;
+            stage_ = candidates_.size() == 1 ? candidates_.front() : -1;
+            location_ = ended ? "最近结束的战斗   " : "当前战斗   ";
+            location_ += id;
+            if (id.empty()) {
+                location_ = "未收到关卡 ID，请确认伤害统计已加载并记录过战斗。";
+            } else if (candidates_.empty()) {
+                location_ += "   /   未收录，请尝试手动查找。";
+            } else if (candidates_.size() > 1) {
+                location_ += "   /   多个关卡共用此文件，请选择难度。";
+            }
+        }
+        ImGui::SetNextItemWidth(-170);
         const bool changed =
             ImGui::InputTextWithHint("##query", "关卡编号、名称或 ID", search_, sizeof(search_));
         ImGui::SameLine();
         const bool clear = ImGui::Button("清空");
+        ImGui::SameLine();
+        if (ImGui::Button("定位战斗")) {
+            ui::request_stage();
+            locating_ = true;
+        }
         if (clear) {
             search_[0] = 0;
         }
@@ -129,6 +152,8 @@ void WorkspaceLayout::draw_waves() {
                    ImStristr(s.id.c_str(), nullptr, search_, nullptr);
         };
         if (changed || clear) {
+            candidates_.clear();
+            location_.clear();
             stage_ = -1;
             for (int i = 0; i < (int)waves_.stages.size(); ++i) {
                 const auto& s = waves_.stages[i];
@@ -144,13 +169,15 @@ void WorkspaceLayout::draw_waves() {
                 }
             }
         }
-        if (stage_ < 0) {
-            ImGui::TextDisabled("本地索引中没有匹配项。可尝试关卡编号或完整 ID。");
-        } else {
+        if (!location_.empty()) ImGui::TextWrapped("%s", location_.c_str());
+        if (stage_ >= 0 || !candidates_.empty()) {
             ImGui::SetNextItemWidth(-1);
-            if (ImGui::BeginCombo("##stage", waves_.stages[stage_].label.c_str(),
+            const char* preview = stage_ < 0 ? "请选择关卡与难度" : waves_.stages[stage_].label.c_str();
+            if (ImGui::BeginCombo("##stage", preview,
                                   ImGuiComboFlags_HeightLarge)) {
-                for (int i = 0; i < (int)waves_.stages.size(); ++i) {
+                const auto count = candidates_.empty() ? waves_.stages.size() : candidates_.size();
+                for (int n = 0; n < static_cast<int>(count); ++n) {
+                    int i = candidates_.empty() ? n : candidates_[n];
                     auto& s = waves_.stages[i];
                     if (!matches(s)) {
                         continue;
@@ -169,6 +196,10 @@ void WorkspaceLayout::draw_waves() {
                 }
                 ImGui::EndCombo();
             }
+        } else if (location_.empty()) {
+            ImGui::TextDisabled("本地索引中没有匹配项。可尝试关卡编号或完整 ID。");
+        }
+        if (stage_ >= 0) {
             const auto& s = waves_.stages[stage_];
             if (ImGui::Button("复制关卡 ID")) {
                 ImGui::SetClipboardText(s.id.c_str());

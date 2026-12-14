@@ -1,4 +1,5 @@
 #include "../plugins/workspace/overlay_layout.h"
+#include "../plugins/common/stage_selection.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <cstdio>
@@ -9,6 +10,9 @@ ark::workspace::WorkspaceLayout layout;
 constexpr auto meter = "干员伤害统计##ArkDamageMeter";
 constexpr auto content = "试验场";
 constexpr auto manager = "ArkFramework 插件管理器";
+const char* reply = nullptr;
+std::string result;
+bool ended = false;
 
 void frame(float x = -1, float y = -1, bool down = false) {
     auto& io = ImGui::GetIO();
@@ -16,6 +20,9 @@ void frame(float x = -1, float y = -1, bool down = false) {
     io.AddMouseButtonEvent(0, down);
     ImGui::NewFrame();
     layout.begin();
+    auto stage = ark::ui::read_stage(ended);
+    if (!stage.empty()) result = stage;
+    if (reply) ark::ui::answer_stage_request(reply, true);
     for (auto name : {manager, meter, "本地战斗", content}) {
         if (ImGui::Begin(name)) ImGui::TextUnformatted(name);
         ImGui::End();
@@ -89,9 +96,20 @@ int wmain() {
     CHECK(!index.parse("ARK_WAVES_1\nA\t1\t1\t0\t5\t0\t0\tk\tx\t0\n"));
     CHECK(!index.parse(std::string(fixture) + "A\t1\t1\t0\t-2\t0\t0\tk\tx\t0\n"));
     CHECK(index.stages.size() == 2);
+    CHECK(index.find_stage("BETA") == std::vector<int>{1});
+    constexpr auto levels = "ARK_WAVES_2\nS\talpha\t1-7\tSample\tNormal\t0\tMain/Level_a\n"
+                            "A\t1\t2\t3.0\t2\t0.5\t0\te1\tExample\t0\n"
+                            "S\tbeta\t1-7\tSample\tHard\t1\tMain/Level_a\n"
+                            "A\t1\t1\t0\t4\t1\t3\te2\tAnother\t1\n";
+    CHECK(index.parse(levels));
+    CHECK(index.find_stage("Main\\LEVEL_a.json").size() == 2);
+    CHECK(index.find_stage("level_A").size() == 2);
+    CHECK(index.find_stage("unknown/Level_a").empty());
+    CHECK(index.find_stage("alpha") == std::vector<int>{0});
+    CHECK(index.find_stage("1-7").empty());
     const auto file = std::filesystem::temp_directory_path() /
                       ("ark-waves-" + std::to_string(reinterpret_cast<uintptr_t>(&index)) + ".tsv");
-    std::ofstream(file, std::ios::binary) << fixture;
+    std::ofstream(file, std::ios::binary) << levels;
     CHECK(layout.load_waves(file));
     std::filesystem::remove(file);
     settle();
@@ -104,6 +122,14 @@ int wmain() {
     io.AddInputCharactersUTF8("1-7");
     settle();
     CHECK(popup->Active);
+    reply = "Main/Level_a";
+    const float locate_x = popup->Pos.x + popup->Size.x - 102;
+    click(locate_x, popup->Pos.y + 45);
+    CHECK(result == reply && ended);
+    reply = nullptr;
+    result.clear();
+    click(locate_x, popup->Pos.y + 45);
+    CHECK(result.empty());
     click(popup->Pos.x + popup->Size.x - 12, popup->Pos.y + 12);
     CHECK(!popup->Active);
     click(457, 26);

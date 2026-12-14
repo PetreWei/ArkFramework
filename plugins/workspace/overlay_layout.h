@@ -29,6 +29,9 @@ private:
     WaveIndex waves_;
     char search_[128]{};
     int stage_ = 0;
+    bool locating_ = false;
+    std::vector<int> candidates_;
+    std::string location_;
 
     Grid grid_;
     std::vector<Page> pages_, seen_;
