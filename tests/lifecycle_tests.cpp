@@ -926,8 +926,11 @@ void test_preferences(const Environment& env) {
         ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
     }
     std::ofstream(path) << "ArkUI-1 4 0";
-    const UiPreferences legacy{4, false, false};
+    const UiPreferences legacy{4, false, true};
     ARK_CHECK(UiPreferenceStore(root).get() == legacy);
+    std::ofstream(path) << "ArkUI-2 2 1 0";
+    const UiPreferences overlay{2, true, false};
+    ARK_CHECK(UiPreferenceStore(root).get() == overlay);
     UiPreferenceStore settings(root);
     const UiPreferences expected{6, false, true};
     settings.update({0, true});

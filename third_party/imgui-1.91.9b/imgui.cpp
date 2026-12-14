@@ -7018,6 +7018,16 @@ static void SetWindowActiveForSkipRefresh(ImGuiWindow* window)
 //   You can use the "##" or "###" markers to use the same label with different id, or same id with different label. See documentation at the top of this file.
 // - Return false when window is collapsed, so you can early out in your code. You always need to call ImGui::End() even if false is returned.
 // - Passing 'bool* p_open' displays a Close button on the upper-right corner of the window, the pointed value will be set to false when the button is pressed.
+#ifdef ARK_IMGUI_BUILD
+static thread_local ArkWindowPlacement ark_placement = nullptr;
+static thread_local void* ark_placement_state = nullptr;
+void ArkSetWindowPlacement(ArkWindowPlacement placement, void* state)
+{
+    ark_placement = placement;
+    ark_placement_state = state;
+}
+#endif
+
 bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -7043,6 +7053,11 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
     const int current_frame = g.FrameCount;
     const bool first_begin_of_the_frame = (window->LastFrameActive != current_frame);
     window->IsFallbackWindow = (g.CurrentWindowStack.Size == 0 && g.WithinFrameScopeWithImplicitWindow);
+#ifdef ARK_IMGUI_BUILD
+    if (ark_placement && first_begin_of_the_frame && !window->IsFallbackWindow &&
+        !(flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup | ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_Modal)))
+        ark_placement(ark_placement_state, name, p_open, flags);
+#endif
 
     // Update the Appearing flag
     bool window_just_activated_by_user = (window->LastFrameActive < current_frame - 1);   // Not using !WasActive because the implicit "Debug" window would always toggle off->on

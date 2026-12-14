@@ -8,7 +8,7 @@
 //                   app window procedure for the framework worker to stop
 //   --await-loader  wait for an external loader to inject and start the core
 //   --auto-close    exit after a fixed timeout
-//   --workspace-test   verify a separately pumped workspace and return to overlay
+//   --workspace-test   verify that closing minimizes the workspace and it restores
 //
 // Exit codes: 0 success, 2 no D3D11 device, 3 core DLL not loadable,
 // 4 auto-close without a rendered overlay frame, 5 missing start export,
@@ -231,6 +231,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
     const bool close_test = wcsstr(command_line, L"--close-test") != nullptr;
     const bool workspace_test = wcsstr(command_line, L"--workspace-test") != nullptr;
     HWND workspace = nullptr;
+    bool restoring = false;
     bool workspace_passed = false;
     const bool await_loader = wcsstr(command_line, L"--await-loader") != nullptr;
     const bool auto_close = wcsstr(command_line, L"--auto-close") != nullptr || self_test || workspace_test ||
@@ -322,7 +323,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
         if (workspace_test) {
             if (!workspace) {
                 workspace = probe_workspace();
-            } else if (!IsWindow(workspace) && exports.running()) {
+            } else if (!restoring && IsIconic(workspace)) {
+                restoring = PostMessageW(workspace, WM_SYSCOMMAND, SC_RESTORE, 0) != FALSE;
+            } else if (restoring && IsWindowVisible(workspace) && !IsIconic(workspace) &&
+                       exports.running()) {
                 workspace_passed = true;
                 DestroyWindow(window);
                 continue;

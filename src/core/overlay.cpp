@@ -202,8 +202,22 @@ void Overlay::draw_frame(IDXGISwapChain* chain) {
     plugins_.dispatch(CallbackKind::Frame, frame, &frame_leases);
     const bool visible = overlay_visible_ && (!desktop_ || !IsIconic(desktop_));
     if (visible) {
-        draw_manager();
-        plugins_.dispatch(CallbackKind::Draw, frame, &frame_leases);
+        if (desktop_) {
+            menu_visible_ = true;
+            layout_.begin();
+        }
+        try {
+            draw_manager();
+            plugins_.dispatch(CallbackKind::Draw, frame, &frame_leases);
+        } catch (...) {
+            if (desktop_) {
+                layout_.end();
+            }
+            throw;
+        }
+        if (desktop_) {
+            layout_.end();
+        }
         if (!desktop_ && !plugins_.test_host() && !plugins_.input_protected()) {
             draw_input_warning();
         }

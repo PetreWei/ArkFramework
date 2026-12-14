@@ -57,8 +57,7 @@ LRESULT CALLBACK Overlay::desktop_proc(HWND hwnd, UINT message, WPARAM wp, LPARA
     }
     switch (message) {
     case WM_CLOSE:
-        session->closing = true;
-        ShowWindow(hwnd, SW_HIDE);
+        ShowWindow(hwnd, SW_MINIMIZE);
         return 0;
     case WM_APP + 1:
         DestroyWindow(hwnd);
