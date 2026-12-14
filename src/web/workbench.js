@@ -671,7 +671,213 @@ const lookup = (id) => ops.find((o) => o.id === id);
 function base(o) {
   return o.code === "R001" ? "amiya" : o.id;
 }
+let training = {},
+  presets = [],
+  builds = {},
+  slotIndex = 0,
+  editing = "";
+const unlocked = (m, [e, l]) => m.elite > e || (m.elite === e && m.level >= l);
+function defaults(id) {
+  return {
+    id,
+    elite: 0,
+    level: training[id].levels[0],
+    potential: 1,
+    skill: 0,
+    skillLevel: 1,
+    module: "",
+    moduleLevel: 0,
+  };
+}
+function limits(m) {
+  const op = training[m.id],
+    skill = op.skills[m.skill - 1],
+    mod = op.modules.find((x) => x.id === m.module);
+  let cap = 0;
+  if (skill && unlocked(m, skill.gate)) {
+    cap = 1;
+    for (const gate of skill.ranks) {
+      if (!unlocked(m, gate) || cap === 10) break;
+      cap++;
+    }
+  }
+  return { cap, max: mod && unlocked(m, mod.gate) ? mod.max : 0 };
+}
+function checked(rows, ids) {
+  if (!Array.isArray(rows) || rows.length !== ids.length) throw Error();
+  return Object.fromEntries(
+    rows.map((m, i) => {
+      const op = training[ids[i]];
+      const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+      if (
+        !op ||
+        m.id !== ids[i] ||
+        !inRange(m.elite, 0, op.levels.length - 1) ||
+        !inRange(m.level, 1, op.levels[m.elite]) ||
+        !inRange(m.potential, 1, 6) ||
+        !inRange(m.skill, 0, op.skills.length) ||
+        typeof m.module !== "string"
+      )
+        throw Error();
+      const { cap, max } = limits(m);
+      if (!inRange(m.skillLevel, 1, m.skill ? cap : 1) || !inRange(m.moduleLevel, m.module ? 1 : 0, max))
+        throw Error();
+      return [m.id, Object.fromEntries(Object.keys(defaults(m.id)).map((k) => [k, m[k]]))];
+    }),
+  );
+}
+function snapshot() {
+  return { stage: current.id, label: current.code, members: team.map((id) => builds[id] ?? defaults(id)) };
+}
+function restore(squad) {
+  const ids = squad.members.map((m) => m.id),
+    stage = stages.find((s) => s.id === squad.stage);
+  if (!stage || !valid(ids)) throw Error();
+  builds = checked(squad.members, ids);
+  team = ids;
+  editing = team[0];
+  chosen = -1;
+  save();
+  load(stage);
+}
+function profiles() {
+  const box = $("profiles");
+  if (!presets.length) {
+    box.hidden = true;
+    return;
+  }
+  box.innerHTML =
+    '<select id="squadSlot" aria-label="' +
+    t("编队槽", "Squad slot") +
+    '"></select><button id="recall">' +
+    t("切换", "Load") +
+    '</button><button id="storeTeam">' +
+    t("保存编队", "Save squad") +
+    "</button>";
+  presets.forEach((p, i) => {
+    const summary = p?.members?.length
+      ? p.label + " · " + (lookup(p.members[0]?.id)?.name || "?") + " ×" + p.members.length
+      : t("空", "Empty");
+    $("squadSlot").add(new Option(t("编队 ", "Squad ") + (i + 1) + " / " + summary, i));
+  });
+  $("squadSlot").value = slotIndex;
+  $("squadSlot").onchange = (e) => {
+    slotIndex = +e.target.value;
+    profiles();
+  };
+  $("recall").disabled = !presets[slotIndex];
+  $("recall").onclick = () => {
+    try {
+      restore(presets[slotIndex]);
+      flash(t("已切换编队", "Squad loaded"));
+    } catch {
+      flash(t("编队与当前数据不兼容", "Incompatible squad"));
+    }
+  };
+  $("storeTeam").disabled = !team.length;
+  $("storeTeam").onclick = async (e) => {
+    if (presets[slotIndex] && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return;
+    e.target.disabled = true;
+    try {
+      const r = await fetch("/api/v1/battle", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "saveSlot", slot: slotIndex + 1, squad: snapshot() }),
+      });
+      if (!r.ok) throw Error();
+      presets = await r.json();
+      flash(t("编队已保存到本机", "Squad saved locally"));
+    } catch {
+      flash(t("保存失败", "Save failed"));
+    } finally {
+      if ($("profiles")) profiles();
+    }
+  };
+}
+function editor() {
+  const box = $("training");
+  if (!team.includes(editing)) editing = team[0];
+  const op = training[editing];
+  box.hidden = !op;
+  if (!op) return;
+  const m = (builds[editing] ??= defaults(editing));
+  box.replaceChildren();
+  function field(key, title, values, selected, change) {
+    const label = document.createElement("label"),
+      control = document.createElement("select");
+    label.textContent = title;
+    control.id = "edit-" + key;
+    for (const [value, name, disabled] of values) {
+      const option = new Option(name, value);
+      option.disabled = !!disabled;
+      control.add(option);
+    }
+    control.value = selected;
+    control.disabled = values.length <= 1;
+    control.onchange = () => {
+      if (change) change(control.value);
+      else {
+        m[key] = key === "module" ? control.value : +control.value;
+        if (key === "elite") m.level = op.levels[m.elite];
+        const { cap, max } = limits(m);
+        if (!cap) m.skill = 0;
+        m.skillLevel = Math.min(m.skillLevel, cap || 1);
+        if (!max) m.module = "";
+        m.moduleLevel = max ? Math.max(1, Math.min(max, m.moduleLevel)) : 0;
+        save();
+      }
+      editor();
+    };
+    label.append(control);
+    box.append(label);
+  }
+  const nums = (n, fmt = (x) => x) => Array.from({ length: n }, (_, i) => [i + 1, fmt(i + 1)]);
+  const gate = (x) => (unlocked(m, x.gate) ? "" : " · E" + x.gate[0] + " Lv." + x.gate[1]);
+  field(
+    "id",
+    t("配置干员", "Operator"),
+    team.map((id) => [id, lookup(id).name]),
+    editing,
+    (id) => {
+      editing = id;
+      chosen = -1;
+      slots();
+    },
+  );
+  field(
+    "elite",
+    t("精英化", "Elite"),
+    op.levels.map((_, i) => [i, "E" + i]),
+    m.elite,
+  );
+  field("level", t("等级", "Level"), nums(op.levels[m.elite]), m.level);
+  field("potential", t("潜能", "Potential"), nums(6), m.potential);
+  const none = t("无", "None"),
+    { cap, max } = limits(m);
+  field(
+    "skill",
+    t("技能", "Skill"),
+    [[0, none], ...op.skills.map((x, i) => [i + 1, "S" + (i + 1) + gate(x), !!gate(x)])],
+    m.skill,
+  );
+  field(
+    "skillLevel",
+    t("技能等级", "Skill rank"),
+    cap ? nums(cap, (n) => (n > 7 ? t("专精 ", "M") + (n - 7) : n)) : [[1, "—"]],
+    m.skillLevel,
+  );
+  field(
+    "module",
+    t("模组", "Module"),
+    [["", none], ...op.modules.map((x) => [x.id, x.code + " · " + x.name + gate(x), !!gate(x)])],
+    m.module,
+  );
+  field("moduleLevel", t("模组等级", "Module rank"), max ? nums(max) : [[0, "—"]], m.moduleLevel);
+}
+
 function save() {
+  if (presets.length && team.every((id) => training[id]))
+    sessionStorage.training = JSON.stringify(team.map((id) => builds[id] ?? defaults(id)));
   sessionStorage.squad = JSON.stringify(team);
   nav();
 }
@@ -684,6 +890,7 @@ function move(id, to) {
     if (team.length >= 12) return flash(t("编队已满", "Squad full"));
   } else team.splice(old, 1);
   team.splice(to, 0, id);
+  editing = id;
   chosen = -1;
   save();
   slots();
@@ -735,6 +942,7 @@ function slots() {
     b.onclick = () => {
       if (chosen >= 0 && chosen !== i) move(team[chosen], i);
       else {
+        if (id) editing = id;
         chosen = id && chosen !== i ? i : -1;
         slots();
       }
@@ -758,6 +966,8 @@ function slots() {
     list.append(b);
   }
   pictures(list);
+  profiles();
+  editor();
 }
 function cards() {
   const matches = ops.filter(
@@ -823,7 +1033,7 @@ function roster(target = $("app")) {
     ) +
     '</small><button id="clear">' +
     t("清空", "Clear") +
-    '</button></div><div class="slots" id="slots"></div></section><div class="bar"><input id="query" type="search" placeholder="' +
+    '</button></div><div id="profiles"></div><div class="slots" id="slots"></div><div id="training"></div></section><div class="bar"><input id="query" type="search" placeholder="' +
     t("搜索干员、编号或 ID", "Operator name, code or ID") +
     '"><select id="role"><option value="">' +
     t("全部职业", "All classes") +
@@ -837,8 +1047,8 @@ function roster(target = $("app")) {
     [6, 5, 4, 3, 2, 1].map((n) => '<option value="' + n + '">' + n + " ★</option>").join("") +
     '</select><div class="controls"><button id="prev">‹</button><span id="pages"></span><button id="next">›</button></div></div><div class="cards" id="cards"></div><footer>' +
     t(
-      "仅保留在当前标签页。关闭前请导出 JSON，不会修改游戏或桌面编队。",
-      "Tab only. Export JSON before closing. Game and desktop squads stay unchanged.",
+      "点击队员调整练度。保存编队会记录关卡、顺序及练度。",
+      "Select a member to edit. Saved squads include stage, order and training.",
     ) +
     "</footer>";
   if (target.id === "dock") {
@@ -896,7 +1106,16 @@ function roster(target = $("app")) {
   $("export").onclick = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ version: 1, operators: team }, null, 2)], { type: "application/json" }),
+      new Blob(
+        [
+          JSON.stringify(
+            presets.length ? { version: 2, ...snapshot() } : { version: 1, operators: team },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
     );
     a.download = "ark-squad.json";
     a.click();
@@ -909,7 +1128,9 @@ function roster(target = $("app")) {
       if (!f) return;
       if (f.size > 16384) throw Error();
       const obj = JSON.parse(await f.text());
+      if (obj.version === 2) return restore(obj);
       if (obj.version !== 1 || !valid(obj.operators)) throw Error();
+      builds = {};
       team = obj.operators;
       chosen = -1;
       save();
@@ -942,11 +1163,30 @@ async function start() {
       sessionStorage.removeItem("squad");
     }
     if (info.details) {
+      try {
+        const data = await json("training");
+        training = data.ops;
+        presets = data.slots;
+        if (sessionStorage.training) builds = checked(JSON.parse(sessionStorage.training), team);
+      } catch {
+        sessionStorage.removeItem("training");
+      }
       await pollBattle(true);
       if (!sessionStorage.squad && !sessionStorage.stage && live?.connected && valid(live.members)) {
-        team = live.members;
-        sessionStorage.stage = live.stage;
-        sessionStorage.squad = JSON.stringify(team);
+        if (live.training && presets.length) {
+          try {
+            builds = checked(live.training, live.members);
+            sessionStorage.training = JSON.stringify(live.training);
+          } catch {
+            flash(t("原生练度无效", "Invalid training"));
+            live = null;
+          }
+        }
+        if (live) {
+          team = live.members;
+          sessionStorage.stage = live.stage;
+          sessionStorage.squad = JSON.stringify(team);
+        }
       }
     }
     ready = true;
@@ -988,7 +1228,15 @@ function battleBar() {
   bar.hidden = false;
   const online = live?.connected;
   const canEnd = online && (live.queued || (live.owned && [1, 2].includes(live.phase)));
-  const canSend = online && live.ready && current && team.length && !sending;
+  const canSend =
+    online &&
+    presets.length &&
+    live.training &&
+    team.every((id) => training[id]) &&
+    live.ready &&
+    current &&
+    team.length &&
+    !sending;
   const state = !online
     ? t("插件未连接", "Plugin offline")
     : live.queued
@@ -1039,6 +1287,13 @@ function battleBar() {
   $("pull").onclick = () => {
     const stage = stages.find((s) => s.id === live.stage);
     if (!stage || !valid(live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
+    if (presets.length) {
+      try {
+        return restore({ stage: live.stage, members: live.training });
+      } catch {
+        return flash(t("无法读取练度", "Cannot read training"));
+      }
+    }
     team = [...live.members];
     chosen = -1;
     save();
@@ -1072,6 +1327,7 @@ function tick() {
 async function sendBattle(action) {
   if (sending || !live?.connected) return;
   const payload = { action, instance: live.instance, stage: current.id, members: [...team] };
+  if (action !== "end") payload.training = snapshot().members;
   sending = true;
   battleBar();
   try {

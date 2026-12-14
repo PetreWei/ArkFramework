@@ -121,7 +121,7 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
         return new ThreadPool(5, 5, 24);
     };
     server.set_read_timeout(3, 0).set_write_timeout(3, 0).set_keep_alive_max_count(1);
-    server.set_payload_max_length(1024);
+    server.set_payload_max_length(16384);
     server.set_default_headers(
         {{"X-Content-Type-Options", "nosniff"},
          {"Referrer-Policy", "no-referrer"},
@@ -173,11 +173,12 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
             return;
         }
         try {
-            auto body = data.provider->battle(write ? "edit" : "status", req.body);
+            auto body = data.provider->battle(write ? "edit" : (req.path == "/api/v1/training" ? "training" : "status"), req.body);
             if (body.empty()) res.status = 404;
             else res.set_content(body, json);
         } catch (...) { res.status = 400; }
     };
+    server.Get("/api/v1/training", battle);
     server.Get("/api/v1/battle", battle);
     server.Post("/api/v1/battle", battle);
     server.Get("/api/v1/status", [&](const Request&, Response& res) {

@@ -55,6 +55,8 @@ def run(exe, root, real):
         request("/api/v1/status", 403, dict(auth, Host="localhost"))
         request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))
         battle = "/api/v1/battle"
+        request("/api/v1/training", 401, {})
+        request("/api/v1/training", 405, auth, "POST")
         request(battle, 401, {})
         request(battle, 401, {}, "POST")
         request(battle, 403, dict(auth, Origin="https://example.org"), "POST")
@@ -64,6 +66,7 @@ def run(exe, root, real):
             request(battle, 403, dict(auth, Origin="http://" + url.netloc), "POST")
         else:
             request(battle, 404)
+            request("/api/v1/training", 404)
         request("/api/v1/stop", 401, {}, "POST")
         request("/api/v1/stop", 404, auth, "GET")
         request("/api/v1/status", 405, auth, "POST")
@@ -86,6 +89,13 @@ def run(exe, root, real):
         png, h = request("/api/v1/avatars/" + avatar)
         assert h["Content-Type"] == "image/png" and png.startswith(b"\x89PNG")
         if real and status["details"]:
+            training = read("training")
+            assert len(training["slots"]) == 5
+            bagpipe = training["ops"]["char_222_bpipe"]
+            assert bagpipe["levels"] == [50, 80, 90]
+            assert len(bagpipe["skills"]) == 3
+            module = next(m for m in bagpipe["modules"] if m["id"] == "uniequip_002_bpipe")
+            assert module["code"] == "CHG-X" and module["gate"] == [2, 60] and module["max"] == 3
             first = read("stages/main_00-01")
             rock = read("stages/main_01-07")
             challenge = read("stages/main_01-07%23f%23")

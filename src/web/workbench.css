@@ -837,3 +837,61 @@ button[aria-pressed="true"] {
 #battle button:disabled {
   cursor: not-allowed;
 }
+
+#profiles:not([hidden]),
+#training:not([hidden]) {
+  display: grid;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 16px;
+}
+#profiles {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  border-bottom: 1px solid var(--line);
+}
+#training {
+  grid-template-columns: 1.4fr repeat(5, 1fr) 2.2fr 1fr;
+  background: #111920;
+  border-top: 1px solid var(--line);
+}
+#training label {
+  color: var(--soft);
+  font-size: 12px;
+  min-width: 0;
+}
+#training select,
+#profiles select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#training select {
+  margin-top: 4px;
+  color: white;
+}
+#training #edit-id {
+  color: var(--mint);
+}
+#dock #profiles,
+#dock #training {
+  padding: 8px 0;
+  gap: 5px;
+}
+#dock #training {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#dock #training select,
+#dock #profiles :is(select, button) {
+  padding: 4px;
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  #training {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  #training {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
