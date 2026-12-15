@@ -12,6 +12,12 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 6. Double-click a library card or drag it onto a slot to add an operator. Double-click a squad portrait to remove it. Drag members to reorder. Select one to configure training. New operators start at maximum promotion, level and potential with the last unlocked skill and first eligible module at their highest ranks. Saved builds keep their settings.
 7. Selecting a squad loads it. Edits autosave with a compatible provider. Use ＋ in the dropdown for an empty squad and the pencil to rename one. The broom removes all operators from the active squad while keeping its name. The bin beside each saved squad deletes that squad after confirmation. Deleting the active squad opens the first remaining squad or a blank lineup. The companion store allows 256 slots. JSON export and import also work offline.
 
+## Squad attributes
+
+Hover over the icons under the selected operator to identify the eight values. These are offline estimates from the selected elite phase, level, potential and module rank. They exclude trust, talents, active skills and stage effects. Redeployment and attack interval use seconds. Attack interval includes direct attack speed modifiers and is rounded to two decimal places without game frame rounding. A dash indicates missing data.
+
+Regenerate the embedded tables with `python tools/build_operator_stats.py ../ArknightsGameData/zh_CN/gamedata/excel` before rebuilding the Web host after a CN data update.
+
 ## Language packs
 
 The header switches interface and catalog labels together. Choose Simplified Chinese, Traditional Chinese, English, Japanese or Korean. The choice persists in `config/workspace.ini`. Generate local data packs with Python 3.9+.

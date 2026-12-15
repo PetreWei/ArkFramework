@@ -1,0 +1,22 @@
+import {moduleData,operatorData} from "./operatorData"
+import type {Member} from "./roster"
+
+export function operatorStats(member:Member){
+  const data=operatorData[member.id]
+  const phase=data?.[0][member.elite]
+  if(!phase)return null
+  const [limit,start,end]=phase
+  const fraction=(member.level-1)/Math.max(1,limit-1)
+  const stats=start.slice()
+  end.forEach((max,i)=>{stats[i]=Math.round(start[i]+(max-start[i])*fraction)})
+  for(const [rank,index,value] of data[1]){
+    if(member.potential>=rank)stats[index]+=value
+  }
+  if(member.module){
+    const bonuses=moduleData[member.module]?.[member.moduleLevel-1]
+    if(!bonuses)return null
+    for(const [index,value] of bonuses)stats[index]+=value
+  }
+  const [hp,atk,def,res,redeploy,cost,block,interval,speed]=stats
+  return [hp,atk,def,res,redeploy,cost,block,Math.round(interval*10000/speed)/100]
+}

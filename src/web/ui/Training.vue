@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OperatorStats from "./OperatorStats.vue"
 import SkillBadge from "./SkillBadge.vue"
 import ModuleBadge from "./ModuleBadge.vue"
 import {computed} from "vue"
@@ -73,6 +74,7 @@ function change(e:Event) {
         </select>
       </div>
     </div>
+    <OperatorStats :member="m"/>
   </template>
 </template>
 
