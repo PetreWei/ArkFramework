@@ -16,8 +16,8 @@ async page=>{
   await el("#training .moduleBadge").waitFor()
   if(await el("#trainingTools,#maxLevel,#maxMember,#maxSquad,#preferredSkill,#preferredModule").count())throw Error("Unexpected bulk controls")
   if(await el("#slots .moduleBadge,#cards .moduleBadge,.loadout").count())throw Error("Unexpected card equipment row")
-  if(await el("#teamMenu,#teamOptions").count())throw Error("Unexpected squad menu")
-  for(const id of ["sortTeam","renameSlot","import","export","launch"]){
+  if(await el("#teamMenu,#teamOptions,.lineup #battle,.collapse,#sync,#pull").count())throw Error("Unexpected squad menu")
+  for(const id of ["sortTeam","renameSlot","import","export"]){
     if(!await el(".lineup #"+id).isVisible())throw Error("Hidden squad action "+id)
   }
   const icons=el(".moduleBadge img")
@@ -30,9 +30,9 @@ async page=>{
   await page.screenshot({path:"build/loadout720.png"})
   const bounds=await page.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
-    return [rect(".lineup").width-rect(".library").width,rect(".lineup #launch").bottom-rect(".lineup").bottom]
+    return [rect(".lineup").width-rect(".library").width,rect(".lineup #export").bottom-rect(".lineup").bottom]
   })
-  if(bounds[1]>0)throw Error("Launch below fold "+bounds[1])
+  if(bounds[1]>0)throw Error("Export below fold "+bounds[1])
   if(Math.abs(bounds[0])>1)throw Error("Unequal panels")
   const equipment=await el("#edit-skill option:checked,#edit-module option:checked").allTextContents()
   if(!equipment[0].includes("High-Impact Assault") || !equipment[1].includes("Piledriver"))throw Error("Missing equipment names")

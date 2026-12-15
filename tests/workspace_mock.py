@@ -36,7 +36,7 @@ def check(exe, root):
             msg = json.loads(request.read_bytes())
             request.unlink()
             seen.append(msg["action"])
-            if msg["action"] == "sync":
+            if msg["action"] == "start":
                 continue  # lost reply after consumption
             tmp = reply.with_suffix(".tmp")
             tmp.write_text(json.dumps(dict(id=msg["id"], connected=True, tick=0,
@@ -167,9 +167,10 @@ def check(exe, root):
         assert call("squads")[0] is None
         assert call("catalog") == catalog
         assert call("battle")["instance"] == "fixture"
-        assert call("battle", dict(action="sync", instance="fixture", stage=squad["stage"],
+        call("battle", dict(action="sync", instance="fixture", stage=squad["stage"], members=[member["id"]]), expect=400)
+        assert call("battle", dict(action="start", instance="fixture", stage=squad["stage"],
                                    members=[member["id"]]))["error"] == "unconfirmed"
-        assert call("battle")["ready"] and seen == ["status", "sync", "status"]
+        assert call("battle")["ready"] and seen == ["status", "start", "status"]
         # A stale, incomplete reply from an earlier writer must not break future status reads.
         for bad in ({"id": 1}, {"error": None}, {"tick": "invalid"}, {"owned": None}):
             before = len(seen)

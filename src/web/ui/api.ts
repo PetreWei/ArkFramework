@@ -3,7 +3,7 @@ import type {Member} from "./roster"
 import type {RecordEntry} from "./metrics"
 import type {RuntimeSnapshot} from "./workspace"
 type Squad = RecordEntry["squad"]
-type Edit = {action:"sync"|"start"; instance:string; members:string[]; stage:string; training:Member[]}
+type Edit = {action:"start"; instance:string; members:string[]; stage:string; training:Member[]}
   | {action:"end"; instance:string}
 type SlotEdit = {slot:number; expected:Squad|null; squad:Squad}
 export const apiBase = "/api/v" + apiVersion + "/"

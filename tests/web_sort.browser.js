@@ -40,10 +40,21 @@ async page=>{
   if(await el("#cards .card").first().getAttribute("data-id")!== "char_222_bpipe")throw Error("Squad sort")
   await el("#query").fill("char_002_amiya")
   await el('[data-id="char_002_amiya"]').click()
-  await el("#sortTeam").selectOption("id")
-  if(!(await el("#slots .slot").first().getAttribute("aria-label")).includes("阿米娅"))throw Error("Team order")
-  await el("#sortTeam").selectOption("release")
-  if(!(await el("#slots .slot").first().getAttribute("aria-label")).includes("风笛"))throw Error("Release team order")
+  for(const id of ["char_112_siege","char_103_angel","char_362_saga","char_290_vigna"]){
+    await el("#query").fill(id)
+    await el('[data-id="'+id+'"]').click()
+  }
+  const checkOrder=async expected=>{
+    await el("#sortTeam").click()
+    const actual=await el("#edit-id option").evaluateAll(nodes=>nodes.map(n=>n.value.split("_")[2]))
+    if(actual.join()!==expected)throw Error("Squad order "+actual)
+  }
+  await checkOrder("bpipe,saga,siege,angel,amiya,vigna")
+  await el("#edit-id").selectOption("char_222_bpipe")
+  await el("#edit-potential").selectOption("1")
+  await checkOrder("saga,siege,bpipe,angel,amiya,vigna")
+  await el("#edit-elite").selectOption("0")
+  await checkOrder("bpipe,saga,siege,angel,amiya,vigna")
   await el("#newSlot").click()
   await page.waitForFunction(()=>document.querySelector("#squadSlot")?.value==="5")
   return build

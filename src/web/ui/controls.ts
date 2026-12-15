@@ -7,8 +7,7 @@ interface Controls {
   online:boolean
   canEnd:boolean
   sending:boolean
-  pull:()=>void
-  send:(action:"end"|"start"|"sync")=>void
+  send:(action:"end"|"start")=>void
 }
 export const controls=shallowRef<Controls>()
 export function updateControls(value?:Controls) {controls.value=value}

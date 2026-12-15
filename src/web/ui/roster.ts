@@ -1,3 +1,4 @@
+import {baseCosts,moduleCosts} from "./deploymentCosts"
 import {releaseOrder} from "./releaseOrder"
 import type {SquadInfo} from "./metrics"
 import { computed, reactive, shallowRef } from "vue"
@@ -33,7 +34,7 @@ interface Roster {
   canRedo:boolean
   canUndo:boolean
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
-  sortTeam:(compare:(a:string,b:string)=>number)=>void
+  sortTeam:()=>void
   builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
@@ -66,4 +67,15 @@ export function byRelease(a:string,b:string,oldest=false) {
   if(left===undefined || right===undefined)
     return left===right ? internalOrder(a,b) : left===undefined ? 1 : -1
   return oldest ? right-left : left-right
+}
+
+// Phase costs and the potential ranks that each reduce deployment cost by one.
+export function deploymentCost(id:string, member?:Member) {
+  const data=baseCosts[id]
+  if(!data)return Infinity
+  const [phases,discounts]=data
+  const base=phases[member?.elite ?? phases.length-1] ?? Infinity
+  const reduction=discounts.filter(rank=>rank<=(member?.potential ?? 6)).length
+  const adjustment=member ? moduleCosts[member.module]?.[member.moduleLevel-1] : 0
+  return base-reduction+(adjustment ?? 0)
 }

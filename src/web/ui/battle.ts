@@ -3,13 +3,12 @@ import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {json, postBattle} from "./api"
 import {t} from "./i18n"
-import {load} from "./selection"
-import {save, snapshot, restore} from "./training"
+import {snapshot} from "./training"
 import {analysisPage} from "./analysis"
-import {canReturn, launchBlock, valid, runtimePhase} from "./rules"
+import {canReturn, launchBlock, runtimePhase} from "./rules"
 
 export function battleBar() {
-  if (preferences.mode === "system") return;
+  if (preferences.mode === "system" || preferences.mode === "team") return;
   if (!session.info?.details || preferences.mode === "history" || !session.ready) return;
   const online = session.live?.connected;
   const canEnd = !session.uncertain && canReturn(session.live);
@@ -30,24 +29,9 @@ export function battleBar() {
     }[phase];
   ArkUI.updateControls({
     mode: preferences.mode, english: preferences.en, online: !!online, canEnd: !!canEnd, reason, state,
-    sending: session.sending || session.uncertain || !!session.live?.suspended, send: sendBattle, pull: pullTeam,
+    sending: session.sending || session.uncertain || !!session.live?.suspended, send: sendBattle,
   });
   if (preferences.mode === "live") analysisPage();
-}
-export function pullTeam() {
-  if (!session.live?.connected || session.live.suspended || session.sending) return;
-  const stage = catalog.stages.find((s) => s.id === session.live?.stage);
-  if (!stage || !valid(session.live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
-  if (catalog.catalogReady) {
-    try {
-      return restore({ stage: stage.id, members: session.live.training ?? [] });
-    } catch {
-      return flash(t("无法读取练度", "Cannot read training"));
-    }
-  }
-  squad.team = [...session.live.members];
-  save();
-  load(stage);
 }
 export async function pollBattle(initial = false) {
   if (!initial && (session.sending || session.reading || document.hidden)) return;
@@ -79,7 +63,7 @@ export function acknowledge() {
   session.uncertain = false;
   sessionStorage.removeItem("unconfirmed");
 }
-export async function sendBattle(action:"start"|"sync"|"end") {
+export async function sendBattle(action:"start"|"end") {
   if (session.uncertain || session.sending || !session.live?.connected || session.live.suspended || !catalog.current) return;
   if (action === "end") {
     if (!canReturn(session.live)) return;
@@ -110,14 +94,7 @@ export async function sendBattle(action:"start"|"sync"|"end") {
           ? t("暂不支持预设关卡", "Preset stage unavailable")
           : t("请求未执行", "Request rejected") + " · " + reply.error,
       );
-    } else
-      flash(
-        action === "sync"
-          ? t("已更新原生草稿", "Native draft updated")
-          : action === "start"
-            ? t("启动请求已接收", "Launch queued")
-            : t("正在返回", "Returning"),
-      );
+    } else flash(action === "start" ? t("启动请求已接收", "Launch queued") : t("正在返回", "Returning"));
   } catch {
     session.uncertain = true;
     session.live = null;

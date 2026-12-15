@@ -88,12 +88,12 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
     <small>0 s</small><small>{{ num(m.elapsed) }} s</small>
   </div>
   <div class="chartbar">
-    <details v-if="events.length">
-      <summary>{{ t("战斗事件","Battle events") }} · {{ events.length }} {{ m.timelineTruncated?t("部分","Partial"):"" }}</summary>
+    <div class="battleEvents" v-if="events.length">
+      <strong>{{ t("战斗事件","Battle events") }} · {{ events.length }} {{ m.timelineTruncated?t("部分","Partial"):"" }}</strong>
       <div class="eventLog">
         <button v-for="p in events" :key="p[0]" @click="second=p[0]">{{ p[0] }} s · DP {{ num(p[1]) }} · HP {{ num(p[2]) }} · {{ t("击杀 / 漏怪","Kills / Leaks") }} {{ num(p[3]) }} / {{ num(p[4]) }}</button>
       </div>
-    </details>
+    </div>
     <button v-for="ext in formats" :key="ext" @click="report(m,view,ext)">{{ t("导出","Export") }} {{ ext }}</button>
   </div>
   <div class="breakdown">
@@ -120,7 +120,7 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
 .breakdown .share {background:linear-gradient(90deg,#60e6d027 var(--share),transparent var(--share))}
 .breakdown td:first-child {position:sticky;left:0;background:#141d25}
 .chartbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.chartbar details{flex:auto;cursor:pointer}
+.battleEvents{flex:auto;min-width:0}
 .eventLog{display:grid;max-height:180px;overflow:auto;gap:2px;margin:6px 0}
 .eventLog button{text-align:left;font-variant-numeric:tabular-nums}
 </style>

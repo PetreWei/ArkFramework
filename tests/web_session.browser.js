@@ -13,15 +13,15 @@ async page => {
   }
   await page.route(path, mock)
   try {
-    await page.locator("#teamTab").click()
-    await page.locator("#sync").click()
+    await page.locator("#stageTab").click()
+    await page.locator("#launch").click()
     const unlock = page.getByRole("button",{name:"已核对，解除锁定"})
     await unlock.waitFor()
     await page.reload()
     await unlock.waitFor()
-    if (await page.locator("#sync").isEnabled()) throw Error("Unlocked on reconnect")
+    if (await page.locator("#launch").isEnabled()) throw Error("Unlocked on reconnect")
     await unlock.click()
-    await page.locator("#sync:enabled").waitFor()
+    await page.locator("#launch:enabled").waitFor()
     if (attempts !== 1) throw Error("Command replayed")
     return {attempts, reviewed:true}
   } finally {

@@ -23,7 +23,7 @@ try {
   if(await monitor.locator("nav,#stop,#endBattle").count())throw Error("Monitor controls visible")
 } finally {await monitor.close()}
 await live.getByLabel("伤害来源").selectOption("char_222_bpipe")
-await live.locator("summary").click()
+await live.locator(".eventLog").waitFor()
 await live.locator(".eventLog button").last().click()
 for (const format of ["PNG","CSV","JSON"]) {
   const download=page.waitForEvent("download",{timeout:5000})

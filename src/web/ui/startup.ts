@@ -1,7 +1,5 @@
 import {expired, json} from "./api"
-import {flash} from "./pages"
-import {t} from "./i18n"
-import {catalog, squad, session} from "./stores"
+import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
 import type {WorkspaceInfo} from "./contract"
 import type {Stage} from "./stages"
@@ -96,23 +94,4 @@ export async function restoreEditor(info:WorkspaceInfo) {
     try { squad.builds = checked(JSON.parse(sessionStorage.training), squad.team) }
     catch { sessionStorage.removeItem("training") }
   }
-}
-
-// An explicit local selection or shared draft always takes precedence over the live snapshot.
-export function restoreLiveTeam() {
-  const live = session.live
-  if (sessionStorage.squad || sessionStorage.stage || !live?.connected || live.suspended ||
-      !valid(live.members) || !live.stage || !catalog.stages.some(stage => stage.id === live.stage)) return
-  if (live.training && catalog.catalogReady) {
-    try {
-      squad.builds = checked(live.training, live.members)
-    } catch {
-      flash(t("原生练度无效", "Invalid training"))
-      return
-    }
-    sessionStorage.training = JSON.stringify(live.training)
-  }
-  squad.team = live.members
-  sessionStorage.stage = live.stage
-  sessionStorage.squad = JSON.stringify(squad.team)
 }

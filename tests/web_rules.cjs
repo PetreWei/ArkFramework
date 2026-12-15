@@ -256,15 +256,7 @@ async function startupChecks() {
   assert.ok(!workspace.catalogReady && !workspace.storageIssue);
   context.sessionStorage.squad = '["removed"]';
   await start(metadata, slots);
-  workspace.live = {connected:true, members:["a"]};
-  context.restoreLiveTeam();
-  assert.equal(context.sessionStorage.stage, undefined);
-  workspace.live.stage = "main";
-  context.sessionStorage.stage = "existing";
-  context.restoreLiveTeam();
   assert.equal(workspace.team.length, 0);
-  delete context.sessionStorage.stage;
-  context.restoreLiveTeam();
-  assert.equal(workspace.team.join(), "a");
-  assert.equal(context.sessionStorage.stage, "main");
+  assert.equal(context.sessionStorage.stage, undefined);
+
 }

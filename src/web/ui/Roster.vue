@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./roster"
 import ClassBadge from "./ClassBadge.vue"
@@ -8,7 +7,6 @@ import {byRelease,internalOrder} from "./roster"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
 const order=ref(sessionStorage.operatorOrderV2 || "release")
-const showTeam=ref(true)
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -28,11 +26,6 @@ watch(current, p=>{
 }, {immediate:true})
 const choices = computed(()=>r.value.presets.map((p,i)=>({p,i}))
   .sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
-function sortSquad(event:Event) {
-  const select=event.target as HTMLSelectElement
-  r.value.sortTeam(select.value==="release"?byRelease:internalOrder)
-  select.value=""
-}
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,el.hasAttribute("data-bust")) }
 }
@@ -116,15 +109,9 @@ function readFile() {
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
       </template>
-      <select id="sortTeam" :aria-label="t('排序','Sort')" :disabled="r.team.length<2" @change="sortSquad">
-        <option value="" disabled selected>{{ t("排序","Sort") }}</option>
-        <option value="release">{{ t("实装时间","Release date") }} ↓</option>
-        <option value="id">{{ t("内部编号","Internal ID") }} ↑</option>
-      </select>
+      <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam">{{ t("排序","Sort") }}</button>
       <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
-      <button class="collapse" :aria-label="t('编队','Squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
     </div>
-    <div v-show="showTeam">
     <div class="slots" id="slots">
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i,editing:r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" :tabindex="r.team[i]?0:-1" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
@@ -147,8 +134,6 @@ function readFile() {
       <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
       <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
       <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
-      <BattleControls/>
-    </div>
     </div>
   </section>
   <section class="library">
@@ -209,11 +194,7 @@ function readFile() {
 <style scoped>
 .teamActions{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}
 .teamActions :deep(button){font-size:13px;padding:7px 9px}
-.teamActions :deep(#battle){display:contents}
-.teamActions :deep(#battle button:first-of-type){margin-left:auto}
-.teamActions :deep(#battle small){order:1;flex-basis:100%;text-align:right}
 #renameSlot{display:grid;place-items:center}
-#sortTeam{width:86px;padding-inline:9px 2px}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
@@ -256,7 +237,6 @@ function readFile() {
 #slots .slot.filled{background:linear-gradient(150deg,#394e5d,#141d26)}
 #slots .slot>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 @media(hover:hover){#slots .slot:not(:hover):not(:focus-within) button{opacity:0}}
-.collapse{color:var(--mint)}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
 #cards .card{justify-content:flex-start;padding:0}

@@ -5,7 +5,7 @@ import {t,languages} from "./i18n"
 import {localize} from "./localize"
 import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
-import {restoreEditor, restoreLiveTeam} from "./startup"
+import {restoreEditor} from "./startup"
 import {roster} from "./squads"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
 import {analysisPage} from "./analysis"
@@ -78,7 +78,6 @@ export async function start() {
     if (session.info.details) {
       await pollBattle(true);
       if(monitor) preferences.mode="live"
-      else restoreLiveTeam();
     }
     session.ready = true;
     session.connection = "online";
