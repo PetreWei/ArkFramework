@@ -1,4 +1,4 @@
-import type {SquadInfo} from "./metrics"
+import type {RecordEntry} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
@@ -72,28 +72,64 @@ export function removeMember(i:number) {
   save();
   roster();
 }
-export async function storeTeam(info:SquadInfo={},copy=false) {
-  if (squad.savingSlot || !squad.team.length || !catalog.current) return;
-  const index=copy ? squad.presets.length : squad.slotIndex;
-  if (index>=256) return;
-  if (squad.presets[index] && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return;
+type Preset=RecordEntry["squad"]
+function emptySlot():Preset {
+  const stage=catalog.current!
+  return {stage:stage.id,label:stage.code,members:[]}
+}
+export function storeTeam() {
+  if (!catalog.current || !squad.team.length || squad.savingSlot) return
+  const index=squad.slotIndex
+  const old=squad.presets[index]
+  if (old?.members.length && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return
+  return writeSlot(index,{...old,...snapshot()})
+}
+export async function renameSlot(index:number,name:string) {
+  if(!catalog.current || index<0 || index>=squad.presets.length)return false
+  const old=squad.presets[index]
+  if((old?.name||"")===name)return true
+  return writeSlot(index,{...(old??emptySlot()),name})
+}
+export async function newSlot() {
+  if(!catalog.current || squad.savingSlot || squad.presets.length>=256)return false
+  const index=squad.presets.length
+  const draft=snapshot()
+  const saved=squad.presets.some(p=>p && p.stage===draft.stage && p.members.length===draft.members.length &&
+    p.members.every((m,i)=>(Object.keys(draft.members[i]) as (keyof Member)[]).every(k=>m[k]===draft.members[i][k])))
+  if(draft.members.length && !saved && !confirm(t("新建空编队会清空未保存的更改。继续吗？","Discard unsaved changes and create an empty squad?")))return false
+  if(!await writeSlot(index,emptySlot()))return false
+  squad.slotIndex=index
+  if(catalog.current && JSON.stringify(snapshot())===JSON.stringify(draft)){
+    squad.team=[]
+    squad.builds={}
+    save()
+  }
+  roster()
+  return true
+}
+async function writeSlot(index:number, next:Preset) {
+  if (squad.savingSlot || index>=256) return false
   squad.savingSlot = true;
   roster();
   try {
     const saved = await saveSlot({slot:index + 1,
-      expected:squad.presets[index] ?? null, squad:{...info,...snapshot()}});
+      expected:squad.presets[index] ?? null, squad:next});
     if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
       squad.presets = saved.slots;
-      return flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."));
+      flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."));
+      return false;
     }
-    if (!Array.isArray(saved) && saved.error === "slot-corrupt")
-      return flash(t("编队文件损坏，已保留原文件", "Invalid squad file. Original preserved."));
+    if (!Array.isArray(saved) && saved.error === "slot-corrupt") {
+      flash(t("编队文件损坏，已保留原文件", "Invalid squad file. Original preserved."));
+      return false;
+    }
     if (!Array.isArray(saved)) throw Error();
     squad.presets = saved;
-    squad.slotIndex = index;
     flash(t("编队已保存到本机", "Squad saved locally"));
+    return true;
   } catch {
     flash(t("保存失败", "Save failed"));
+    return false;
   } finally {
     squad.savingSlot = false;
     roster();
@@ -155,7 +191,7 @@ export function roster() {
       save()
       roster()
     },
-    move, removeMember, storeTeam, recallTeam, exportTeam, importTeam,
+    move, removeMember, storeTeam, newSlot, renameSlot, recallTeam, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
     selectSlot(index) { squad.slotIndex = index; roster(); },
     edit(id) { squad.editing = id; roster(); },

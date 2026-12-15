@@ -38,7 +38,9 @@ interface Roster {
   builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
-  storeTeam:(info?:SquadInfo,copy?:boolean)=>void
+  storeTeam:()=>void
+  newSlot:()=>Promise<boolean>
+  renameSlot:(index:number,name:string)=>Promise<boolean>
   recallTeam:()=>void
   exportTeam:()=>void
   importTeam:(file:File)=>void

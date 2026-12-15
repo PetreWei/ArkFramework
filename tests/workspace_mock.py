@@ -157,6 +157,9 @@ def check(exe, root):
         assert saved == winner+[expanded] == call("squads")
         assert call("squads", dict(slot=6,expected=None,squad=squad))["error"] == "slot-conflict"
         call("squads", dict(slot=8,expected=None,squad=squad), expect=400)
+        empty = dict(expanded, name="Blank", members=[])
+        assert call("squads", dict(slot=7, expected=None, squad=empty)) == saved+[empty]
+        assert call("squads") == saved+[empty]
         assert seen == []
         with sqlite3.connect(database) as con:
             assert con.execute("pragma integrity_check").fetchone() == ("ok",)

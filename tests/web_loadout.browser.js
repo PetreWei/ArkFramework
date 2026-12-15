@@ -17,7 +17,7 @@ async page=>{
   if(await el("#trainingTools,#maxLevel,#maxMember,#maxSquad,#preferredSkill,#preferredModule").count())throw Error("Unexpected bulk controls")
   if(await el("#slots .moduleBadge,#cards .moduleBadge,.loadout").count())throw Error("Unexpected card equipment row")
   if(await el("#teamMenu,#teamOptions,.lineup #battle,.collapse,#sync,#pull").count())throw Error("Unexpected squad menu")
-  for(const id of ["sortTeam","renameSlot","import","export"]){
+  for(const id of ["sortTeam","squadSlot","import","export"]){
     if(!await el(".teamBar #"+id).isVisible())throw Error("Hidden squad action "+id)
   }
   for(const id of ["import","export","clear"]){

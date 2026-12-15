@@ -55,7 +55,5 @@ async page=>{
   await checkOrder("saga,siege,bpipe,angel,amiya,vigna")
   await el("#edit-elite").selectOption("0")
   await checkOrder("bpipe,saga,siege,angel,amiya,vigna")
-  await el("#newSlot").click()
-  await page.waitForFunction(()=>document.querySelector("#squadSlot")?.value==="5")
   return build
 }

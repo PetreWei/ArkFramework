@@ -86,7 +86,7 @@ async page=>{
       if(!valid)throw Error("Class badge alignment "+tab+" "+width)
       if(tab==="team"){
         for(const selector of [".lineup .head",".library .head"]){
-          const centers=await el(selector).evaluate(node=>[...node.children].map(child=>{
+          const centers=await el(selector).evaluate(node=>[...node.children].filter(child=>!child.hasAttribute("popover")).map(child=>{
             const box=child.getBoundingClientRect()
             return box.top+box.height/2
           }))
@@ -94,7 +94,7 @@ async page=>{
         }
         const row=await el(".chips button").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top))
         if(row.length!==14 || new Set(row).size!==1 || await el(".quickFilters").evaluate(node=>node.scrollWidth>node.clientWidth))throw Error("Filter row")
-        if(await el("#squadSlot option").evaluateAll(nodes=>nodes.some(n=>/\d+\s*\/12$/.test(n.text))))throw Error("Squad size in preset")
+        if(await el("#squadChoices [data-slot]").evaluateAll(nodes=>nodes.some(n=>/\d+\s*\/12$/.test(n.textContent))))throw Error("Squad size in preset")
       }
       results.push([tab,width,box])
       if(width===1440)await page.screenshot({path:"build/"+tab+"89.png"})

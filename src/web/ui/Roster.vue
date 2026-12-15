@@ -4,6 +4,7 @@ import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byRelease,internalOrder} from "./roster"
+import SquadPicker from "./SquadPicker.vue"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
 const order=ref(sessionStorage.operatorOrderV2 || "release")
@@ -12,20 +13,6 @@ const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true})
 
 const file = ref<HTMLInputElement>(), cards = ref<HTMLElement>()
 const drag = ref(""), over = ref(-1)
-const note = ref({name:"",tags:"",notes:"",favorite:false})
-const renaming=ref(false)
-const squadName=ref<HTMLInputElement>()
-watch(renaming, active=>{
-  if(active) squadName.value?.select()
-  else note.value.name=current.value?.name||""
-},{flush:"post"})
-const current = computed(()=>r.value.presets[r.value.slotIndex])
-watch(current, p=>{
-  renaming.value=false
-  note.value={name:p?.name||"",tags:p?.tags||"",notes:p?.notes||"",favorite:!!p?.favorite}
-}, {immediate:true})
-const choices = computed(()=>r.value.presets.map((p,i)=>({p,i}))
-  .sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,el.hasAttribute("data-bust")) }
 }
@@ -96,18 +83,9 @@ function readFile() {
     <div class="head teamBar">
       <h2>{{ t("编队","Squad") }}</h2>
       <template v-if="r.presets.length">
-      <input v-if="renaming" id="squadName" ref="squadName" v-model.trim="note.name" maxlength="48" :aria-label="t('名称','Name')"
-        :placeholder="t('编队 ','Squad ')+(r.slotIndex+1)" @keydown.esc="renaming=false"
-        @keydown.enter.prevent="r.storeTeam(note)">
-      <select v-else id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
-        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
-      </select>
-      <button id="renameSlot" :aria-pressed="renaming" :aria-label="t('重命名编队','Rename squad')" :title="t('重命名编队','Rename squad')" @click="renaming=!renaming">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
-      </button>
-      <button id="newSlot" :aria-label="t('新槽位','New slot')" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam(renaming?note:{...note,name:''},true)">＋</button>
+      <SquadPicker/>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
-      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
+      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam()">{{ t("保存","Save") }}</button>
       </template>
       <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam">{{ t("排序","Sort") }}</button>
       <div class="fileActions">
@@ -214,7 +192,7 @@ function readFile() {
 .head :is(button,input,select){height:34px;font-size:13px;min-width:0}
 .head button{padding:0 8px}
 .head select{padding-right:25px}
-#query,#squadSlot,#squadName{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
+#query{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
 #operatorSort{max-width:138px}
 .controls{gap:4px;white-space:nowrap;font-size:12px}
 .controls button{min-width:27px}
