@@ -55,6 +55,8 @@ def run(exe, root, real):
         request("/api/v1/status", 403, dict(auth, Host="localhost"))
         request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))
         battle = "/api/v1/battle"
+        request("/api/v1/history", 401, {})
+        request("/api/v1/history", 405, auth, "POST")
         request("/api/v1/training", 401, {})
         request("/api/v1/training", 405, auth, "POST")
         request(battle, 401, {})
@@ -67,6 +69,7 @@ def run(exe, root, real):
         else:
             request(battle, 404)
             request("/api/v1/training", 404)
+            request("/api/v1/history", 404)
         request("/api/v1/stop", 401, {}, "POST")
         request("/api/v1/stop", 404, auth, "GET")
         request("/api/v1/status", 405, auth, "POST")
@@ -91,7 +94,29 @@ def run(exe, root, real):
         if real and status["details"]:
             training = read("training")
             assert len(training["slots"]) == 5
+            filters = training["filters"]
+            assert filters["main_00-01"]["zone"] == "main_0"
+            expected = {
+                "main_00-01": ("MAIN", "序章 黑暗时代·上"),
+                "sub_02-01": ("MAIN", "第二章 异卵同生"),
+                "main_15-01": ("MAIN", "第十五章 离解复合"),
+                "act9d0_01": ("INTERMEZZI", "生于黑夜"),
+                "a001_01": ("SIDE", "骑兵与猎人"),
+                "act6d5_01": ("VIGNETTE", "洪炉示岁"),
+            }
+            for key, path in expected.items():
+                assert (filters[key]["category"], filters[key]["area"]) == path, key
+            assert filters["act9d0_01"]["zone"] == filters["act9d0_ex01#f#"]["zone"]
+            assert filters["lt_01_01"]["area"] == "钢铁萝卜矿场"
+            assert filters["camp_02"]["area"] == "炎国龙门"
+            labels = {}
+            for item in filters.values():
+                assert item["area"] and item["area"] == labels.setdefault(item["zone"], item["area"]), item
+            assert training["filters"]["main_01-07#f#"]["variant"] == "突袭"
+            assert isinstance(read("history"), list)
             bagpipe = training["ops"]["char_222_bpipe"]
+            assert bagpipe["position"] == "MELEE" and bagpipe["branch"] == "冲锋手"
+            assert "维多利亚" in bagpipe["factions"]
             assert bagpipe["levels"] == [50, 80, 90]
             assert len(bagpipe["skills"]) == 3
             module = next(m for m in bagpipe["modules"] if m["id"] == "uniequip_002_bpipe")

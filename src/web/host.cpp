@@ -173,11 +173,14 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
             return;
         }
         try {
-            auto body = data.provider->battle(write ? "edit" : (req.path == "/api/v1/training" ? "training" : "status"), req.body);
+            const char* operation = write ? "edit" : req.path == "/api/v1/training" ? "training" :
+                                    req.path == "/api/v1/history" ? "history" : "status";
+            auto body = data.provider->battle(operation, req.body);
             if (body.empty()) res.status = 404;
             else res.set_content(body, json);
         } catch (...) { res.status = 400; }
     };
+    server.Get("/api/v1/history", battle);
     server.Get("/api/v1/training", battle);
     server.Get("/api/v1/battle", battle);
     server.Post("/api/v1/battle", battle);
