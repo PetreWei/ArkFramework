@@ -142,11 +142,6 @@ function readFile() {
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
       <option v-for="[key,zh,en,arrow] in sortOptions" :key="key" :value="key">{{ t(zh,en) }} {{ arrow }}</option>
     </select>
-    <div class="controls">
-      <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
-      <span id="pages" role="status">{{ pageCount?f.page+1:0 }} / {{ pageCount }}</span>
-      <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
-    </div>
   </div>
   <div class="quickFilters">
   <div class="chips" id="role" role="group" :aria-label="t('职业','Class')">
@@ -171,6 +166,12 @@ function readFile() {
       </span>
       <span v-else>{{ name }}</span>
     </button>
+  </div>
+  <div v-if="pageCount>1" id="pages" role="group" :aria-label="t('干员分页','Operator pages')">
+    <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
+    <button v-for="page in pageCount" :key="page" :aria-current="page===f.page+1?'page':undefined"
+      @click="f.page=page-1">{{ page }}</button>
+    <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
   </div>
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*pageSize,(f.page+1)*pageSize)" :key="o.id" class="card"
@@ -203,8 +204,10 @@ function readFile() {
 .head select{padding-right:25px}
 #query{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
 #operatorSort{max-width:138px}
-.controls{gap:4px;white-space:nowrap;font-size:12px}
-.controls button{min-width:27px}
+#pages{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:8px}
+#pages button{flex:1 1 22px;min-width:22px;max-width:32px;height:30px;padding:0 2px;font-size:13px;font-variant-numeric:tabular-nums}
+#pages button[aria-current]{background:var(--mint);border-color:var(--mint);color:#0b171b;font-weight:700}
+#pages :is(#prev,#next){font-size:18px;line-height:1}
 
 .quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
@@ -254,5 +257,5 @@ function readFile() {
  #slots{padding-block:5px;gap:4px}
 }
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
-@media(max-width:600px){.controls{margin-left:auto}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
