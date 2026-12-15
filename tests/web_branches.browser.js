@@ -19,6 +19,15 @@ async page=>{
     const choices=el("#branches button")
     results[role]=[await choices.count(),await el("#branches img.ready").count()]
     if(await el("#branches [aria-pressed=true]").count())throw Error("Branch leaked across classes")
+    if(role==="Sniper"){
+      const icon=el("#branches .rifleFallback")
+      const button=choices.filter({has:page.locator(".rifleFallback")})
+      const native=await button.locator("img").evaluate(img=>img.naturalWidth>0)
+      if(await icon.isVisible()===native || !await button.getAttribute("aria-label"))throw Error("Rifle icon fallback")
+      await button.click()
+      await el('[data-id="char_4240_roland"]').waitFor()
+      await button.click()
+    }
     if(role==="Vanguard"){
       await el("#stars button").last().click()
       const charger=el('#branches button[aria-label="Charger"]')

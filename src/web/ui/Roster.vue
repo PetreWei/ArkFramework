@@ -180,7 +180,15 @@ function readFile() {
     <button v-for="[key,name] in branches" :key="key" :title="name" :aria-label="name"
       :aria-pressed="f.branch===key" @click="f.branch=f.branch===key?'':key">
       <img v-if="/^[a-z]+$/.test(key)" v-branch="key" alt="" draggable="false" @load="($event.target as HTMLImageElement).classList.add('ready')">
-      <span>{{ name }}</span>
+      <span v-if="key==='mechanizedrifleman'" aria-hidden="true">
+        <svg class="rifleFallback" viewBox="0 0 64 64" fill="currentColor">
+          <path d="M32 5 34 48H30Z M32 51 36 57H28Z"/>
+          <path d="M6 18 26 16 2 39 13 22Z M58 18 38 16 62 39 51 22Z"/>
+          <path d="M20 27H29L27 49 30 50 25 57H8L10 53V40H15L20 33Z
+                   M44 27H35L37 49 34 50 39 57H56L54 53V40H49L44 33Z"/>
+        </svg>
+      </span>
+      <span v-else>{{ name }}</span>
     </button>
   </div>
   <div class="cards" id="cards" ref="cards">
@@ -228,7 +236,8 @@ function readFile() {
 .quickFilters .reset{font-size:18px}
 #branches{display:flex;gap:4px;margin-top:6px;overflow-x:auto}
 #branches button{min-width:32px;flex:none;padding:0 5px}
-#branches img{width:24px;height:24px;object-fit:contain}
+#branches .rifleFallback{display:block;color:white}
+#branches img,#branches .rifleFallback{width:24px;height:24px;object-fit:contain}
 #branches img:not(.ready),#branches img.ready+span{display:none}
 #branches button:hover{border-color:var(--mint)}
 .quickFilters button:hover{border-color:var(--mint)}
