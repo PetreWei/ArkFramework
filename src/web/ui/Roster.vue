@@ -52,14 +52,6 @@ const matches = computed(()=>{
 })
 const pageSize=50
 const pageCount = computed(()=>Math.ceil(matches.value.length/pageSize))
-const currentPage=computed(()=>pageCount.value ? f.page+1 : 0)
-function jumpToPage(event:FocusEvent){
-  const input=event.target as HTMLInputElement
-  const value=input.value.trim()
-  const page=Number(value)
-  if(/^\d+$/.test(value) && page>=1 && page<=pageCount.value)f.page=page-1
-  input.value=String(currentPage.value)
-}
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
 const queryInput=ref<HTMLInputElement>()
@@ -143,12 +135,7 @@ function readFile() {
     </select>
     <div id="pages" role="group" :aria-label="t('干员分页','Operator pages')">
       <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
-      <input id="pageNumber" type="text" inputmode="numeric" autocomplete="off" :value="currentPage"
-        :aria-label="t('跳转到页','Go to page')" :title="t('跳转到页','Go to page')" :disabled="pageCount<2"
-        @focus="($event.target as HTMLInputElement).select()" @blur="jumpToPage"
-        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
-        @keydown.esc.prevent="($event.target as HTMLInputElement).value=String(currentPage); ($event.target as HTMLInputElement).blur()">
-      <span>/ {{ pageCount }}</span>
+      <span role="status">{{ pageCount ? f.page+1 : 0 }} / {{ pageCount }}</span>
       <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
     </div>
   </div>
@@ -209,9 +196,6 @@ function readFile() {
 #operatorSort{max-width:138px}
 #pages{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
 #pages button{width:27px;padding:0;font-size:18px;line-height:1}
-#pageNumber{width:30px;padding:0;text-align:center;font:inherit;color:inherit;background:transparent;border:1px solid transparent}
-#pageNumber:enabled:hover,#pageNumber:focus{background:#101923;border-color:var(--mint)}
-#pageNumber:disabled{opacity:1}
 @container (max-width:490px){
   .library .head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #query{flex-basis:60px;min-width:60px}
