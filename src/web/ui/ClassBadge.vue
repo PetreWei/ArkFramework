@@ -15,5 +15,6 @@ const vClassIcon:ObjectDirective<HTMLImageElement,string>={
 </template>
 <style scoped>
 .classBadge{position:absolute;top:0;left:0;display:grid;place-items:center;width:25px;height:25px;padding:2px;background:#09111dea;color:white;font:bold 11px sans-serif;border-bottom-right-radius:4px}
+.classBadge img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
 .classBadge img:not(.ready),.classBadge img.ready+span{display:none}
 </style>

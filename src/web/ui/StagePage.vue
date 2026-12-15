@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import TacticalMap from "./TacticalMap.vue"
 import Enemies from "./Enemies.vue"
@@ -7,7 +8,7 @@ import {tactics} from "./tactics"
 import BattleControls from "./BattleControls.vue"
 import { computed, ref } from "vue"
 import {preferences} from "./stores"
-import { roster, nameOf } from "./roster"
+import { roster, nameOf, categories } from "./roster"
 import StagePicker from "./StagePicker.vue"
 import type { StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
@@ -68,6 +69,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
             <button v-for="id in roster.team" :key="id" class="member" :title="nameOf(id)"
               @click="roster.edit(id);preferences.mode='team'">
               <img v-face="id" class="portrait" alt="">
+              <ClassBadge :category="categories.get(id) || ''"/>
               <span class="caption"><span>{{ nameOf(id) }}</span><SkillBadge :id="id"/></span>
             </button>
             <button v-if="roster.team.length<12" class="add" @click="preferences.mode='team'">
@@ -107,7 +109,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;padding:0 16px 16px}
 .faces.full{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .faces button{min-width:0;padding:0;overflow:hidden;white-space:normal;background:#22303e;border:1px solid #364754;border-radius:6px}
-.faces .member{display:flex;flex-direction:column}
+.faces .member{position:relative;display:flex;flex-direction:column}
 .portrait{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;flex:none;background:linear-gradient(135deg,#344755,#141c26)}
 .faces.full .portrait{height:clamp(72px,calc((100cqh - 16px) / 3 - 48px),160px)}
 .faces.full .caption{font-size:12px;gap:4px;padding:4px 6px;min-height:40px}

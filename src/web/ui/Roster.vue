@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
-import {roster as r,filters as f,t,nameOf} from "./roster"
+import {roster as r,filters as f,t,nameOf,categories} from "./roster"
 import ModuleBadge from "./ModuleBadge.vue"
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
@@ -10,7 +10,6 @@ import Training from "./Training.vue"
 import {preferences} from "./stores"
 const order=ref(sessionStorage.operatorOrderV2 || "release")
 const showTeam=ref(true),showHelp=ref(false)
-const categories=computed(()=>new Map(r.value.ops.map(o=>[o.id,o.category])))
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -116,7 +115,7 @@ function readFile() {
     <p v-if="showHelp" class="hint">{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
     <div v-if="r.presets.length" id="profiles">
       <select id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
-        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"◆ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.members.length+"/12" : t("空","Empty") }}</option>
+        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
       </select>
       <button id="newSlot" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋ {{ t("新槽位","New slot") }}</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
@@ -173,12 +172,14 @@ function readFile() {
       <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
     </div>
   </div>
+  <div class="quickFilters">
   <div class="chips" id="role" role="group" :aria-label="t('职业','Class')">
-    <button v-for="(name,id) in r.classes" :key="id" :aria-pressed="f.role===id" @click="f.role=f.role===id?'':id">{{ name }}</button>
+    <button v-for="(name,id) in r.classes" :key="id" :title="name" :aria-label="name" :aria-pressed="f.role===id" @click="f.role=f.role===id?'':id"><ClassBadge :category="id"/></button>
   </div>
   <div class="chips" id="stars" role="group" :aria-label="t('星级','Rarity')">
     <button v-for="n in 6" :key="n" :style="{'--rank':rank[n]}" :aria-pressed="f.stars===String(n)" @click="f.stars=f.stars===String(n)?'':String(n)">R{{ n }}</button>
-    <button class="reset" @click="reset">{{ t("重置筛选","Reset filters") }}</button>
+  </div>
+  <button class="reset" :aria-label="t('重置筛选','Reset filters')" :title="t('重置筛选','Reset filters')" @click="reset">↺</button>
   </div>
   <details v-if="options.some(x=>x.choices.length)" class="opFilters" :open="!!filterCount">
     <summary>{{ t("更多筛选","More filters") }}{{ filterCount?" · "+filterCount:"" }}</summary>
@@ -193,9 +194,9 @@ function readFile() {
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
       :data-id="o.id" :title="[o.name,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
-      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""></div>
+      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></div>
       <b v-if="r.team.includes(o.id)" class="assigned">✓ {{ r.team.indexOf(o.id)+1 }}</b>
-      <label><small><span>{{ r.classes[o.category]||o.category }}</span><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></small><span class="cardName">{{ o.name }}<SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></span></label>
+      <label><span class="cardName">{{ o.name }}<SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></span></label>
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
@@ -223,11 +224,13 @@ function readFile() {
 .squadGrid .bar{display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:8px;margin:0}
 .bar select,.bar input{min-width:0;width:100%;max-width:100%}
 .controls{justify-content:flex-end}
-.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
-.chips button{font-size:12px;padding:5px 8px;color:var(--rank,var(--soft));background:#101923}
-#role button{flex:auto}
+.quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
+.chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
+.chips button,.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
+#role :deep(.classBadge){position:static;background:none;width:24px;height:24px}
 .chips button[aria-pressed=true]{background:#16403e;color:white;border-color:var(--mint)}
-.chips .reset{margin-left:auto}
+.quickFilters .reset{font-size:18px}
+.quickFilters button:hover{border-color:var(--mint)}
 .squadGrid .opFilters{margin:4px 0 0;min-height:26px}
 .opFilters summary,.opFilters>div{pointer-events:auto;width:fit-content}
 .opFilters summary{padding:6px 0}
@@ -236,11 +239,9 @@ function readFile() {
 #cards .card .photo{position:relative;width:100%}
 #cards .card .photo>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
 #cards .card label{position:static;display:block;width:100%;padding:4px 6px 6px;line-height:1.4;font-size:13px;font-weight:600;background:#151f29;white-space:normal;overflow-wrap:anywhere;border-top:2px solid var(--rank)}
-#cards .card small{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#abbcc9;font-weight:400;gap:3px;margin-bottom:1px}
-.card small span{overflow-wrap:anywhere}
-.card em{color:var(--rank);font:600 12px Consolas,monospace}
+.card em{position:absolute;right:0;bottom:0;padding:2px 5px;border-radius:4px 0 0;background:#09111de6;color:var(--rank);font:600 12px Consolas,monospace}
 #cards .card.on label{background:#123733;border-color:var(--mint)}
-#cards .card .assigned{border-radius:0 0 6px 0;padding:2px 7px}
+#cards .card .assigned{left:auto;right:0;border-radius:0 0 0 6px;padding:2px 7px}
 #cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
 #slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:72px;align-items:center;gap:0}

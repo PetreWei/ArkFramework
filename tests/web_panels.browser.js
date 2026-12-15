@@ -44,6 +44,20 @@ async page=>{
       const box=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight,...[...document.querySelectorAll("#cards,#events,#enemies .table")].map(e=>[e.clientHeight,e.scrollHeight])])
       if(box[0]>width||box[1]>height+2)throw Error(JSON.stringify({tab,width,height,box}))
       if(tab==="team" && await el("#cards .card").evaluateAll(cards=>cards.some(card=>card.scrollHeight>card.clientHeight+1)))throw Error("Clipped operator name")
+      const valid=await page.evaluate(tab=>{
+        const cards=document.querySelectorAll(tab==="team"?"#slots .filled,#cards .card":".faces .member")
+        return [...cards].every(card=>{
+          const icon=card.querySelector(".classBadge")?.getBoundingClientRect()
+          const box=card.getBoundingClientRect()
+          return icon && Math.abs(icon.x-box.x)<4 && Math.abs(icon.y-box.y)<4
+        })
+      },tab)
+      if(!valid)throw Error("Class badge alignment "+tab+" "+width)
+      if(tab==="team"){
+        const row=await el(".chips button").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top))
+        if(row.length!==14 || new Set(row).size!==1 || await el(".quickFilters").evaluate(node=>node.scrollWidth>node.clientWidth))throw Error("Filter row")
+        if(await el("#squadSlot option").evaluateAll(nodes=>nodes.some(n=>/\d+\s*\/12$/.test(n.text))))throw Error("Squad size in preset")
+      }
       results.push([tab,width,box])
       if(width===1440)await page.screenshot({path:"build/"+tab+"89.png"})
     }
