@@ -26,8 +26,11 @@ def names(rows, key="name"):
     return {k: v[key] for k, v in rows.items() if isinstance(v, dict) and v.get(key)}
 
 
-def build(root, cn, icons, aliases):
+def build(root, cn, icons, aliases, skill_ids):
     characters = table(root, "character_table")
+    skills = table(root, "skill_table")
+    skill_names = {key: skills[sid]["levels"][0]["name"] for key, sid in skill_ids.items()
+                   if skills.get(sid, {}).get("levels") and skills[sid]["levels"][0].get("name")}
     stages = table(root, "stage_table")["stages"]
     equipment = table(root, "uniequip_table")
     zones = table(root, "zone_table")["zones"]
@@ -53,6 +56,7 @@ def build(root, cn, icons, aliases):
         "stages": names(stages),
         "codes": names(stages, "code"),
         "icons": icons,
+        "skills": skill_names,
         "ops": aliases | names(characters),
         "modules": names(equipment["equipDict"], "uniEquipName"),
         "enemies": names(table(root, "enemy_handbook_table")["enemyData"]),
@@ -71,16 +75,19 @@ def main():
     filters.update(names(table(cn, "handbook_team_table"), "powerName"))
     characters = table(cn, "character_table")
     skills = table(cn, "skill_table")
+    characters.update(table(cn, "char_patch_table")["patchChars"])
     icons = {}
+    skill_ids = {}
     for key, op in characters.items():
         for i, skill in enumerate(op.get("skills") or [], 1):
             sid = skill.get("skillId")
             if sid:
+                skill_ids[f"{key}/{i}"] = sid
                 icons[f"{key}/{i}"] = "skill_icon_" + (skills.get(sid, {}).get("iconId") or sid)
     for locale, region in [("zh-CN","cn"),("zh-TW","tw"),("en","en"),("ja","jp"),("ko","kr")]:
         aliases = names(characters, "appellation") if locale == "en" else {}
         aliases.update(SUPPLEMENT.get(locale, {}))
-        data = build(args.source / region / "gamedata/excel", filters, icons, aliases)
+        data = build(args.source / region / "gamedata/excel", filters, icons, aliases, skill_ids)
         # https://arknights.wiki.gg/wiki/Operation/Annihilation
         # Korean Annihilation rotation list on Namu Wiki.
         if locale == "en":

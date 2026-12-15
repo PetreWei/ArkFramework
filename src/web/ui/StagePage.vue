@@ -61,7 +61,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
           <div class="squadHead">
-            <h2>{{ t("当前编队","Current squad") }}</h2>
+            <h2>{{ t("编队","Squad") }}</h2>
             <button id="showSquad" @click="preferences.mode='team'">{{ t("编辑编队","Edit squad") }} ↗</button>
           </div>
           <div class="faces" :class="{full:roster.team.length>6}">

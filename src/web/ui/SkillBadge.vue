@@ -3,13 +3,14 @@ import {computed,type ObjectDirective} from "vue"
 import {roster,t} from "./roster"
 const props=defineProps<{id:string}>()
 const skill=computed(()=>roster.value.builds[props.id]?.skill || 0)
-const icon=computed(()=>roster.value.training[props.id]?.skills[skill.value-1]?.icon)
+const selected=computed(()=>roster.value.training[props.id]?.skills[skill.value-1])
+const icon=computed(()=>selected.value?.icon)
 const vIcon:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) {roster.value.image(el,value,true)}
 }
 </script>
 <template>
-  <span v-if="skill" class="skillBadge" :title="t('技能','Skill')+' '+skill">
+  <span v-if="skill" class="skillBadge" role="img" :aria-label="selected?.name || t('技能','Skill')+skill" :title="selected?.name || t('技能','Skill')+skill">
     S{{ skill }}<img v-if="icon" :key="icon" v-icon="icon" alt="" draggable="false">
   </span>
 </template>

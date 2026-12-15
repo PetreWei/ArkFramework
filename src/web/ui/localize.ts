@@ -5,7 +5,7 @@ import {changeSystem,json} from "./api"
 import {flash} from "./pages"
 import type {Intel} from "./intel"
 
-type Labels = Partial<Record<"icons"|"codes"|"ops"|"areas"|"stages"|"modules"|"filters"|"enemies",Record<string,string>>>
+type Labels = Partial<Record<"icons"|"skills"|"codes"|"ops"|"areas"|"stages"|"modules"|"filters"|"enemies",Record<string,string>>>
 const packs=new Map<string,Labels>()
 let source:Pick<typeof catalog,"ops"|"training"|"stages">|undefined
 let selected:Labels={}, en:Labels={}
@@ -49,7 +49,7 @@ export async function localize(code:string,persist=false) {
   if(id)catalog.current=catalog.stages.find(s=>s.id===id)
   catalog.ops=source.ops.map(o=>({...o,name:label("ops",o.id,o.name,o.code||o.id)}))
   catalog.training=Object.fromEntries(Object.entries(source.training).map(([id,op])=>[id,{
-    ...op,skills:op.skills.map((skill,i)=>({...skill,icon:local.icons?.[id+"/"+(i+1)]})),
+    ...op,skills:op.skills.map((skill,i)=>({...skill,name:label("skills",id+"/"+(i+1),"","S"+(i+1)),icon:local.icons?.[id+"/"+(i+1)]})),
     branch:op.branch?label("filters",op.branch,op.branch):"",
     factions:op.factions?.map(key=>label("filters",key,key)),
     modules:op.modules.map(m=>({...m,name:label("modules",m.id,m.name,m.code)}))

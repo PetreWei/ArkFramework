@@ -2,13 +2,15 @@
 import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf} from "./roster"
+import ModuleBadge from "./ModuleBadge.vue"
+import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byRelease,internalOrder} from "./roster"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
 const order=ref(sessionStorage.operatorOrderV2 || "release")
 const showTeam=ref(true),showHelp=ref(false)
-const showTraining=ref(true)
+const categories=computed(()=>new Map(r.value.ops.map(o=>[o.id,o.category])))
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -102,13 +104,13 @@ function readFile() {
   <div class="squadGrid">
   <section class="lineup">
     <div class="head">
-      <strong>{{ t("当前编队","Current squad") }}</strong>
+      <strong>{{ t("编队","Squad") }}</strong>
       <h2 id="total" aria-live="polite">{{ r.team.length }} / 12</h2>
       <button class="help" :title="t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder')" @click="showHelp=!showHelp" :aria-expanded="showHelp">?</button>
       <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam(byRelease)">{{ t("实装时间","Release date") }} ↓</button>
       <button id="sortTeamId" :disabled="r.team.length<2" @click="r.sortTeam(internalOrder)">{{ t("内部编号","Internal ID") }} ↑</button>
       <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
-      <button class="collapse" :aria-label="t('当前编队','Current squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
+      <button class="collapse" :aria-label="t('编队','Squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
     </div>
     <div v-show="showTeam">
     <p v-if="showHelp" class="hint">{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
@@ -118,7 +120,7 @@ function readFile() {
       </select>
       <button id="newSlot" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋ {{ t("新槽位","New slot") }}</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
-      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存编队","Save squad") }}</button>
+      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
     </div>
     <details v-if="r.presets.length" class="squadInfo">
       <summary>{{ t("管理编队 · 另存为","Manage squads · Save as") }}</summary>
@@ -139,19 +141,15 @@ function readFile() {
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
         <template v-if="r.team[i]">
-          <img v-portrait="r.team[i]" draggable="false" alt=""><span class="slotName"><span>{{ nameOf(r.team[i]) }}</span><SkillBadge :id="r.team[i]"/></span>
-          <b>{{ String(i+1).padStart(2,"0") }}</b>
+          <img v-portrait="r.team[i]" draggable="false" alt="">
+          <ClassBadge :category="categories.get(r.team[i]) || ''"/>
+          <span class="loadout"><SkillBadge :id="r.team[i]"/><ModuleBadge :id="r.team[i]"/></span>
           <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">×</button>
         </template>
         <template v-else>+</template>
       </div>
     </div>
-    <button v-if="r.member" class="trainingToggle" :aria-expanded="showTraining" @click="showTraining=!showTraining">
-      <span>{{ nameOf(r.member.id) }}</span>
-      <small>E{{ r.member.elite }} · Lv.{{ r.member.level }} · P{{ r.member.potential }}{{ r.member.skill?" · S"+r.member.skill:"" }}</small>
-      {{ showTraining?"−":"＋" }}
-    </button>
-    <Training v-if="showTraining"/>
+    <Training/>
     </div>
   </section>
   <section class="library">
@@ -217,11 +215,11 @@ function readFile() {
 </style>
 
 <style scoped>
-.squadGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(365px,1fr);gap:16px;align-items:start}
+.squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
 .library .head{padding-inline:0;justify-content:space-between}
-.library .head small,.trainingToggle small,.hint{color:var(--soft);font-weight:400}
+.library .head small,.hint{color:var(--soft);font-weight:400}
 .squadGrid .bar{display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:8px;margin:0}
 .bar select,.bar input{min-width:0;width:100%;max-width:100%}
 .controls{justify-content:flex-end}
@@ -245,20 +243,15 @@ function readFile() {
 #cards .card .assigned{border-radius:0 0 6px 0;padding:2px 7px}
 #cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
-#slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:72px;align-items:center}
+#slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:72px;align-items:center;gap:0}
 #slots .slot.filled{justify-content:flex-start;background:#1b2833}
 #slots .slot>img{width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-.slotName,.cardName{display:flex;align-items:center;justify-content:space-between;gap:3px;overflow-wrap:anywhere}
-.slotName{width:100%;flex:1 0 auto;background:#101a23;padding:3px;color:white;font-size:11px;line-height:1.25}
-.slotName :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:21px;flex:none}
-#slots{container-type:inline-size}
-@container (max-width:500px){.slotName{flex-direction:column;text-align:center}}
-#slots .slot button{line-height:20px;padding:0;width:20px}
-#slots .slot b{font-size:10px;padding:0 4px}
+.cardName{display:flex;align-items:center;justify-content:space-between;gap:3px;overflow-wrap:anywhere}
+.loadout{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;background:#101a23;padding:3px;min-height:28px}
+.loadout :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:22px;flex:none}
+.loadout :deep(.moduleBadge){width:22px}
+#slots .slot>img{max-height:clamp(56px,10vh,108px)}
 .lineup .head{gap:8px;flex-wrap:wrap}
-.trainingToggle{display:flex;align-items:center;gap:9px;background:transparent;border:none;font-weight:600}
-.trainingToggle{width:100%;background:#20303b;padding:12px 16px}
-.trainingToggle small{margin-left:auto}
 #total{font:600 14px monospace;color:var(--mint)}
 #total:before{display:none}
 #sortTeam{margin-left:auto}
@@ -267,7 +260,6 @@ function readFile() {
 .collapse{color:var(--mint)}
 .help{border-radius:50%}
 .squadInfo,.hint{margin:0 14px;font-size:13px}
-.lineup :deep(#training:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:9px}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
 .lineup :deep(#trainingTools details){margin-left:0;flex-basis:100%}
@@ -279,7 +271,7 @@ function readFile() {
 #cards .card label{flex:1 0 auto}
 #cards .card .photo{flex:none}
 @media(min-width:901px){
- .squadGrid{grid-template-columns:minmax(0,1.3fr) minmax(435px,1fr);height:max(500px,calc(100dvh - 146px));align-items:stretch;padding-bottom:12px}
+ .squadGrid{grid-template-columns:repeat(2,minmax(0,1fr));height:max(500px,calc(100dvh - 146px));align-items:stretch;padding-bottom:12px}
  .squadGrid .lineup,.squadGrid .library{overflow:auto;max-height:none;min-height:0;position:static}
  .library{display:flex;flex-direction:column}
  .library>*{flex-shrink:0}
@@ -289,6 +281,14 @@ function readFile() {
  .lineup .head{position:sticky;top:0;background:var(--card);z-index:3;gap:4px;padding:8px}
 }
 @media(min-width:1100px) and (min-height:850px){.lineup{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media(min-width:901px) and (max-height:820px){
+ .lineup .head{padding-block:4px}
+ .lineup .head button,#profiles button,#profiles select{padding-block:4px}
+ #profiles:not([hidden]){padding-block:5px}
+ #slots{padding-block:5px;gap:4px}
+ #slots .slot>img{max-height:clamp(52px,calc(20vh - 80px),84px)}
+ .loadout{min-height:24px;padding:1px}
+}
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
-@media(max-width:600px){.squadGrid .bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}.lineup :deep(#training:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.squadGrid .bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>

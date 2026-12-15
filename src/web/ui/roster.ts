@@ -6,7 +6,7 @@ type Gate = [number,number]
 export interface Operator { id:string; name:string; category:string; code:string; rarity:number }
 export interface Training {
   levels:number[]
-  skills:{icon?:string;gate:Gate; ranks:Gate[]}[]
+  skills:{name?:string;icon?:string;gate:Gate; ranks:Gate[]}[]
   modules:{id:string; name:string; code:string; gate:Gate; max:number}[]
   branch?:string
   position?:string
