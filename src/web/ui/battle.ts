@@ -70,7 +70,7 @@ export async function sendBattle(action:"start"|"end") {
   } else if (launchBlock()) return;
   if (!session.live.instance) return;
   const payload = action==="end" ? { action, instance: session.live.instance }
-    : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members };
+    : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members.map(({trust,...build})=>build) };
   session.requestGeneration++;
   session.sending = true;
   try {

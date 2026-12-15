@@ -79,7 +79,7 @@ function emptySlot():Preset {
 }
 function matchesSquad(p:Preset|null, members:Member[]) {
   return p && p.members.length===members.length &&
-    p.members.every((m,i)=>(Object.keys(members[i]) as (keyof Member)[]).every(k=>m[k]===members[i][k]))
+    p.members.every((m,i)=>(Object.keys(members[i]) as (keyof Member)[]).every(k=>(k==="trust" ? m.trust??200 : m[k])===members[i][k]))
 }
 function activate(index:number) {
   squad.slotIndex=index

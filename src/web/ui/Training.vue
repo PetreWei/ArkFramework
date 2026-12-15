@@ -29,6 +29,7 @@ function change(e:Event) {
 </script>
 <template>
   <template v-if="m">
+    <OperatorStats :member="m"/>
     <div id="training" @change="change">
       <label>{{ t("配置干员","Operator") }}
         <select id="edit-id" :title="nameOf(m.id)" :value="m.id" :disabled="r.team.length===1">
@@ -47,6 +48,11 @@ function change(e:Event) {
       </label>
       <label>{{ t("潜能","Potential") }}
         <select id="edit-potential" :value="m.potential"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>
+      </label>
+      <label>{{ t("信赖度","Trust") }}
+        <select id="edit-trust" :value="m.trust??200">
+          <option v-for="n in 201" :key="n" :value="n-1">{{ n-1 }}%</option>
+        </select>
       </label>
       <div v-if="limits.cap || op.modules.length || original" class="equipmentRow">
         <label v-if="limits.cap">{{ t("技能","Skill") }}
@@ -74,13 +80,13 @@ function change(e:Event) {
         </select>
       </div>
     </div>
-    <OperatorStats :member="m"/>
   </template>
 </template>
 
 <style scoped>
 #training #edit-id{font-weight:600}
-#training:not([hidden]){grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));padding:9px 12px;gap:8px}
+#training #edit-trust{padding-inline:5px 2px}
+#training:not([hidden]){grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));padding:9px 12px;gap:8px}
 .equipmentRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.12fr) 48px;gap:inherit;align-items:end}
 .equipmentRow:not(:has(#edit-module)){grid-template-columns:minmax(0,1fr) 56px}
 .unranked{grid-column:span 2}
@@ -97,6 +103,7 @@ function change(e:Event) {
 }
 @media(max-width:520px){
  #training:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #training label:has(#edit-id){grid-column:1/-1}
  .equipmentRow{grid-template-columns:minmax(0,1fr) 56px}
 }
 </style>

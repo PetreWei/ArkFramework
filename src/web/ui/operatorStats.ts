@@ -9,6 +9,8 @@ export function operatorStats(member:Member){
   const fraction=(member.level-1)/Math.max(1,limit-1)
   const stats=start.slice()
   end.forEach((max,i)=>{stats[i]=Math.round(start[i]+(max-start[i])*fraction)})
+  const trust=Math.min(member.trust??200,100)
+  data[2].forEach((bonus,i)=>{stats[i]+=Math.round(bonus*trust/100)})
   for(const [rank,index,value] of data[1]){
     if(member.potential>=rank)stats[index]+=value
   }

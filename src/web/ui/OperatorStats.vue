@@ -15,7 +15,7 @@ const fields=[
   ["阻挡数","Block count","M1 3l6-2 6 2v8q0 5-6 8-6-3-6-8z M15 4l3 1v8q0 5-6 8l-2-1q5-4 5-9z M20 6l3 1v8q0 5-6 8l-2-1q5-4 5-9z"],
   ["攻击间隔","Attack interval","M22 1l-2 5-6 6-2 3-2 2-3-3 2-2 3-2 6-7z M3 12l8 8-2 1-3-3-4 4-1-2 3-4-2-2z M17 11a6 6 0 1 0 0 12 6 6 0 1 0 0-12z M16 13h2v3h3v2h-5z"]
 ] as const
-const note=computed(()=>t("不含信赖、天赋和战斗加成","Excludes trust, talents and battle buffs"))
+const note=computed(()=>t("不含天赋和战斗加成","Excludes talents and battle buffs"))
 </script>
 
 <template>
@@ -39,11 +39,14 @@ const note=computed(()=>t("不含信赖、天赋和战斗加成","Excludes trust
 .stat+.stat{border-left:1px solid var(--line)}
 svg{width:22px;height:22px;padding:3px;background:#253340;color:#def1f7;border-radius:3px;flex:none}
 @container(max-width:625px){
-  .operatorStats{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .stat:nth-child(5){border-left:0}
-}
-@container(max-width:320px){
+  .operatorStats{padding-inline:2px}
   .stat{font-size:12px;gap:3px}
-  svg{width:17px;height:17px;padding:2px}
+  svg{width:18px;height:18px;padding:2px}
+}
+@container(max-width:505px){
+  .stat{flex-direction:column;gap:2px}
+}
+@container(max-width:335px){
+  .stat{font-size:10px}
 }
 </style>

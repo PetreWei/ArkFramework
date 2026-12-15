@@ -34,7 +34,7 @@ export function lastUnlockedSkill(m:Member) {
 export function defaults(id:string) {
   const op=catalog.training[id]
   const elite=op.levels.length-1
-  const m:Member={id,elite,level:op.levels[elite],potential:6,skill:0,skillLevel:1,module:"",moduleLevel:0}
+  const m:Member={id,elite,level:op.levels[elite],potential:6,trust:200,skill:0,skillLevel:1,module:"",moduleLevel:0}
   m.skill=lastUnlockedSkill(m)
   m.module=op.modules.find(mod=>mod.max>0 && unlocked(m,mod.gate))?.id ?? ""
   const {cap,max}=limits(m)
@@ -87,6 +87,7 @@ export function checked(rows:Member[]|null|undefined, ids:string[]):Record<strin
         !inRange(m.elite, 0, op.levels.length - 1) ||
         !inRange(m.level, 1, op.levels[m.elite]) ||
         !inRange(m.potential, 1, 6) ||
+        (m.trust !== undefined && !inRange(m.trust, 0, 200)) ||
         !inRange(m.skill, 0, op.skills.length) ||
         typeof m.module !== "string"
       )
@@ -97,7 +98,7 @@ export function checked(rows:Member[]|null|undefined, ids:string[]):Record<strin
       // Older squads allowed an empty slot even when a skill was unlocked.
       const {id,elite,level,potential,skillLevel,module,moduleLevel} = m;
       const skill = m.skill || lastUnlockedSkill(m);
-      return [id, {id,elite,level,potential,skill,skillLevel,module,moduleLevel}];
+      return [id, {id,elite,level,potential,trust:m.trust ?? 200,skill,skillLevel,module,moduleLevel}];
     }),
   );
 }

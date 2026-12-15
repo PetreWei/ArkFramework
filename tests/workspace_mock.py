@@ -43,7 +43,15 @@ def check(exe, root):
             tmp = reply.with_suffix(".tmp")
             tmp.write_text(json.dumps(dict(id=msg["id"], connected=True, tick=0,
                                           instance="fixture", ready=True)), encoding="utf8")
-            tmp.replace(reply)
+            # The reader may still have the previous reply open on Windows.
+            for attempt in range(20):
+                try:
+                    tmp.replace(reply)
+                    break
+                except PermissionError:
+                    if attempt == 19:
+                        raise
+                    time.sleep(.01)
 
     worker = threading.Thread(target=respond)
     worker.start()
@@ -170,6 +178,11 @@ def check(exe, root):
         remaining = [winner[0], None, None, None, None]
         assert call("squads", dict(slot=2, expected=squad, squad=None)) == remaining
         assert call("squads") == remaining
+        trusted = dict(squad, members=[dict(member, trust=2)])
+        assert call("squads", dict(slot=4, expected=None, squad=trusted))[3] == trusted
+        invalid = dict(squad, members=[dict(member, trust=201)])
+        call("squads", dict(slot=4, expected=trusted, squad=invalid), expect=400)
+        assert call("squads")[3] == trusted
         assert call("squads", dict(slot=3, expected=squad, squad=None))["error"] == "slot-corrupt"
         assert seen == []
         with sqlite3.connect(database) as con:

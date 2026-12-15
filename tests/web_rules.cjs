@@ -68,10 +68,10 @@ async function test() {
   `);
   run('training.multi={...training.a,skills:Array(3).fill(training.a.skills[0]),modules:[...training.a.modules,{id:"y",gate:[2,1],max:2}]}');
   assert.deepEqual(JSON.parse(run('JSON.stringify(defaults("multi"))')), {
-    id:"multi",elite:2,level:90,potential:6,skill:3,skillLevel:10,module:"x",moduleLevel:3
+    id:"multi",elite:2,level:90,potential:6,trust:200,skill:3,skillLevel:10,module:"x",moduleLevel:3
   });
   assert.deepEqual(JSON.parse(run('JSON.stringify(defaults("b"))')), {
-    id:"b",elite:0,level:30,potential:6,skill:0,skillLevel:1,module:"",moduleLevel:0
+    id:"b",elite:0,level:30,potential:6,trust:200,skill:0,skillLevel:1,module:"",moduleLevel:0
   });
   assert.equal(run('neighbours(stages,current).map(x => x.code).join()'), "0-1,0-10");
   assert.equal(run('neighbours(stages,stages[0])[1].code'),"0-3");
@@ -79,12 +79,15 @@ async function test() {
   assert.equal(run('neighbours(stages,stages[4])[1]'),undefined);
   assert.ok(run('matchMeta(training.a, {branch:"charger",position:"MELEE",factions:"team"})'));
   assert.ok(!run('matchMeta(training.a, {position:"RANGED"})'));
-  assert.equal(run('Object.values(builds.a).join()'), "a,2,90,6,1,10,x,3");
-  assert.equal(run('Object.values(builds.b).join()'), "b,0,30,6,0,1,,0");
+  assert.equal(run('Object.values(builds.a).join()'), "a,2,90,6,200,1,10,x,3");
+  assert.equal(run('Object.values(builds.b).join()'), "b,0,30,6,200,0,1,,0");
   assert.equal(run('promote(builds.a,true,"3","none").moduleLevel'), 0);
   assert.throws(() => run('checked([{...builds.a,level:1}],["a"])'));
   assert.equal(run('checked([{...defaults("multi"),skill:0,skillLevel:1}],["multi"]).multi.skill'),3);
   assert.equal(run('checked([defaults("b")],["b"]).b.skill'),0);
+  assert.equal(run('checked([{...defaults("b"),trust:undefined}],["b"]).b.trust'),200);
+  assert.equal(run('checked([{...defaults("b"),trust:0}],["b"]).b.trust'),0);
+  assert.throws(()=>run('checked([{...defaults("b"),trust:201}],["b"])'));
   context.ArkUI = {updateRoster(view) { context.view = view; }};
   context.image = () => {};
   run('ops = [{id:"a",code:"A"},{id:"b",code:"B"},{id:"c",code:"R001"},{id:"d",code:"R001"}]; roster()');

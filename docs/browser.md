@@ -14,7 +14,7 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 
 ## Squad attributes
 
-Hover over the icons under the selected operator to identify the eight values. These are offline estimates from the selected elite phase, level, potential and module rank. They exclude trust, talents, active skills and stage effects. Redeployment and attack interval use seconds. Attack interval includes direct attack speed modifiers and is rounded to two decimal places without game frame rounding. A dash indicates missing data.
+Hover over the icons under the selected operator to identify the eight values. These are offline estimates from the selected elite phase, level, potential, trust and module rank. Trust defaults to 200% and stat bonuses cap at 100%. This setting is saved per squad member for the preview only. Talents, active skills and stage effects are excluded. Redeployment and attack interval use seconds. Attack interval includes direct attack speed modifiers and is rounded to two decimal places without game frame rounding. A dash indicates missing data.
 
 Regenerate the embedded tables with `python tools/build_operator_stats.py ../ArknightsGameData/zh_CN/gamedata/excel` before rebuilding the Web host after a CN data update.
 

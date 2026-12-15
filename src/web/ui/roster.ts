@@ -15,7 +15,7 @@ export interface Training {
   factions?:string[]
 }
 export interface Member {
-  id:string; elite:number; level:number; potential:number
+  id:string; elite:number; level:number; potential:number; trust?:number
   skill:number; skillLevel:number; module:string; moduleLevel:number
 }
 interface Roster {
