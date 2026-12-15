@@ -38,15 +38,20 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,true)}}
 </script>
 <template>
-  <StagePicker :view="view"/>
   <div class="title stageTitle">
     <div>
       <div class="stagePath" v-if="!view.filters.followStage">{{ view.current.path }}</div>
       <h1 class="pick"><b>{{ view.current.code }}</b>{{ view.current.name }}<small>{{ view.current.difficulty }}</small></h1>
     </div>
-    <button v-if="view.history" id="stageRecords" @click="view.history">{{ t("本关记录","Stage records") }}</button>
     <BattleControls/>
+    <button v-if="view.history" id="stageRecords" @click="view.history"
+      :title="t('本关记录','Stage records')" :aria-label="t('本关记录','Stage records')">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.3 7M12 7v5l3 2"/>
+      </svg>
+    </button>
   </div>
+  <StagePicker :view="view"/>
   <template v-if="view.details">
     <div class="layout">
       <TacticalMap ref="map" :data="view.details" :ui="ui"/>
@@ -90,7 +95,10 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 </template>
 <style scoped>
 .stageTitle{flex-wrap:wrap;gap:10px}
-#stageRecords{margin-left:auto}
+.stageTitle>div:first-child{margin-right:auto;min-width:0}
+#stageRecords{display:grid;place-items:center;margin-left:auto;padding:7px;color:var(--soft);background:transparent;border:1px solid transparent}
+.stageTitle #battle:not(:empty) + #stageRecords{margin-left:0}
+#stageRecords:hover,#stageRecords:focus-visible{color:var(--mint);border-color:var(--line);background:var(--card)}
 .layout{grid-template-columns:minmax(0,1.18fr) minmax(435px,1fr);gap:14px}
 .intelPanel{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
 .paneTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#111a23;border-bottom:1px solid var(--line)}

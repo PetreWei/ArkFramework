@@ -46,6 +46,11 @@ async page=>{
   if(!(await page.locator("#squadSlot option:checked").innerText()).includes("Test 88"))throw Error("missing new profile")
   await page.locator("#stageTab").click()
   const query=page.waitForRequest(r=>r.url().includes("history?stage=main_00-01"))
+  const header=await page.locator(".stageTitle").boundingBox()
+  const records=await page.locator("#stageRecords").boundingBox()
+  const picker=await page.locator("#picker").boundingBox()
+  if(header.y+header.height>picker.y+1 || Math.abs(header.x+header.width-records.x-records.width)>2)
+    throw Error("Stage header order or history placement")
   await page.locator("#stageRecords").click()
   await query
   await button("0-1 × 显示全部").click()

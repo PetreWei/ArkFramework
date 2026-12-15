@@ -742,7 +742,7 @@ button[aria-pressed="true"] {
 }
 
 #picker {
-  margin-top: 16px;
+  margin-bottom: 16px;
 }
 #facets,
 .metrics,
@@ -899,9 +899,6 @@ button[aria-pressed="true"] {
 .stageTitle {
   flex-wrap: wrap;
   padding: 16px 0;
-}
-.stageTitle .stats {
-  margin-left: auto;
 }
 
 .stepper {
