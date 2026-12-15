@@ -26,9 +26,6 @@ const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,false) }
 }
-const keys = ["position","factions"] as const
-const titles = computed(()=>({position:t("部署位置","Position"),factions:t("全部阵营","All factions")}))
-const labels = computed<Record<string,string>>(()=>({MELEE:t("近战","Melee"),RANGED:t("远程","Ranged"),ALL:t("不限","Any tile")}))
 const pool = computed(()=>r.value.ops.filter(o=>!f.role || o.category===f.role))
 const branches=computed(()=>{
   const items=new Map<string,string>()
@@ -41,15 +38,7 @@ const branches=computed(()=>{
 const vBranch:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) { r.value.image(el,"branch_"+value,true) }
 }
-const options = computed(()=>keys.map(key=>{
-  const all = pool.value.flatMap(o=>r.value.training[o.id]?.[key] || [])
-  return {key, choices:[...new Set(all)].sort((a,b)=>collator.value.compare(a,b))}
-}))
-const filterCount = computed(()=>keys.filter(k=>f[k]).length)
-watch(()=>f.role,()=>{
-  f.branch=""
-  for (const {key,choices} of options.value) if (!choices.includes(f[key])) f[key]=""
-})
+watch(()=>f.role,()=>{f.branch=""})
 function reset() { Object.assign(f,{query:"",role:"",stars:"",branch:"",position:"",factions:"",page:0}) }
 const matches = computed(()=>{
   const query=f.query.trim().toLowerCase()
@@ -199,15 +188,6 @@ function readFile() {
       <span>{{ name }}</span>
     </button>
   </div>
-  <details v-if="options.some(x=>x.choices.length)" class="opFilters" :open="!!filterCount">
-    <summary>{{ t("更多筛选","More filters") }}{{ filterCount?" · "+filterCount:"" }}</summary>
-    <div>
-      <select v-for="{key,choices} in options" :key="key" v-model="f[key]" :aria-label="titles[key]">
-        <option value="">{{ titles[key] }}</option>
-        <option v-for="v in choices" :key="v" :value="v">{{ labels[v]||v }}</option>
-      </select>
-    </div>
-  </details>
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
@@ -261,10 +241,7 @@ function readFile() {
 #branches img:not(.ready),#branches img.ready+span{display:none}
 #branches button:hover{border-color:var(--mint)}
 .quickFilters button:hover{border-color:var(--mint)}
-.squadGrid .opFilters{margin:4px 0 0;min-height:26px}
-.opFilters summary,.opFilters>div{pointer-events:auto;width:fit-content}
-.opFilters summary{padding:6px 0}
-#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content;gap:8px;margin-top:4px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content;gap:8px;margin-top:8px}
 #cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
 #cards .card .photo{position:relative;width:100%}
 #cards .card .photo>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}

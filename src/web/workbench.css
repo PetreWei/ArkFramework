@@ -905,15 +905,11 @@ button[aria-pressed="true"] {
   margin-left: auto;
 }
 
-.stepper, .opFilters > div {
+.stepper {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 .stepper button { padding: 4px 10px; font-size: 20px; }
-.opFilters select { padding: 5px 9px; font-size: 13px; max-width: 100%; }
-.opFilters summary { cursor:pointer; color:var(--soft); font-size:13px; }
-.opFilters[open] summary { margin-bottom: 8px; color:var(--mint); }
-.opFilters { margin: 0 0 12px; }
 #battle small { color:var(--soft); }

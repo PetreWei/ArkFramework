@@ -9,7 +9,7 @@ async page=>{
   await page.waitForFunction(()=>document.documentElement.lang==="en")
   await el("#teamTab").click()
   await page.setViewportSize({width:1280,height:720})
-  if(await el("#branches").count() || await el(".opFilters select").count()!==2)throw Error("Unexpected branch control")
+  if(await el("#branches").count() || await el(".opFilters").count())throw Error("Unexpected branch control")
   const results={}
   for(const button of await el("#role button").all()){
     await button.click()
