@@ -5,6 +5,7 @@ import {t,languages} from "./i18n"
 import {localize} from "./localize"
 import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
+import {latestOperation} from "./stages"
 import {restoreEditor} from "./startup"
 import {roster,connectSquad,flushSquad} from "./squads"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
@@ -82,7 +83,10 @@ export async function start() {
     }
     session.ready = true;
     session.connection = "online";
-    const first = catalog.stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || catalog.stages[0];
+    const first = catalog.stages.find(s => s.id === sessionStorage.stage)
+      ?? catalog.stages.find(s => s.id === catalog.recentStages[0])
+      ?? latestOperation(catalog.stages.filter(s => s.category === "MAIN"))
+      ?? catalog.stages[0];
     if (first) load(first, true);
     connectSquad();
     const visible=ref(!document.hidden)

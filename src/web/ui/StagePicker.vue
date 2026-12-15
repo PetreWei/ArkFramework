@@ -1,29 +1,46 @@
 <script setup lang="ts">
 import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from "vue"
-import { searchStages, type StageView } from "./stages"
+import { operationKey as family, latestOperation, searchStages, type StageView } from "./stages"
 const { view } = defineProps<{view: StageView}>()
 import {t} from "./i18n"
 const f = reactive({...view.filters})
 const open = ref(false), limit = ref(60)
 const input = ref<HTMLInputElement>(), toggle = ref<HTMLButtonElement>(), results = ref<HTMLElement>()
 const starred = reactive(new Set(view.starred))
-const counts = computed(() => {
-  const map = new Map<string,number>()
-  for (const s of view.catalog) map.set(s.category,(map.get(s.category) ?? 0)+1)
-  return [...new Set([...Object.keys(view.categories),...map.keys()])].filter(k => k)
-    .map(k => ({id:k, title:(view.categories[k] || k)+" · "+(map.get(k)??0), empty:!map.has(k)}))
+const operations=computed(()=>{
+  const seen=new Set<string>()
+  return view.catalog.filter(s=>{
+    const key=family(s)
+    if(seen.has(key))return false
+    seen.add(key)
+    return true
+  })
 })
-const areas = computed(() => {
-  const zones = new Map<string,string>()
-  for (const s of view.catalog)
-    if (s.zone && (!f.category || f.category === s.category))
-      zones.set(s.zone, f.category ? s.area || s.path : s.path)
+const counts=computed(()=>Object.entries(view.categories).map(([id,name])=>{
+  const count=operations.value.filter(s=>s.category===id).length
+  return {id,title:name+" ("+count+")",empty:!count}
+}))
+const areas=computed(()=>{
+  const zones=new Map<string,{name:string;count:number}>()
+  for(const s of operations.value) {
+    if(!s.zone || (f.category && f.category!==s.category))continue
+    const row=zones.get(s.zone) ?? {name:f.category ? s.area || s.path : s.path,count:0}
+    row.count++
+    zones.set(s.zone,row)
+  }
   return [...zones]
 })
+function browse(category:string,zone="") {
+  Object.assign(f,{category,zone,keywords:"",variant:"",restriction:"",scope:"",followStage:false})
+  if(!category && !zone)return
+  const choices=view.catalog.filter(s=>(!category||s.category===category)&&(!zone||s.zone===zone))
+  const lastZone=zone||areas.value.at(-1)?.[0]
+  const last=latestOperation(choices.filter(s=>s.zone===lastZone))
+  if(last)choose(last.id)
+}
 const variants = computed(() => [...new Set(view.catalog.map(s => s.difficulty))])
 const hasRules = computed(() => view.catalog.some(s => s.preset !== undefined))
 const rows = computed(()=>searchStages({...view,starred},f))
-const family=(s:typeof view.current)=>[s.category,s.zone,s.code,s.name].join("/")
 const quests=computed(()=>{
   const distinct=new Map<string,typeof view.current>()
   for(const s of rows.value) {
@@ -95,22 +112,22 @@ function first(e:KeyboardEvent) {
   <div id="picker" @keydown.esc="close">
     <div id="facets">
       <label>{{ t("分类","Category") }}
-        <select id="categories" v-model="f.category" :aria-label="t('关卡分类','Stage category')" @change="f.zone='';f.followStage=false;f.keywords=''">
+        <select id="categories" :value="f.category" :aria-label="t('关卡分类','Stage category')" @change="browse(($event.target as HTMLSelectElement).value)">
           <option value="">{{ t("全部","All") }}</option>
           <option v-for="c in counts" :key="c.id" :value="c.id" :disabled="c.empty">{{ c.title }}</option>
         </select>
       </label>
       <label>{{ t("章节与活动","Chapter / event") }}
-        <select id="area" :disabled="!areas.length" v-model="f.zone" :aria-label="t('全部章节与活动','All chapters and events')" @change="f.followStage=false;f.keywords=''">
+        <select id="area" :disabled="!areas.length" v-model="f.zone" :aria-label="t('全部章节与活动','All chapters and events')" @change="($event.target as HTMLSelectElement).value && browse(f.category,($event.target as HTMLSelectElement).value)">
           <option value="">{{ t("全部章节与活动","All chapters and events") }}</option>
-          <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
+          <option v-for="[id,area] in areas" :key="id" :value="id">{{ area.name }} ({{ area.count }})</option>
         </select>
       </label>
       <div class="questNav">{{ t("关卡","Operation") }}
         <span>
           <select id="quest" :title="selected?view.current.name:undefined" :aria-label="t('选择关卡','Select stage')" :value="selected" @change="choose(($event.target as HTMLSelectElement).value)">
-            <option v-if="!selected" value="" disabled>{{ quests.length ? t('选择关卡','Select stage')+' · '+quests.length : t('无匹配','No matches') }}</option>
-            <option v-for="s in quests" :key="s.id" :value="s.id">{{ s.code }} · {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
+            <option v-if="!selected" value="" disabled>{{ t('无匹配','No matches') }}</option>
+            <option v-for="s in quests" :key="s.id" :value="s.id">{{ s.code }} {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
           </select>
           <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s" :aria-label="i?t('下一关','Next stage'):t('上一关','Previous stage')"
             :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">

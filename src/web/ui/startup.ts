@@ -4,7 +4,7 @@ import {expired, json} from "./api"
 import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
 import type {WorkspaceInfo} from "./contract"
-import type {Stage} from "./stages"
+import {operationKey,type Stage} from "./stages"
 import type {Training} from "./roster"
 import type {RecordEntry} from "./metrics"
 
@@ -89,11 +89,12 @@ export function orderOperations(stages:Stage[]) {
   for(const stage of stages) {
     const entry=ranks.get(stage.id)
     const fallback=stage.category==="SUB" ? "MAIN" : stage.category
-    stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : "OTHER")
+    stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : fallback==="GUIDE" ? "TRAINING" : "SIDE")
     stage.order=groups.indexOf(stage.category)*(ranks.size+1)+(entry?.order ?? ranks.size)
     const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
     const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
     if(main) {stage.zone=main.zone;stage.area=main.area}
+    stage.familyKey=operationKey(stage)
   }
 }
 

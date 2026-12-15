@@ -12,7 +12,7 @@ async page=>{
   await page.locator("#categories").selectOption("INTERMEZZI")
   const dm=await page.locator("#area option").filter({hasText:"生于黑夜"}).first().getAttribute("value")
   await page.locator("#area").selectOption(dm)
-  const id=await page.locator("#quest option").filter({hasText:/^DM-1 · 埋藏/}).first().getAttribute("value")
+  const id=await page.locator("#quest option").filter({hasText:/^DM-1 埋藏/}).first().getAttribute("value")
   await quest.selectOption(id)
   const event=await active(id)
   if(!(await page.locator("#area option:checked").innerText()).includes("生于黑夜"))throw Error("wrong event")

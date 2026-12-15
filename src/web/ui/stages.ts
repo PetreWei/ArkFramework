@@ -1,5 +1,6 @@
 import type {Intel} from "./intel"
 export interface Stage {
+  familyKey?: string
   order?: number
   id: string
   code: string
@@ -12,6 +13,18 @@ export interface Stage {
   path: string
   difficulty: string
 }
+export const operationKey=(s:Stage)=>s.familyKey ?? JSON.stringify([s.category,s.zone,s.code,s.name])
+
+export function latestOperation(stages:Stage[]) {
+  let last:Stage|undefined
+  for(const s of stages) {
+    if(!last || (s.order??0)>(last.order??0)) last=s
+  }
+  if(!last)return
+  const key=operationKey(last)
+  return stages.find(s=>operationKey(s)===key && !/(#f#|#s#?|_ex)$|^tough_|bossrush_(tm|ex|fin)/.test(s.id)) ?? last
+}
+
 export interface Filters {
   category: string
   zone: string
