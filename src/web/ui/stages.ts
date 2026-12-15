@@ -1,5 +1,11 @@
 import type {Intel} from "./intel"
+export interface DuelSide { pool:string; min:number; max:number }
+export interface DuelRules {
+  rounds:{round:number; score:number; Left:DuelSide; Right:DuelSide}[]
+  pools:Record<string,Record<string,number>>
+}
 export interface Stage {
+  duel?: DuelRules | null
   familyKey?: string
   order?: number
   id: string

@@ -43,6 +43,34 @@ async page=>{
   await page.waitForSelector("#launch:disabled")
   await page.waitForSelector("#panel-squad .scripted")
   await page.selectOption("#lang","en")
-  await page.getByText("Showdown Channel needs event data",{exact:false}).waitFor()
+  await page.getByText("Local battles cannot start Showdown Channel",{exact:false}).waitFor()
+  const variants = {
+    act1enemyduel:[33,55], act2enemyduel:[38,53], act3enemyduel:[52,54]
+  }
+  await page.click("#tab-timeline")
+  for(const [area,counts] of Object.entries(variants)){
+    await page.selectOption("#area",area)
+    const ids=await page.locator("#quest option").evaluateAll(options=>options.map(o=>o.value))
+    if(ids.length!==(area==="act1enemyduel"?4:2))throw Error("Merged maps "+area+" "+ids)
+    for(const id of ids){
+      await page.selectOption("#quest",id)
+      await page.waitForSelector("#launch:disabled")
+      if(id.includes("_02")){
+        await page.locator("#panel-timeline").getByText("Multiplayer only").waitFor()
+        continue
+      }
+      await page.waitForFunction(n=>document.querySelectorAll(".rounds button").length===10 &&
+        document.querySelectorAll(".side:first-child .candidate").length===n,counts[id.endsWith("a")?0:1])
+      for(let round=1;round<=10;round++){
+        await page.locator(".rounds button").nth(round-1).click()
+        if(await page.locator(".side:has(.candidate)").count()!==2)throw Error("Empty pool "+id+" "+round)
+      }
+      if(id==="act3enemyduel_01a"){
+        await page.locator(".rounds button").nth(5).click()
+        const sizes=await page.locator(".sides .side").evaluateAll(rows=>rows.map(r=>r.querySelectorAll(".candidate").length))
+        if(sizes.join()!=="9,47")throw Error("Round 6 pools "+sizes)
+      }
+    }
+  }
   return data.length
 }

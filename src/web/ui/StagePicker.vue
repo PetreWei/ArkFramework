@@ -49,6 +49,9 @@ const quests=computed(()=>{
   }
   return Array.from(distinct.values())
 })
+function operationCode(stage:StageView["current"]) {
+  return stage.category==="DUEL" ? stage.code+" "+stage.id.slice(-1).toUpperCase() : stage.code
+}
 const modes=computed(()=>view.catalog.filter(s=>family(s)===family(view.current)))
 watch(f, () => {
   view.change({...f})
@@ -127,10 +130,10 @@ function first(e:KeyboardEvent) {
         <span>
           <select id="quest" :title="selected?view.current.name:undefined" :aria-label="t('选择关卡','Select stage')" :value="selected" @change="choose(($event.target as HTMLSelectElement).value)">
             <option v-if="!selected" value="" disabled>{{ t('无匹配','No matches') }}</option>
-            <option v-for="s in quests" :key="s.id" :value="s.id">{{ s.code }} {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
+            <option v-for="s in quests" :key="s.id" :value="s.id">{{ operationCode(s) }} {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
           </select>
           <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s" :aria-label="i?t('下一关','Next stage'):t('上一关','Previous stage')"
-            :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">
+            :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,operationCode(s),s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path :d="i?'M7 4L13 10L7 16':'M13 4L7 10L13 16'"/></svg>
           </button>
         </span>
@@ -179,7 +182,7 @@ function first(e:KeyboardEvent) {
       <div v-if="open" id="results" ref="results" @scroll="more">
         <div class="stageChoice" v-for="s in rows.slice(0,limit)" :key="s.id">
           <button class="result" :class="{on:view.current.id===s.id}" :title="s.path+' / '+s.code+' '+s.name+' · '+s.id" @click="view.select(s.id)">
-            <b>{{ s.code }}</b><span>{{ s.name }}<small>{{ s.path }}</small></span>
+            <b>{{ operationCode(s) }}</b><span>{{ s.name }}<small>{{ s.path }}</small></span>
             <small>{{ s.difficulty }}{{ s.preset ? t(" · 预设"," · Preset") : "" }}</small>
           </button>
           <button :aria-pressed="starred.has(s.id)" :aria-label="t('收藏 ','Bookmark ')+s.code+' '+s.difficulty" @click="mark(s.id)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3H15V17L10 13L5 17Z"/></svg></button>

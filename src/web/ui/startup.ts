@@ -4,13 +4,22 @@ import {expired, json} from "./api"
 import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
 import type {WorkspaceInfo} from "./contract"
-import {operationKey,type Stage} from "./stages"
+import {operationKey,type DuelRules,type Stage} from "./stages"
 import type {Training} from "./roster"
 import type {RecordEntry} from "./metrics"
 
 type Slots = (RecordEntry["squad"] | null)[]
 function isRecord(value:unknown):value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
+function duelRules(value:unknown):value is DuelRules {
+  if(!isRecord(value) || !isRecord(value.pools) || !Array.isArray(value.rounds) || !value.rounds.length)return false
+  const pools=value.pools
+  return Object.values(pools).every(p=>isRecord(p) && Object.values(p).every(w=>typeof w==="number" && Number.isFinite(w) && w>0)) &&
+    value.rounds.every(r=>isRecord(r) && Number.isInteger(r.round) && Number.isInteger(r.score) &&
+      [r.Left,r.Right].every(s=>isRecord(s) && typeof s.pool==="string" && Object.prototype.hasOwnProperty.call(pools,s.pool) &&
+        typeof s.min==="number" && Number.isInteger(s.min) && s.min>=0 && typeof s.max==="number" && Number.isInteger(s.max) && s.max>=s.min))
 }
 
 function gate(value:unknown) {
@@ -45,6 +54,7 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
       if (typeof value !== "string") return null
       next[field] = value
     }
+    if (row.duel===null || duelRules(row.duel)) next.duel=row.duel
     if (row.presetRoster !== undefined) {
       if (!Array.isArray(row.presetRoster) || row.preset!==true ||
           !row.presetRoster.every(id=>typeof id==="string" && id.length>0)) return null
@@ -106,7 +116,7 @@ export function orderOperations(stages:Stage[]) {
     const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
     const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
     if(main) {stage.zone=main.zone;stage.area=main.area}
-    stage.familyKey=operationKey(stage)
+    stage.familyKey=stage.category==="DUEL" ? stage.id : operationKey(stage)
   }
 }
 

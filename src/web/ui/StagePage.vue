@@ -3,6 +3,7 @@ import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import TacticalMap from "./TacticalMap.vue"
 import Enemies from "./Enemies.vue"
+import DuelRounds from "./DuelRounds.vue"
 import Timeline from "./Timeline.vue"
 import {tactics} from "./tactics"
 import BattleControls from "./BattleControls.vue"
@@ -16,7 +17,9 @@ import {t} from "./i18n"
 const panes = ["squad", "enemies", "timeline"] as const
 type Pane = typeof panes[number]
 const labels = computed(()=>({
-  squad:t("编队","Squad"), enemies:t("敌人情报","Enemies"), timeline:t("时间轴","Timeline")
+  squad:view.current.category==="DUEL"?t("对战模式","Match type"):t("编队","Squad"),
+  enemies:t("敌人情报","Enemies"),
+  timeline:view.current.category==="DUEL"?t("回合","Rounds"):t("时间轴","Timeline")
 }))
 const saved = sessionStorage.stagePane as Pane
 const active = ref<Pane>(panes.includes(saved) ? saved : "squad")
@@ -56,14 +59,17 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
             :tabindex="active===pane?0:-1" @click="selectPane(pane)">
             {{ labels[pane] }}
-            <small v-if="pane==='squad' && view.current.presetRoster">{{ t("预设编队","Preset squad") }}</small>
+            <small v-if="pane==='squad' && view.current.category==='DUEL'">{{ t("仅供预览","Preview only") }}</small>
+            <small v-else-if="pane==='squad' && view.current.presetRoster">{{ t("预设编队","Preset squad") }}</small>
             <small v-else-if="pane==='squad'">{{ roster.team.length }}/12</small>
             <small v-if="pane==='enemies'">{{ view.details.enemies.length }}</small>
           </button>
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
           <p class="scripted" v-if="view.current.category==='DUEL' && view.current.preset">
-            {{ t("仅供预览。争锋频道需要专用的对战数据，普通关卡无法生成双方阵容。","Preview only. Showdown Channel needs event data to generate both teams.") }}
+            <button v-if="view.current.duel" @click="selectPane('timeline')">{{ t("单人对战","Solo") }} · {{ view.current.duel.rounds.length }} {{ t("回合","Rounds") }} →</button>
+            <strong v-else-if="view.current.duel===null">{{ t("仅限多人对战","Multiplayer only") }}</strong>
+            <br>{{ t("本地战斗暂不支持争锋频道的对战流程。","Local battles cannot start Showdown Channel matches yet.") }}
           </p>
           <p class="scripted" v-else-if="view.current.presetRoster?.length===0">
             {{ t("本关使用关卡预设，无干员卡牌","This operation uses a preset with no operator cards.") }}
@@ -90,12 +96,16 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
           <Enemies :data="view.details" :ui="ui"/>
         </section>
         <section id="panel-timeline" v-show="active==='timeline'" role="tabpanel" aria-labelledby="tab-timeline">
+          <DuelRounds v-if="view.current.duel" :key="view.current.id" :rules="view.current.duel" :enemies="view.details.enemies"/>
+          <p class="scripted" v-else-if="view.current.duel===null">{{ t("仅限多人对战","Multiplayer only") }}</p>
+          <template v-else>
           <div class="counts">
             <span>{{ t("波次","Waves") }} <b>{{ view.details.waves }}</b></span>
             <span>{{ t("常规出兵","Main spawns") }} <b>{{ view.details.total }}</b></span>
             <span v-if="view.details.branchCount">{{ t("分支出兵","Branch spawns") }} <b>{{ view.details.branchCount }}</b></span>
           </div>
           <Timeline :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
+          </template>
         </section>
       </aside>
     </div>
