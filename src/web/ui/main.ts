@@ -16,6 +16,9 @@ export interface Snapshot {
 export interface Settings {
   pid: number
   launcher: number
+  phase: number
+  launchFailed: number
+  launchError: number
   native: number
   tray: number
   headless: number

@@ -37,10 +37,37 @@ with tempfile.TemporaryDirectory() as root:
             "Origin": "http://" + parts.netloc})
         assert client.getresponse().status == 400
         client.close()
+        def status():
+            c = http.client.HTTPConnection(parts.hostname, parts.port, timeout=4)
+            try:
+                c.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
+                result = json.loads(c.getresponse().read())
+                return result["phase"], result["launchFailed"], result["launchError"]
+            finally:
+                c.close()
+
+        assert status() == (0, 0, 0)
+        with tempfile.TemporaryDirectory() as other:
+            for directory in (other, root):
+                fixture = subprocess.Popen([sys.argv[1], directory, "status-fixture"],
+                                           stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
+                children.append(fixture)
+                assert fixture.stdout.readline().strip() == "ready"
+                assert status() == (int(directory == root), 0, 0)
+                for step, expected in [
+                    ("wait", (2, 0, 0)), ("load", (4, 0, 0)), ("error", (6, 1, 5)),
+                    ("restart", (3, 1, 5)), ("load", (4, 1, 5)), ("connect", (5, 0, 0)),
+                ]:
+                    print(step, file=fixture.stdin, flush=True)
+                    assert fixture.stdout.readline().strip() == "ok"
+                    assert status() == (expected if directory == root else (0, 0, 0))
+                fixture.stdin.close()
+                assert fixture.wait(timeout=4) == 0
+                assert status() == (0, 0, 0)
         time.sleep(1.7)
         for _ in range(5):
             children.append(subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True))
-        for peer in children[1:]:
+        for peer in children[-5:]:
             assert peer.wait(timeout=4) == 0 and not peer.stdout.read()
         assert owner.stdout.readline().strip() == url
         stop(url)

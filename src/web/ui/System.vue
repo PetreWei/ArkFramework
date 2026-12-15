@@ -34,7 +34,12 @@ function download() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href),1000)
 }
-const launcherLabel = computed(() => [
+const phaseLabel = computed(() => [
+  "", t("正在启动","Starting"), t("等待游戏启动","Waiting for game"),
+  t("等待游戏重新启动","Waiting for next launch"), t("正在加载","Loading"),
+  t("已连接","Connected"), t("已停止，请检查加载器","Stopped · Check launcher"),
+][data.value?.phase ?? 0])
+const launcherLabel = computed(() => phaseLabel.value || [
   t("仅 Web","Web only"), t("可启动","Available"), t("已启动或正在启动","Starting or running"),
   t("核心已连接","Core online"), t("缺少运行文件","Missing files"), t("启动失败","Launch failed"),
 ][data.value?.launcher ?? 0])
@@ -81,7 +86,14 @@ function manage(index:number, action:number) {
           <div v-if="data?.native"><dt>{{ t("当前界面","Active UI") }}</dt><dd>{{ data.headless ? t("仅浏览器","Browser only") : t("原生与浏览器","Native + browser") }}</dd></div>
           <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
         </dl>
-        <p v-if="data && !state.connected && !data.native && [1,5].includes(data.launcher)">
+        <p v-if="data?.launchFailed" class="launch-error" role="alert">
+          {{ t("上次加载失败","Last launch failed") }}
+          <span v-if="data.launchError"> · Windows {{ data.launchError }}</span>
+          <br>{{ t("请查看加载器窗口中的详细信息。","Check the launcher window for details.") }}
+        </p>
+        <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
+        <p v-if="data?.phase===3">{{ t("当前游戏未连接。加载器会等待下次启动。","The current game is offline. The launcher is waiting for the next launch.") }}</p>
+        <p v-if="data && !data.phase && !state.connected && !data.native && [1,5].includes(data.launcher)">
           {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose 启动原生加载器 (Start native launcher).") : t("托盘不可用，可运行 ArkFramework.exe --desktop。","Tray unavailable. Run ArkFramework.exe --desktop.") }}
         </p>
         <p v-if="data?.launcher===4">{{ t("请检查完整安装中的核心、引导库、ImGui 和 workspace 插件。","Check the core, bootstrap, ImGui and workspace plugin in the full installation.") }}</p>
@@ -142,6 +154,7 @@ body.compact :is(button,input,select) {padding:5px 9px}
 .plugin div:first-child {flex:1;min-width:160px}
 .plugin small {display:block;margin-top:3px}
 #system p {margin:16px 0 0}
+#system .launch-error {color:#ffad99;border-left:3px solid currentColor;padding:6px 12px;background:#ee745310}
 .prefs {border-top:1px solid var(--line);padding-top:10px}
 .prefs label {display:block;cursor:pointer;margin:6px 0}
 .prefs input {accent-color:var(--mint);margin:0 9px 0 0}

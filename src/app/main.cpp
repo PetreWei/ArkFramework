@@ -174,7 +174,7 @@ int run(bool check) {
         return 0;
     }
     if (session.game && running_framework_pid()) {
-        return notice(L"框架已运行。请在游戏内按 Insert，在设置中启用独立窗口。", 0);
+        return notice(L"框架已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
     }
     if (session.legacy_loader) {
         return notice(session.game ? L"已有加载器运行。请等待工作台出现，或按 Insert "

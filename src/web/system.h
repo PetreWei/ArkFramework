@@ -1,5 +1,5 @@
 #pragma once
-#include "../runtime_status.h"
+#include "../launcher_status.h"
 #include <fstream>
 #include <mutex>
 #include <thread>
@@ -23,6 +23,7 @@ public:
     }
 
     std::string describe(bool tray, int launcher = 0) const {
+        const auto session = ark::launcher::read(root_);
         runtime::Channel channel(root_, false);
         const auto* s = channel.fresh() ? channel.get() : nullptr;
         auto setting = [&](const wchar_t* key) {
@@ -30,6 +31,9 @@ public:
         };
         std::string out = "{\"pid\":" + std::to_string(GetCurrentProcessId()) +
             ",\"tray\":" + std::to_string(tray) +
+            ",\"phase\":" + std::to_string(static_cast<DWORD>(session.phase)) +
+            ",\"launchFailed\":" + std::to_string(session.failed) +
+            ",\"launchError\":" + std::to_string(session.error) +
             ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"headless\":" + std::to_string(s && s->web) +

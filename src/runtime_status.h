@@ -17,18 +17,24 @@ struct Snapshot {
     volatile LONG states[names.size()];
 };
 
+inline std::wstring directory_id(const std::filesystem::path& root) {
+    std::error_code ec;
+    auto path = std::filesystem::weakly_canonical(root, ec).wstring();
+    if (ec || path.empty()) return {};
+    CharLowerBuffW(path.data(), static_cast<DWORD>(path.size()));
+    uint64_t hash = 14695981039346656037ULL;
+    for (auto ch : path) hash = (hash ^ ch) * 1099511628211ULL;
+    return std::to_wstring(hash);
+}
+
 class Channel {
     HANDLE mapping_ = nullptr;
     Snapshot* data_ = nullptr;
 public:
     Channel(const std::filesystem::path& root, bool owner) {
-        std::error_code ec;
-        auto path = std::filesystem::weakly_canonical(root, ec).wstring();
-        if (ec || path.empty()) return;
-        CharLowerBuffW(path.data(), static_cast<DWORD>(path.size()));
-        uint64_t hash = 14695981039346656037ULL;
-        for (auto ch : path) hash = (hash ^ ch) * 1099511628211ULL;
-        const auto key = L"Local\\ArkFramework.Status8." + std::to_wstring(hash);
+        const auto suffix = directory_id(root);
+        if (suffix.empty()) return;
+        const auto key = L"Local\\ArkFramework.Status8." + suffix;
         if (owner) {
             mapping_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                           sizeof(Snapshot), key.c_str());
