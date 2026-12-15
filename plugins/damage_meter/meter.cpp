@@ -72,27 +72,14 @@ void Meter::update(Backend& backend) {
 }
 
 void Meter::connect_capture(Backend& backend) {
-    const bool retry = backend.retry_requested.exchange(false);
-    // After a failure, only an explicit retry from the UI reconnects.
-    if (!retry && (backend.connect_failed || GetTickCount64() < backend.next_connect_tick)) {
-        return;
-    }
+    if (backend.connect_failed || GetTickCount64() < backend.next_connect_tick) return;
     backend.next_connect_tick = GetTickCount64() + kConnectRetryIntervalMs;
     try {
-        if (retry) {
-            if (!backend.input.shutdown() || !backend.capture.shutdown()) {
-                throw std::runtime_error("原生回调尚未排空，请稍后重试");
-            }
-            backend.connect_failed = false;
-        }
-        backend.connected = backend.input.initialize() && backend.capture.initialize();
-        std::lock_guard lock(mutex_);
-        session_.capture_error.clear();
+        backend.connected = backend.capture.initialize();
     } catch (const std::exception& error) {
         backend.connect_failed = true;
         std::lock_guard lock(mutex_);
-        session_.capture_error = error.what();
-        log(kLogError, "Native capture initialization failed: " + session_.capture_error);
+        log(kLogError, std::string("Native capture initialization failed: ") + error.what());
     }
 }
 

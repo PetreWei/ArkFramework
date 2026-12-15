@@ -26,8 +26,7 @@ struct ArkFrameV1 {
 using ArkFrameCallback = void (*)(void* user, const ArkFrameV1* frame);
 using ArkGameTask = void (*)(void* user);
 
-// Optional native input adapter. The host decides when ImGui captures input;
-// the adapter keeps native press/release pairs consistent behind the UI.
+// Reserved V1 input adapter layout. The browser host captures no game input.
 struct ArkInputAdapterV1 {
     uint32_t size = sizeof(ArkInputAdapterV1);
     void* user = nullptr;

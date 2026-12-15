@@ -32,9 +32,7 @@ bool PluginManager::load_now(const std::filesystem::path& path) {
 bool PluginManager::load(const std::filesystem::path& input, std::vector<std::wstring>& chain,
                          bool accept_active) {
     const auto leaf = std::filesystem::path(path_key(input.filename()));
-#ifdef ARK_BROWSER_ONLY
     if (leaf == L"workspace.dll") return false;
-#endif
     const bool inside_plugins =
         path_key(input.parent_path().lexically_normal()) == path_key(root_ / "plugins");
     if (!is_leaf_dll(leaf) || (!is_leaf_dll(input) && !inside_plugins)) {
@@ -322,8 +320,9 @@ uint64_t PluginManager::api_on_frame(void* owner, ArkFrameCallback callback, voi
     return manager_instance()->add(owner, CallbackKind::Frame, callback, nullptr, user);
 }
 
-uint64_t PluginManager::api_on_draw(void* owner, ArkFrameCallback callback, void* user) {
-    return manager_instance()->add(owner, CallbackKind::Draw, callback, nullptr, user);
+uint64_t PluginManager::api_on_draw(void*, ArkFrameCallback, void*) {
+    // Preserve the V1 function slot but reject registrations without a renderer.
+    return 0;
 }
 
 bool PluginManager::api_remove_callback(void* owner, uint64_t token) {

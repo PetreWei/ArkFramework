@@ -17,8 +17,7 @@ public:
     explicit System(fs::path root) : root_(std::move(root)) {}
 
     bool save(const std::string& key, const std::string& value) {
-        if (runtime::browser_build && key == "browser") return false;
-        if (key != "browser" && key != "english" && key != "compact") return false;
+        if (key != "english" && key != "compact") return false;
         if (value != "0" && value != "1") return false;
         return WritePrivateProfileStringW(L"ui", std::wstring(key.begin(), key.end()).c_str(),
                                           value == "1" ? L"1" : L"0", config().c_str());
@@ -45,19 +44,16 @@ public:
             ",\"launchError\":" + std::to_string(session.error) +
             ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
-            ",\"headless\":" + std::to_string(s && s->web) +
-            ",\"browserBuild\":" + std::to_string(runtime::browser_build) +
-            ",\"browser\":" + std::to_string(files.browser) +
             ",\"missingFiles\":[" + missing + "]" +
             ",\"english\":" + std::to_string(setting(L"english")) +
             ",\"compact\":" + std::to_string(setting(L"compact")) +
             ",\"plugins\":[";
-        for (size_t i = 0; i < runtime::names.size(); ++i) {
+        for (size_t i = 1; i < runtime::names.size(); ++i) {
             std::error_code ec;
             auto file = root_ / "plugins" / runtime::names[i];
             bool installed = fs::is_regular_file(file, ec);
-            if (i) out += ',';
-            out += "{\"name\":\"" + std::string(runtime::names[i]) + "\",\"installed\":" +
+            if (i > 1) out += ',';
+            out += "{\"id\":" + std::to_string(i) + ",\"name\":\"" + std::string(runtime::names[i]) + "\",\"installed\":" +
                    std::to_string(installed) + ",\"state\":" +
                    std::to_string(s ? s->states[i] : 0) + "}";
         }
@@ -66,7 +62,7 @@ public:
 
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
-        if (runtime::browser_build && id == 0) return 400;
+        if (id == 0) return 400;
         if (id >= runtime::names.size() || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);

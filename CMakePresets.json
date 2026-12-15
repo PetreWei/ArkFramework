@@ -14,20 +14,7 @@
     {
       "name": "browser",
       "inherits": "web",
-      "binaryDir": "${sourceDir}/build/browser",
-      "cacheVariables": {
-        "ARK_BROWSER_ONLY": "ON",
-        "ARK_WEB_PROVIDER_DIR": ""
-      }
-    },
-    {
-      "name": "desktop",
-      "inherits": "web",
-      "binaryDir": "${sourceDir}/build/desktop",
-      "cacheVariables": {
-        "ARK_BROWSER_ONLY": "OFF",
-        "ARK_WEB_PROVIDER_DIR": ""
-      }
+      "binaryDir": "${sourceDir}/build/browser"
     }
   ],
   "buildPresets": [
@@ -44,11 +31,6 @@
     {
       "name": "browser",
       "configurePreset": "browser",
-      "jobs": 4
-    },
-    {
-      "name": "desktop",
-      "configurePreset": "desktop",
       "jobs": 4
     }
   ],
@@ -68,16 +50,6 @@
     {
       "name": "browser",
       "configurePreset": "browser",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
-    },
-    {
-      "name": "desktop",
-      "configurePreset": "desktop",
       "output": {
         "outputOnFailure": true
       },

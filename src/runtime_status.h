@@ -7,7 +7,8 @@
 
 // Fixed local control surface. No paths, arbitrary plugin names or code from the client.
 namespace ark::runtime {
-inline constexpr std::array names{"workspace.dll", "local_battle.dll", "damage_meter.dll"};
+// Status8 slot zero is retired. Keep the remaining command IDs stable.
+inline constexpr std::array names{"", "local_battle.dll", "damage_meter.dll"};
 enum State : LONG { Missing, Active, Inactive, Failed, Busy };
 enum Action : LONG { Load = 1, Unload, Reload };
 
@@ -58,12 +59,4 @@ public:
             GetTickCount64() - static_cast<ULONGLONG>(data_->tick) < 4000;
     }
 };
-#ifdef ARK_BROWSER_ONLY
-inline constexpr bool browser_build = true;
-#else
-inline constexpr bool browser_build = false;
-#endif
-inline bool web_mode(const std::filesystem::path& root) {
-    return browser_build || GetPrivateProfileIntW(L"ui", L"browser", 0, (root / "workspace.ini").c_str()) == 1;
-}
 } // namespace ark::runtime

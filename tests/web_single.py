@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as root:
         client = http.client.HTTPConnection(parts.hostname, parts.port, timeout=4)
         client.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
         settings = json.loads(client.getresponse().read())
-        assert settings["browser"] == 1 and settings["pid"] == owner.pid
+        assert settings["pid"] == owner.pid
         assert settings["launcher"] == 1
         client.request("POST", "/api/v1/system", body="launcher=1", headers={
             "Authorization": "Bearer " + parts.fragment, "Content-Type": "text/plain",
@@ -95,11 +95,8 @@ with tempfile.TemporaryDirectory() as root:
         saved = Path(root) / "web-squad-1.json"
         saved.write_bytes(b'{"test":"saved"}')
         ini = Path(root) / "workspace.ini"
-        if settings["browserBuild"]:
-            # No implicit desktop settings on first launch. A subsequent handoff
-            # must preserve any existing desktop preference without applying it.
-            assert not ini.exists()
-            ini.write_bytes(b"[ui]\nbrowser=0\n")
+        assert not ini.exists()
+        ini.write_bytes(b"[ui]\nbrowser=0\n")
         previous = ini.read_bytes()
         updated = subprocess.Popen(update, stdout=subprocess.PIPE, text=True, env=accept)
         children.append(updated)
@@ -115,7 +112,6 @@ with tempfile.TemporaryDirectory() as root:
         after = json.loads(c.getresponse().read())
         c.close()
         assert after["build"] == hashlib.sha256(replacement.read_bytes()).hexdigest()[:10]
-        assert after["browser"] == 1
         assert after["pid"] == updated.pid and ini.read_bytes() == previous
         assert saved.read_bytes() == b'{"test":"saved"}'
         stop(newer)

@@ -26,13 +26,10 @@ export interface Settings {
   launchError: number
   native: number
   tray: number
-  headless: number
-  browserBuild: number
-  browser: number
   missingFiles: string[]
   compact: number
   english: number
-  plugins: {name: string; installed: number; state: number}[]
+  plugins: {id: number; name: string; installed: number; state: number}[]
 }
 export interface Bridge {
   navigate: (name: string) => void

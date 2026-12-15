@@ -15,8 +15,7 @@ template<class T> struct Object {
 };
 } // namespace
 
-// The v1 desktop host does not expose its GPU device. Keep a bounded preview
-// in ImGui RGBA order, without storing device handles across reloads.
+// Keep a bounded CPU-side copy of the decoded image.
 bool Portrait::decode(std::vector<unsigned char>& png) {
     if (png.empty() || png.size() > 4 * 1024 * 1024) return false;
     Apartment com;

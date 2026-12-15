@@ -12,7 +12,7 @@
 #include <MinHook.h>
 #include <ark/plugin.h>
 
-#include "overlay.h"
+#include "frame_dispatcher.h"
 #include "plugin_manager.h"
 
 namespace {
@@ -44,7 +44,7 @@ BootConfig g_boot;
 
 struct CoreState {
     std::unique_ptr<ark::core::PluginManager> plugins;
-    std::unique_ptr<ark::core::Overlay> overlay;
+    std::unique_ptr<ark::core::FrameDispatcher> dispatcher;
 };
 
 // Published only after all API-visible members have been initialized. The core
@@ -63,9 +63,9 @@ void run_core(CoreState& state) {
     state.plugins->log(kLogInfo, "Core starting (explicit bootstrap)");
     initialize_minhook();
 
-    state.overlay = std::make_unique<ark::core::Overlay>(*state.plugins);
-    if (!state.overlay->initialize()) {
-        throw std::runtime_error("D3D11 overlay initialization failed");
+    state.dispatcher = std::make_unique<ark::core::FrameDispatcher>(*state.plugins);
+    if (!state.dispatcher->initialize()) {
+        throw std::runtime_error("D3D11 dispatcher initialization failed");
     }
     state.plugins->start();
 
@@ -80,7 +80,7 @@ void run_core(CoreState& state) {
     }
 
     ResetEvent(g_ready_event);
-    state.overlay->shutdown();
+    state.dispatcher->shutdown();
     state.plugins->stop();
     g_running = false;
 }
@@ -96,8 +96,8 @@ void handle_core_failure(CoreState* state, const std::exception& error) {
     if (state->plugins) {
         state->plugins->log(kLogError, error.what());
     }
-    if (state->overlay) {
-        state->overlay->shutdown();
+    if (state->dispatcher) {
+        state->dispatcher->shutdown();
     }
     if (state->plugins) {
         state->plugins->stop();
@@ -262,7 +262,7 @@ ARK_EXPORT bool ark_framework_is_running() {
 
 ARK_EXPORT bool ark_framework_has_rendered() {
     CoreState* state = g_state.load();
-    return state && state->overlay->rendered();
+    return state && state->dispatcher->rendered();
 }
 
 ARK_EXPORT void ark_framework_shutdown() {

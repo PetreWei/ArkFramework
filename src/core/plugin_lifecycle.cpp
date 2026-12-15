@@ -295,9 +295,6 @@ void PluginManager::stop() {
     if (worker_.joinable()) {
         worker_.join();
     }
-    if (!preferences_.flush()) {
-        log(kLogWarning, "Could not save ui-settings.txt");
-    }
     std::lock_guard lifecycle_lock(lifecycle_mutex_);
     std::vector<std::shared_ptr<Plugin>> pending;
     {

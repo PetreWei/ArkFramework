@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Provided by workspace.dll. Declare the dependency before require_service.
+// Local catalog types shared with the ark_resources static library.
 // Results are caller-owned copies. All strings are UTF-8, including identifiers.
 inline constexpr char kResourceService[] = "ark.resources";
 inline constexpr uint32_t kResourceAbi = 1;

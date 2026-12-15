@@ -50,6 +50,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
 }
 
 ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
+    if (host->on_draw(host->owner, on_frame, nullptr) != 0) return false;
     api = host;
     entered_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     release_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);

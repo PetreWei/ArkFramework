@@ -88,11 +88,7 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
         return true;
     }
     status.update(Phase::Connected);
-    if (runtime::web_mode(root)) {
-        print_status(L"加载完成。请在 Web 工作台的「系统」页查看状态。");
-    } else {
-        print_status(L"加载完成。游戏内按 Insert 显示或隐藏插件界面。");
-    }
+    print_status(L"加载完成。请在 Web 工作台的「系统」页查看状态。");
     while (process.valid() &&
            WaitForSingleObject(process.get(), kLogPumpIntervalMs) == WAIT_TIMEOUT) {
         log.pump();

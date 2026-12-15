@@ -12,7 +12,6 @@
 
 #include <ark/plugin.h>
 
-#include "../common/unity_input.h"
 #include "actor_names.h"
 #include "event_history.h"
 #include "name_resolver.h"
@@ -27,9 +26,9 @@ inline constexpr std::uint32_t kLogWarning = 2;
 inline constexpr std::uint32_t kLogError = 3;
 
 // Native-facing objects of one plugin session. Created by ark_plugin_initialize and destroyed
-// only after both native capture and input have shut down.
+// only after native capture has shut down.
 struct Backend {
-    explicit Backend(const ArkPluginApiV1& api) : host(api), capture(history, api), input(api) {}
+    explicit Backend(const ArkPluginApiV1& api) : host(api), capture(history, api) {}
 
     // Cached frame of the running battle; unavailable once shutdown has begun.
     bool current_frame(ArkBattleFrameV1& out) { return !stopping && history.frame(out); }
@@ -37,10 +36,8 @@ struct Backend {
     const ArkPluginApiV1& host;
     EventHistory history;
     NativeCapture capture;
-    UnityInput input;
     std::atomic<bool> stopping{false};
     // Set by the UI to reconnect after a failed capture initialization.
-    std::atomic<bool> retry_requested{false};
 
     // Frame-callback thread only.
     bool connected = false;
@@ -48,7 +45,7 @@ struct Backend {
     ULONGLONG next_connect_tick = 0;
 };
 
-// Statistics, name lookup scheduling, CSV export and the ImGui panel. All session state is
+// Statistics, name lookup scheduling, and CSV export. All session state is
 // guarded by mutex(); the name resolver itself is touched only on the game thread.
 class Meter {
 public:
@@ -65,8 +62,6 @@ public:
     // SDK frame callback: connects native capture, consumes new events, schedules name lookups
     // and exports finished battles.
     void update(Backend& backend);
-    // SDK draw callback. `backend` may be null.
-    void draw(const ArkFrameV1& frame, Backend* backend);
 
 private:
     struct StageLabel {
@@ -78,7 +73,6 @@ private:
     // Everything that is reset between plugin sessions. Guarded by mutex_.
     struct Session {
         BattleStats stats;
-        std::string capture_error;
 
         ActorNameMap actor_names;
         std::vector<std::string> pending_actor_ids;
@@ -119,10 +113,6 @@ private:
     // Caller holds mutex_.
     const std::vector<const ActorRow*>& sorted_rows(bool by_actual = true);
     bool export_csv();
-    const char* stage_display_name() const;
-    void draw_status(Backend* backend);
-    void draw_table(double actual_total, bool reset_expansion);
-    void draw_footer();
 
     void log(std::uint32_t level, const std::string& message) const;
 
@@ -130,11 +120,6 @@ private:
     const ArkPluginApiV1* host_ = nullptr;
     std::unique_ptr<GameNameResolver> resolver_;
     Session session_;
-    // UI preferences survive session resets.
-    bool show_dps_ = true;
-    bool show_types_ = false;
-    int ranking_ = 0;
-    char actor_filter_[128]{};
 };
 
 } // namespace ark::damage_meter

@@ -30,7 +30,7 @@ SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
 IncludeCategories:
   # Project and third-party SDK headers.
-  - Regex: '^<(ark/|imgui|backends/|MinHook)'
+  - Regex: '^<(ark/|MinHook)'
     Priority: 4
   # Windows must precede the remaining Windows SDK and C headers.
   - Regex: '^<windows\.h>$'

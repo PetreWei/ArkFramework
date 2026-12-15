@@ -63,9 +63,7 @@ Invocation::~Invocation() {
 PluginManager::PluginManager(std::filesystem::path root, bool test_host)
     : root_(std::filesystem::absolute(std::move(root))),
       root_utf8_(to_utf8(root_)),
-      test_host_(test_host),
-      preferences_(root_) {
-    browser_only_ = runtime::browser_build || (!test_host_ && runtime::web_mode(root_));
+      test_host_(test_host) {
     if (current_manager) {
         throw std::runtime_error("Only one plugin manager per process is supported");
     }

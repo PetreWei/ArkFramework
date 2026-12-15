@@ -59,24 +59,17 @@ def run(exe, root, real):
         request("/api/v1/logs", 401, {})
         assert len(request("/api/v1/logs")[0]) <= 96 * 1024
         settings = read("system")
-        assert settings["pid"] == proc.pid and len(settings["plugins"]) == 3
+        assert settings["pid"] == proc.pid
+        assert [(p["id"], p["name"]) for p in settings["plugins"]] == [(1, "local_battle.dll"), (2, "damage_meter.dll")]
         form = {**auth, "Origin": "http://" + url.netloc, "Content-Type": "text/plain"}
         request(system, 403, auth, "POST", "english=1")
         request(system, 403, dict(form, Origin="https://example.org"), "POST", "english=1")
         for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1"):
             request(system, 400, form, "POST", invalid)
         if not real:
-            if settings["browserBuild"]:
-                assert settings["browser"] and settings["missingFiles"] == ["ArkFramework.dll", "ArkBootstrap.dll"]
-                request(system, 400, form, "POST", "browser=0")
-                request(system, 400, form, "POST", "plugin:0:1:1")
-            else:
-                core_files = ["ArkFramework.dll", "ArkBootstrap.dll", "ArkImGui.dll"]
-                assert settings["missingFiles"] == core_files + ["plugins/workspace.dll"]
-                request(system, 204, form, "POST", "browser=1")
-                assert read("system")["missingFiles"] == core_files
-                request(system, 204, form, "POST", "browser=0")
-                assert read("system")["missingFiles"] == settings["missingFiles"]
+            assert settings["missingFiles"] == ["ArkFramework.dll", "ArkBootstrap.dll"]
+            for legacy in ("browser=0", "browser=1", "plugin:0:1:1"):
+                request(system, 400, form, "POST", legacy)
             request(system, 503, form, "POST", "plugin:1:1:1")
             request(system, 204, form, "POST", "english=1")
             assert read("system")["english"] == 1

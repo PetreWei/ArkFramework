@@ -15,20 +15,8 @@ using namespace plugin_detail;
 namespace {
 
 constexpr auto kWorkerPollInterval = std::chrono::milliseconds(25);
-constexpr auto kDirectoryScanInterval = std::chrono::milliseconds(500);
 
 } // namespace
-
-// File stamps observed by the auto-reload directory poll. A changed stamp must
-// be seen twice in a row before a reload is requested, so a DLL that is still
-// being written is not loaded half-finished.
-struct PluginManager::DirectoryWatch {
-    using Stamp = std::pair<std::filesystem::file_time_type, uintmax_t>;
-
-    std::map<std::string, Stamp> seen;
-    std::map<std::string, Stamp> pending;
-    std::chrono::steady_clock::time_point next_scan = std::chrono::steady_clock::now();
-};
 
 void PluginManager::request(std::string operation, std::string filename) {
     if (operation != "scan" && !is_leaf_dll(from_utf8(filename))) {
@@ -62,7 +50,7 @@ void PluginManager::scan() {
     for (std::filesystem::directory_iterator it(root_ / "plugins", error), end;
          !error && it != end; it.increment(error)) {
         std::error_code entry_error;
-        if (runtime::browser_build && path_key(it->path().filename()) == L"workspace.dll") continue;
+        if (path_key(it->path().filename()) == L"workspace.dll") continue;
         if (is_leaf_dll(it->path().filename()) && it->is_regular_file(entry_error)) {
             load_now(it->path().filename());
         }
@@ -95,14 +83,13 @@ void PluginManager::start() {
 
 void PluginManager::run() {
     scan();
-    DirectoryWatch watch;
     runtime::Channel channel(root_, true);
     auto* status = channel.get();
     std::array<bool, runtime::names.size()> known{};
     auto update = [&] {
         if (!status) return;
         const auto snapshot = views();
-        for (size_t i = 0; i < known.size(); ++i) {
+        for (size_t i = 1; i < known.size(); ++i) {
             auto state = known[i] ? runtime::Inactive : runtime::Missing;
             for (const auto& view : snapshot) {
                 if (_stricmp(view.file.c_str(), runtime::names[i])) continue;
@@ -114,10 +101,11 @@ void PluginManager::run() {
             }
             InterlockedExchange(&status->states[i], state);
         }
-        InterlockedExchange(&status->web, browser_only_);
+        InterlockedExchange(&status->web, 1);
         InterlockedExchange64(&status->tick, static_cast<LONG64>(GetTickCount64()));
     };
     update();
+    ULONGLONG next_update = GetTickCount64() + 500;
     while (running_) {
         process_requests();
         if (status && status->command > 0) {
@@ -135,12 +123,9 @@ void PluginManager::run() {
             InterlockedExchange(&status->result, ok ? 1 : -1);
             InterlockedExchange(&status->command, 0);
         }
-        if (!preferences_.flush()) {
-            log(kLogWarning, "Could not save ui-settings.txt");
-        }
-        if (std::chrono::steady_clock::now() >= watch.next_scan) {
-            poll_plugin_directory(watch);
+        if (GetTickCount64() >= next_update) {
             update();
+            next_update = GetTickCount64() + 500;
         }
         std::this_thread::sleep_for(kWorkerPollInterval);
     }
@@ -234,66 +219,6 @@ size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, 
         }
     }
     return end;
-}
-
-void PluginManager::poll_plugin_directory(DirectoryWatch& watch) {
-    watch.next_scan = std::chrono::steady_clock::now() + kDirectoryScanInterval;
-    const bool all = auto_reload.load();
-    if (runtime::browser_build && !all) return;
-    std::map<std::string, DirectoryWatch::Stamp> current;
-    std::error_code error;
-    const auto directory = root_ / "plugins";
-    // A layout-only rebuild must not restart capture or other active plugins.
-    // Never interpret an incomplete directory scan as a deletion.
-    for (std::filesystem::directory_iterator it(directory, error), end;
-         !error && it != end; it.increment(error)) {
-        const auto leaf = it->path().filename();
-        if (runtime::browser_build && path_key(leaf) == L"workspace.dll") continue;
-        if (!is_leaf_dll(leaf) || (!all && path_key(leaf) != L"workspace.dll")) {
-            continue;
-        }
-        if (!it->is_regular_file(error)) {
-            if (error) {
-                return;
-            }
-            continue;
-        }
-        const auto time = it->last_write_time(error);
-        if (error) {
-            return;
-        }
-        const auto size = it->file_size(error);
-        if (error) {
-            return;
-        }
-        current[to_utf8(leaf)] = {time, size};
-    }
-    if (error) {
-        return;
-    }
-    for (const auto& [name, stamp] : current) {
-        if (!watch.seen.contains(name)) {
-            watch.seen[name] = stamp;
-            request("load", name);
-        } else if (watch.seen[name] != stamp) {
-            if (watch.pending.contains(name) && watch.pending[name] == stamp) {
-                request("reload", name);
-                watch.seen[name] = stamp;
-                watch.pending.erase(name);
-            } else {
-                watch.pending[name] = stamp;
-            }
-        } else {
-            watch.pending.erase(name);
-        }
-    }
-    for (auto& [name, stamp] : watch.seen) {
-        if (!current.contains(name) && (all || path_key(from_utf8(name)) == L"workspace.dll")) {
-            request("unload", name);
-        }
-    }
-    std::erase_if(watch.seen, [&](const auto& item) { return !current.contains(item.first); });
-    std::erase_if(watch.pending, [&](const auto& item) { return !current.contains(item.first); });
 }
 
 } // namespace ark::core

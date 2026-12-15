@@ -1,5 +1,5 @@
 // Damage Meter plugin: native battle capture, the ark.battle.events service, per-actor damage
-// statistics, an ImGui panel and CSV export.
+// statistics, CSV export.
 #include <atomic>
 #include <cstdio>
 #include <exception>
@@ -52,59 +52,25 @@ const ArkBattleEventsApiV1 kEventsApi{sizeof(ArkBattleEventsApiV1), ARK_BATTLE_A
 const ArkBattleTestApiV1 kTestApi{sizeof(ArkBattleTestApiV1), ARK_BATTLE_ABI_VERSION,
                                   publish_test_event};
 
-// --- Input adapter ---------------------------------------------------------------------------
-
-void set_input_capture(void* user, bool mouse, bool keyboard) {
-    static_cast<Backend*>(user)->input.set_capture(mouse, keyboard);
-}
-
-bool route_input_message(void* user, std::uint32_t message, std::uintptr_t wparam,
-                         std::intptr_t lparam) {
-    return static_cast<Backend*>(user)->input.route_message(message, wparam, lparam);
-}
-
-bool input_protected(void* user) {
-    return static_cast<Backend*>(user)->input.protected_input();
-}
-
 // --- SDK callbacks ---------------------------------------------------------------------------
 
 void on_frame(void* user, const ArkFrameV1*) {
     meter.update(*static_cast<Backend*>(user));
 }
 
-#ifndef ARK_BROWSER_ONLY
-void on_draw(void*, const ArkFrameV1* frame) {
-    meter.draw(*frame, active_backend.load());
-}
-
-#endif
 
 // --- Lifecycle -------------------------------------------------------------------------------
 
 bool host_is_compatible(const ArkPluginApiV1* host) {
     return host && host->size >= sizeof(ArkPluginApiV1) && host->abi_version == ARK_ABI_VERSION &&
            host->imgui_version == ARK_FRAME_GUI_VERSION && host->queue_game_task &&
-           host->pump_game_tasks && host->on_frame && host->on_draw && host->provide_service &&
-           host->set_input_adapter && host->create_native_hook && host->enable_native_hook &&
+           host->pump_game_tasks && host->on_frame && host->provide_service &&
+           host->create_native_hook && host->enable_native_hook &&
            host->remove_native_hook && host->log && host->root_directory;
 }
 
 // Throws on the first failed registration.
 void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
-    // The test host has no game window, so there is no native input to adapt.
-#ifndef ARK_BROWSER_ONLY
-    if (!host.test_host) {
-        ArkInputAdapterV1 adapter;
-        adapter.user = &backend;
-        adapter.set_capture = set_input_capture;
-        adapter.route_message = route_input_message;
-        adapter.protected_input = input_protected;
-        if (!host.set_input_adapter(host.owner, &adapter)) {
-            throw std::runtime_error("Could not register damage meter input adapter");
-        }
-    }
-#endif
     if (!host.provide_service(host.owner, ARK_BATTLE_SERVICE_NAME, ARK_BATTLE_ABI_VERSION,
                               &kEventsApi, sizeof(kEventsApi))) {
         throw std::runtime_error("Could not provide battle event service");
@@ -115,9 +81,6 @@ void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
         throw std::runtime_error("Could not provide battle test service");
     }
     bool registered = host.on_frame(host.owner, on_frame, &backend) != 0;
-#ifndef ARK_BROWSER_ONLY
-    registered = registered && host.on_draw(host.owner, on_draw, nullptr);
-#endif
     if (!registered) {
         throw std::runtime_error("Could not register damage meter callbacks");
     }
@@ -144,36 +107,13 @@ bool initialize(const ArkPluginApiV1* host) {
     }
 }
 
-bool can_unload(char* reason, std::size_t capacity) {
-    Backend* backend = active_backend.load();
-    if (!backend || backend->input.can_unload()) {
-        return true;
-    }
-    if (reason && capacity) {
-        std::snprintf(reason, capacity, "%s", "请松开界面捕获的鼠标/按键，稍后再重载。");
-    }
-    return false;
-}
-
-// SDK frame/draw callbacks and game tasks are drained by the host before this runs. Returning
+// SDK frame callbacks and game tasks are drained by the host before this runs. Returning
 // false keeps the module mapped with all native state intact so the host can retry.
 bool shutdown() {
     if (Backend* backend = active_backend.load()) {
-        if (!backend->input.can_unload()) {
-            backend->host.log(backend->host.owner, kLogError, "Shutdown blocked by captured input");
-            return false;
-        }
         backend->stopping = true;
-        if (!backend->input.shutdown()) {
-            return false;
-        }
         if (!backend->capture.shutdown()) {
             backend->host.log(backend->host.owner, kLogError, "Battle capture shutdown incomplete");
-            return false;
-        }
-        if (!backend->host.test_host &&
-            !backend->host.set_input_adapter(backend->host.owner, nullptr)) {
-            backend->host.log(backend->host.owner, kLogError, "Input adapter release failed");
             return false;
         }
         active_backend.store(nullptr);
@@ -201,10 +141,6 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
 
 ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
     return ark::damage_meter::initialize(host);
-}
-
-ARK_EXPORT bool ark_plugin_can_unload(char* reason, size_t capacity) {
-    return ark::damage_meter::can_unload(reason, capacity);
 }
 
 ARK_EXPORT bool ark_plugin_shutdown() {

@@ -19,7 +19,6 @@
 #include <ark/plugin.h>
 
 #include "native_hooks.h"
-#include "ui_preferences.h"
 
 namespace ark::core {
 
@@ -77,7 +76,6 @@ private:
 
 enum class CallbackKind {
     Frame,
-    Draw,
     GameTask
 };
 
@@ -153,12 +151,9 @@ public:
 
     void log(uint32_t level, const std::string& message);
     bool refresh_logs(LogSnapshot& snapshot);
-    UiPreferenceStore& preferences() { return preferences_; }
 
     bool test_host() const { return test_host_; }
-    bool browser_only() const { return browser_only_; }
 
-    std::atomic<bool> auto_reload{false};
 
 private:
     struct Callback {
@@ -193,7 +188,6 @@ private:
         std::string filename;
         bool interactive = false;
     };
-    struct DirectoryWatch;
 
     std::shared_ptr<Plugin> find_plugin(void* owner);
 
@@ -252,13 +246,10 @@ private:
     void scan();
     void process_requests();
     size_t process_reload_batch(const std::deque<Request>& requests, size_t begin);
-    void poll_plugin_directory(DirectoryWatch& watch);
 
-    bool browser_only_ = false;
     std::filesystem::path root_;
     std::string root_utf8_;
     bool test_host_;
-    UiPreferenceStore preferences_;
 
     // Lock order: lifecycle_mutex_, then mutex_, then Plugin::mutex. No plugin
     // callback runs with mutex_ or a Plugin::mutex held. Lifecycle operations

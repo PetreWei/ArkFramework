@@ -1,6 +1,6 @@
 # 8.0 浏览器工作台
 
-在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整桌面安装可通过 `ArkFramework.exe --desktop` 启动原生加载器。单独发布的 Web 组件不含桌面运行库。
+在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整安装可通过 `ArkFramework.exe --loader` 启动原生加载器。单独发布的 Web 组件不含原生运行库。
 
 同一 Windows 会话只运行一个新版 Web 服务。再次启动会激活已有服务，优先唤起标题匹配的浏览器窗口。如果工作台标签位于后台，浏览器可能另开标签，仍使用同一服务。「系统」标题旁显示运行中 EXE 的 SHA-256 前十位。
 
@@ -13,38 +13,32 @@
 
 关闭标签页后 Web 服务常驻托盘。左键打开工作台，右键可重新打开、重启服务或退出。重启会更换地址和会话，先保存编队。重启服务不重启游戏，也不会替换已运行的核心。
 
-首次启动 Web 服务默认勾选「系统 → 仅使用浏览器界面」。它控制下次 8.0 核心启动时是否隐藏原生界面。要用旧界面，请先取消勾选，再在完整安装下启动原生加载器。需要原生功能时，右键 Windows 通知区域的 ArkFramework 图标，选择「启动原生加载器」。这会以固定的 `--desktop` 参数再次调用同一个 EXE，Windows 可能要求管理员确认。原生加载器保留原有控制台。网页、刷新、重复双击和重启 Web 服务均不会自动启动加载器。
+浏览器是唯一工作台。旧配置中的 `browser` 键会被忽略。原生加载器可从托盘或通过 `ArkFramework.exe --loader` 启动。
 
 「系统 → 运行状态」分别显示加载器和核心。新版加载器通过本机只读状态通道报告启动、等待游戏、等待下次启动、加载、连接和失败。加载失败后，即使加载器重新进入等待，页面也会保留错误提示和可用的 Windows 错误码，直到连接成功或加载器退出。关闭控制台会停止监听，已连接的核心可以继续运行。其他目录和旧版加载器不会提供这组细节。加载器启动时可能仍在等待游戏，只有收到对应目录的核心心跳后才会显示核心 PID。缺少必需文件时托盘禁用启动项，系统页会列出缺失的相对路径。开发构建借用其他目录索引时不提供跨目录启动。关闭 Web 服务不会终止原生加载器。旧版核心可继续提供已有的数据，但不能接受新管理命令。
 
 ### 纯 Web 版
 
-纯 Web 版保留 EXE、Web 服务和原生帧回调，编译时排除桌面渲染、字体、输入窗口和布局插件。系统页会标注「纯 Web 版」，不提供桌面模式开关。伤害统计使用同一数据模型，省去 ImGui 面板。桌面兼容版仍可通过设置切换显示方式。
+Web 服务和原生帧回调共用同一个发行包。
 
 ```sh
-cmake -S . -B build/browser -G Ninja --toolchain cmake/zig-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DARK_BROWSER_ONLY=ON
-cmake --build build/browser
-ctest --test-dir build/browser --output-on-failure
+cmake --preset browser
+cmake --build --preset browser
+ctest --preset browser
 cmake --install build/browser --prefix package/browser
 ```
 
 使用独立的构建和发布目录。安装后将本地索引放在 `runtime`。公开构建不带私有插件。更换发行版时，请先保存编队，在托盘退出旧 Web 服务，等旧原生会话结束后用新 EXE 启动。不要将不同版本的 DLL 混放或跨版热重载。回滚时同样退出新服务并从原目录启动。
 
-开发插件时，使用 `<ark/frame_version.h>` 的 `ARK_FRAME_GUI_VERSION` 填写和检查版本。纯 Web 构建需定义 `ARK_BROWSER_ONLY`，版本值为 0，`on_frame` 的 `imgui_context` 为空，不调用 `on_draw`。核心在初始化插件前检查版本。测试 `python tests/web_runtime.py package/browser` 会检查发行包的普通导入表和延迟导入表。
+开发插件时，使用 `<ark/frame_version.h>` 的 `ARK_FRAME_GUI_VERSION` 填写和检查版本。版本值为 0，`on_frame` 的 `imgui_context` 为空，不调用 `on_draw`。核心在初始化插件前检查版本。测试 `python tests/web_runtime.py package/browser` 会检查发行包的普通导入表和延迟导入表。
 
 ### 原生运行文件检查
 
 托盘、系统页与 `ArkFramework.exe --check` 使用同一份检查规则。自检仅检查文件是否存在，成功返回 0，缺少文件返回 2，不启动游戏、加载器或浏览器。单独使用 Web 目录和编队功能无需通过原生自检。
 
-| 下次启动时的界面 | 必需文件 |
-| --- | --- |
-| 纯 Web 版 | `ArkFramework.dll`、`ArkBootstrap.dll` |
-| 兼容版，仅浏览器 | `ArkFramework.dll`、`ArkBootstrap.dll`、`ArkImGui.dll` |
-| 原生与浏览器 | 上述三个文件及 `plugins/workspace.dll` |
+运行目录必须包含 `ArkFramework.dll` 和 `ArkBootstrap.dll`。插件按需安装。
 
-兼容版的仅浏览器模式仍使用原生核心的 ImGui 运行库。已安装的桌面布局插件仍可向其他插件提供资源服务。切换模式不会卸载它。首次直接运行 `--desktop` 且尚无界面设置时沿用原生界面。更改设置后，系统页会提示当前核心与下次启动的界面差异。
-
-「系统」读取当前运行目录的 workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 workspace.dll、local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
+「系统」读取当前运行目录的 workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
 
 构建前安装 Node.js 22.12+ 和 npm。CMake 配置时会在 src/web/ui 安装锁定依赖并运行类型检查与 Vite 构建，首次安装需要访问 npm 仓库或本地缓存。Vue 在同一应用中渲染所有工作台页面、战术地图、敌人列表、时间轴和通知。原有 JS 继续处理数据请求、业务规则和本地存档。生成的 JS 和 CSS 随 EXE 分发。
 

@@ -308,38 +308,20 @@ void expect_functioning_chain(PluginManager& manager, const fs::path& root, cons
 // ---------------------------------------------------------------------------
 // Basic fixture: callback draining, refusal, leases and tasks
 
-void test_workspace_reload(const Environment& env) {
+void test_reject_legacy_workspace(const Environment& env) {
     const auto root = env.root / "workspace";
     fs::create_directories(root / "plugins");
     install_fixture(env, root, L"fixture.dll");
     install_fixture(env, root, L"fixture.dll", L"workspace.dll");
     PluginManager manager(root, true);
     ARK_CHECK(manager.load_now("fixture.dll"));
-#ifdef ARK_BROWSER_ONLY
     ARK_CHECK(!manager.load_now("workspace.dll"));
     manager.start();
     Sleep(750);
     ARK_CHECK(!loaded_module(root, L"workspace"));
     ARK_CHECK(loaded_module(root));
     manager.stop();
-    return;
-#endif
-    ARK_CHECK(manager.load_now("workspace.dll"));
-    const auto original = module_path(loaded_module(root));
-    const auto layout = module_path(loaded_module(root, L"workspace"));
-    // Wait past the first poll so both changes have a baseline.
-    manager.start();
-    Sleep(750);
-    for (auto file : {L"fixture.dll", L"workspace.dll"}) {
-        const auto path = root / "plugins" / file;
-        fs::last_write_time(path, fs::last_write_time(path) + std::chrono::seconds(5));
-    }
-    wait_until([&] { return !GetModuleHandleW(layout.c_str()) && loaded_module(root, L"workspace"); },
-               5000);
-    ARK_CHECK(!GetModuleHandleW(layout.c_str()));
-    ARK_CHECK(loaded_module(root, L"workspace"));
-    ARK_CHECK(GetModuleHandleW(original.c_str()));
-    manager.stop();
+
 }
 
 void test_scan_recovery(const Environment& env) {
@@ -1038,39 +1020,8 @@ Environment make_environment(int argc, wchar_t** argv) {
     return env;
 }
 
-void test_preferences(const Environment& env) {
-    using ark::core::UiPreferences;
-    using ark::core::UiPreferenceStore;
-    const auto root = env.root / "preferences";
-    fs::create_directories(root);
-    const auto path = root / "ui-settings.txt";
-    for (const char* bad : {"", "ArkUI-1 -1 1", "ArkUI-1 7 1", "ArkUI-1 0 2",
-                            "ArkUI-2 0 0", "ArkUI-2 1 0 2", "ArkUI-1 1 0 extra"}) {
-        std::ofstream(path) << bad;
-        ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
-    }
-    std::ofstream(path) << "ArkUI-1 4 0";
-    const UiPreferences legacy{4, false, true};
-    ARK_CHECK(UiPreferenceStore(root).get() == legacy);
-    std::ofstream(path) << "ArkUI-2 2 1 0";
-    const UiPreferences overlay{2, true, false};
-    ARK_CHECK(UiPreferenceStore(root).get() == overlay);
-    UiPreferenceStore settings(root);
-    const UiPreferences expected{6, false, true};
-    settings.update({0, true});
-    settings.update(expected);
-    settings.update({999, true});
-    ARK_CHECK(settings.get() == expected);
-    ARK_CHECK(settings.flush());
-    ARK_CHECK(UiPreferenceStore(root).get() == expected);
-    settings.update(UiPreferences{});
-    ARK_CHECK(settings.flush());
-    ARK_CHECK(UiPreferenceStore(root).get() == UiPreferences{});
-}
-
 void run_all(const Environment& env) {
-    test_preferences(env);
-    test_workspace_reload(env);
+    test_reject_legacy_workspace(env);
     test_scan_recovery(env);
     test_queued_reload_batch(env);
 

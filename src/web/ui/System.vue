@@ -43,12 +43,11 @@ const launcherLabel = computed(() => phaseLabel.value || [
   t("仅 Web","Web only"), t("可启动","Available"), t("已启动或正在启动","Starting or running"),
   t("核心已连接","Core online"), t("缺少运行文件","Missing files"), t("启动失败","Launch failed"),
 ][data.value?.launcher ?? 0])
-const names = computed(() => [t("桌面布局","Desktop layout"),t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
+const names = computed(() => [t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
 function pluginLabel(index:number) {
   const plugin = data.value!.plugins[index]
   if (plugin.state) return ["",t("运行中","Active"),t("已卸载","Unloaded"),t("失败","Failed"),t("处理中","Pending")][plugin.state]
-  if (state.connected && (index===1 || (index===2 && state.meter))) return t("已连接","Connected")
-  if (index === 0 && data.value!.browser && !plugin.installed) return t("可选","Optional")
+  if (state.connected && (index===0 || (index===1 && state.meter))) return t("已连接","Connected")
   return plugin.installed ? t("已安装","Installed") : t("未安装","Missing")
 }
 async function change(body:string) {
@@ -66,7 +65,7 @@ function manage(index:number, action:number) {
   if (!data.value?.native || state.owned || pending.value) return
   const label = ["",t("加载","Load"),t("卸载","Unload"),t("重新加载","Reload")][action]
   if (action===1 || confirm(label+" · "+names.value[index]+"?"))
-    change("plugin:"+index+":"+action+":"+data.value.native)
+    change("plugin:"+data.value.plugins[index].id+":"+action+":"+data.value.native)
 }
 </script>
 
@@ -84,7 +83,6 @@ function manage(index:number, action:number) {
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
           <div v-if="data"><dt>{{ t("原生加载器","Native launcher") }}</dt><dd>{{ launcherLabel }}</dd></div>
           <div><dt>{{ t("原生核心","Native core") }}</dt><dd>{{ data?.native ? "PID "+data.native : state.connected?t("旧版已连接","Legacy connected"):t("未连接","Offline") }}</dd></div>
-          <div v-if="data?.native"><dt>{{ t("当前界面","Active UI") }}</dt><dd>{{ data.headless ? t("仅浏览器","Browser only") : t("原生与浏览器","Native + browser") }}</dd></div>
           <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
         </dl>
         <p v-if="data?.launchFailed" class="launch-error" role="alert">
@@ -95,29 +93,21 @@ function manage(index:number, action:number) {
         <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="data?.phase===3">{{ t("当前游戏未连接。加载器会等待下次启动。","The current game is offline. The launcher is waiting for the next launch.") }}</p>
         <p v-if="data && !data.phase && !state.connected && !data.native && [1,5].includes(data.launcher)">
-          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose 启动原生加载器 (Start native launcher).") : t("托盘不可用，可运行 ArkFramework.exe --desktop。","Tray unavailable. Run ArkFramework.exe --desktop.") }}
+          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose 启动原生加载器 (Start native launcher).") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}
           <br><code>{{ data.missingFiles.join(" · ") }}</code>
         </p>
         <div class="prefs" v-if="data">
-          <small v-if="data.browserBuild">{{ t("纯 Web 版 · 无桌面渲染组件","Web edition · No desktop renderer") }}</small>
-          <template v-else>
-            <label><input type="checkbox" :checked="!!data.browser" :disabled="pending" @change="change('browser=' + (data.browser?0:1))">{{ t("仅使用浏览器界面","Browser UI only") }}</label>
-            <small v-if="data.native && !!data.headless !== !!data.browser" role="status">
-              {{ t("界面模式已更改，下次启动原生核心时生效。重启网页不会切换当前模式。","Mode changed. The next core launch applies it. Refreshing this page keeps the current mode.") }}
-            </small>
-            <small v-else>{{ data.browser ? t("浏览器模式无需桌面布局插件","Desktop layout is optional in browser mode") : t("原生界面需要桌面布局插件","Native UI requires the desktop layout plugin") }}</small>
-          </template>
           <label><input type="checkbox" :checked="!!data.compact" :disabled="pending" @change="change('compact=' + (data.compact?0:1))">{{ t("紧凑布局","Compact layout") }}</label>
         </div>
       </section>
       <section>
         <h2>{{ t("插件管理","Plugins") }}</h2>
-        <div class="plugin" v-for="(p,i) in data?.plugins" v-show="!data?.browserBuild || i!==0" :key="p.name">
+        <div class="plugin" v-for="(p,i) in data?.plugins" :key="p.name">
           <div><b>{{ names[i] }}</b><small>{{ p.name }}</small></div>
-          <span :class="{good:p.state===1 || (!p.state && state.connected && (i===1 || i===2 && state.meter))}">{{ pluginLabel(i) }}</span>
+          <span :class="{good:p.state===1 || (!p.state && state.connected && (i===0 || i===1 && state.meter))}">{{ pluginLabel(i) }}</span>
           <div class="actions" v-if="data?.native && p.state">
             <button v-if="p.state===1" :disabled="pending||state.owned" @click="manage(i,3)">{{ t("重载","Reload") }}</button>
             <button :disabled="pending||state.owned||p.state===4" @click="manage(i,p.state===1?2:1)">{{ p.state===1?t("卸载","Unload"):t("加载","Load") }}</button>

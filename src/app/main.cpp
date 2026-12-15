@@ -19,13 +19,10 @@ using namespace ark::loader;
 namespace fs = std::filesystem;
 
 struct Session {
-    HWND workspace = nullptr;
     bool legacy_loader = false;
     bool game = false;
 };
 
-// The offline test host uses the same window class. Match owner and session,
-// never just the caption (which may also be localized).
 Session current_session() {
     Session session;
     DWORD desktop = 0;
@@ -53,15 +50,6 @@ Session current_session() {
             continue;
         }
         session.game = true;
-        for (HWND w = nullptr;
-             (w = FindWindowExW(nullptr, w, L"ArkFramework.PluginWorkspace", nullptr));) {
-            DWORD owner = 0;
-            GetWindowThreadProcessId(w, &owner);
-            if (owner == entry.th32ProcessID) {
-                session.workspace = w;
-                return session;
-            }
-        }
     } while (Process32NextW(processes.get(), &entry));
     return session;
 }
@@ -114,7 +102,7 @@ bool open_browser(const std::string& url) {
                nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
-// Reuse the existing desktop entry point. No path or arguments come from the browser.
+// Reuse the native loader entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
     if (root != runtime_directory()) return {};
@@ -132,7 +120,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
                 return State::Running;
             }
             const auto exe = module_path(nullptr);
-            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), L"--desktop",
+            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), L"--loader",
                                               root.c_str(), SW_SHOWNORMAL);
             failed = reinterpret_cast<INT_PTR>(result) <= 32;
             if (!failed) retryAt = GetTickCount64() + 5000;
@@ -153,28 +141,11 @@ int run(bool check) {
         return notice(message, 2);
     }
     const auto session = current_session();
-    if (HWND w = session.workspace) {
-        if (!IsWindowVisible(w)) {
-            return notice(L"工作台已隐藏，请在游戏窗口按 Insert 恢复显示。", 0);
-        }
-        if (IsIconic(w)) {
-            ShowWindowAsync(w, SW_RESTORE);
-        }
-        if (!SetForegroundWindow(w)) {
-            FlashWindow(w, TRUE);
-        }
-        return 0;
-    }
     if (session.game && running_framework_pid()) {
         return notice(L"框架已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
     }
     if (session.legacy_loader) {
-        if (files.browser)
-            return notice(L"加载器已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
-        return notice(session.game ? L"已有加载器运行。请等待工作台出现，或按 Insert "
-                                     L"查看插件。若本次游戏未加载框架，请查看原加载器提示。"
-                                   : L"加载器已在等待。请从鹰角启动器开始游戏。",
-                      0);
+        return notice(L"加载器已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
     }
 
     // Only the elevated interactive instance owns the lifetime lock. The
@@ -186,7 +157,7 @@ int run(bool check) {
             return notice(L"ArkFramework 已在运行，请查看任务栏或从鹰角启动器开始游戏。", 0);
         }
         DWORD error = 0;
-        if (relaunch_elevated(error, L"--desktop")) {
+        if (relaunch_elevated(error, L"--loader")) {
             return 0;
         }
         return notice(L"未启动加载器。Windows 错误 " + std::to_wstring(error), 3);
@@ -242,7 +213,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
             DWORD pid = 0;
             return GetConsoleProcessList(&pid, 1) ? 0 : 5;
         }
-        if (!check && wcscmp(args, L"--desktop")) {
+        if (!check && wcscmp(args, L"--loader")) {
             return 1;
         }
         return run(check);
