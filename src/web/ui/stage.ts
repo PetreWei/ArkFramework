@@ -1,4 +1,4 @@
-import {workspace as ws} from "./main"
+import {catalog, preferences} from "./stores"
 import * as ArkUI from "./main"
 import {kind, t, categories} from "./i18n"
 import {load} from "./selection"
@@ -13,28 +13,28 @@ export function stagePath(s:Stage) {
 }
 let stageCatalog: {source:Stage[]; english:boolean; catalog:Stage[]; byId:Map<string,Stage>; originals:Map<string,Stage>} | undefined;
 export function stage() {
-  if (!ws.current) return ArkUI.stage(null);
-  if (stageCatalog?.source !== ws.stages || stageCatalog.english !== ws.en) {
-    const catalog = ws.stages.map(s => ({...s, path: stagePath(s), difficulty: kind(s)}));
-    stageCatalog = { source: ws.stages, english: ws.en, catalog,
-      byId: new Map(catalog.map(s => [s.id, s])), originals: new Map(ws.stages.map(s => [s.id,s])) };
+  if (!catalog.current) return ArkUI.stage(null);
+  if (stageCatalog?.source !== catalog.stages || stageCatalog.english !== preferences.en) {
+    const entries = catalog.stages.map(s => ({...s, path: stagePath(s), difficulty: kind(s)}));
+    stageCatalog = { source: catalog.stages, english: preferences.en, catalog: entries,
+      byId: new Map(entries.map(s => [s.id, s])), originals: new Map(catalog.stages.map(s => [s.id,s])) };
   }
   roster();
-  function panel(value:boolean) { ws.squadPanel = value; sessionStorage.panel = String(value); }
+  function panel(value:boolean) { preferences.squadPanel = value; sessionStorage.panel = String(value); }
   ArkUI.stage({
-    selection: ws.serial, english: ws.en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(ws.current.id)!,
+    selection: catalog.serial, english: preferences.en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(catalog.current.id)!,
     categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),
-    adjacent: neighbours(ws.stages, ws.current).map(s => s && stageCatalog!.byId.get(s.id)),
-    filters: {category: ws.category,zone: ws.zone,variant: ws.variant,restriction: ws.restriction,scope: ws.scope,keywords: ws.keywords,followStage: ws.followStage},
-    change(f) { ({category: ws.category,zone: ws.zone,variant: ws.variant,restriction: ws.restriction,scope: ws.scope,keywords: ws.keywords,followStage: ws.followStage} = f); },
-    starred: ws.starred, recent: ws.recentStages, squad: ws.squadPanel, details: ws.d, panel,
+    adjacent: neighbours(catalog.stages, catalog.current).map(s => s && stageCatalog!.byId.get(s.id)),
+    filters: {category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage},
+    change(f) { ({category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage} = f); },
+    starred: catalog.starred, recent: catalog.recentStages, squad: preferences.squadPanel, details: catalog.d, panel,
     mark(id) {
-      if (ws.starred.has(id)) ws.starred.delete(id);
-      else ws.starred.add(id);
+      if (catalog.starred.has(id)) catalog.starred.delete(id);
+      else catalog.starred.add(id);
       saveDraft();
     },
     select(id) {
-      ws.recentStages = [id, ...ws.recentStages.filter(x => x !== id)].slice(0, 24);
+      catalog.recentStages = [id, ...catalog.recentStages.filter(x => x !== id)].slice(0, 24);
       const original=stageCatalog?.originals.get(id);
       if (original) load(original);
     },

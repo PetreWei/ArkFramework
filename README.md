@@ -54,7 +54,9 @@ cmake -P cmake/package.cmake
 
 输出目录为 `package/ArkFramework-browser`。打包会构建、运行 CTest、安装、检查只有一个 EXE 并执行 `--check`。资源索引需[单独生成](docs/browser.md#独立构建)，放在发行目录的 `runtime/data` 下。
 
-已有目录不会被覆盖。再次打包时指定新目录，例如 `cmake -Doutput=package/browser-2 -P cmake/package.cmake`。
+同级目录还会生成 `ArkFramework-browser.zip` 和 `ArkFramework-browser.zip.sha256`。压缩包只收录发行清单中的文件、清单本身和空的运行目录。打包后会重新读取 ZIP，校验每个文件的 SHA-256。
+
+已有目录、ZIP 或校验文件都会阻止覆盖。再次打包时指定新目录，例如 `cmake "-Doutput=package/ArkFramework-browser-8.7.0-r2" -P cmake/package.cmake`。
 
 ### 开发构建
 

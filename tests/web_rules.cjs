@@ -13,9 +13,18 @@ const ts = require("../src/web/ui/node_modules/typescript");
 const model = fs.readFileSync(path.join(__dirname,"../src/web/ui/workspace.ts"),"utf8");
 context.exports = {};
 run(ts.transpile(model,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}));
-const stores = Object.values(context.exports).map(create => create());
-const workspace = Object.assign({}, ...stores);
-assert.equal(Object.keys(workspace).length, stores.flatMap(Object.keys).length, "Duplicate store keys");
+const workspace = {};
+for (const [factory, create] of Object.entries(context.exports)) {
+  const store = Object.seal(create());
+  context[factory.replace(/State$/, "")] = store;
+  // Test fixtures can still set multiple domains, but each controller sees only its own keys.
+  for (const key of Object.keys(store)) {
+    assert.ok(!Object.hasOwn(workspace,key), "Duplicate store key: " + key);
+    Object.defineProperty(workspace,key,{
+      enumerable:true, get:()=>store[key], set:value=>{store[key]=value}
+    });
+  }
+}
 // The VM below merges controllers, so check real module dependencies separately.
 const visited = new Set();
 function visit(name, stack = []) {
@@ -30,13 +39,10 @@ function visit(name, stack = []) {
   }
 }
 visit("workbench");
-context.ArkUI = {workspace};
+context.ArkUI = {};
 for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
 });
-context.ws = workspace;
-context.preferences = workspace;
-context.catalog = context.squad = context.session = workspace;
 // Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
 for (const name of ["i18n", "rules", "startup", "draft", "training", "squads", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web/ui", name + ".ts");

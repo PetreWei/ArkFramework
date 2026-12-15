@@ -1,4 +1,5 @@
-import {workspace as ws, flash} from "./main"
+import {catalog, preferences, session, squad} from "./stores"
+import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
 import {api, json, changeSystem, expired} from "./api"
@@ -15,30 +16,30 @@ import {watch, watchEffect} from "vue"
 
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 export function shellSnapshot() {
-  return { catalogIssue: ws.ready && !!ws.info?.catalog && !ws.catalogReady, storageIssue: ws.storageIssue, runtimeIssue: ws.uncertain ? "unconfirmed" : ws.live?.notice || "", mode: ws.mode, draftIssue: ws.draftIssue, english: ws.en, details: !!ws.info?.details, connection: ws.connection,
-    suspended: !!ws.live?.suspended, connected: !!ws.live?.connected, owned: !!(ws.live?.owned || ws.live?.queued),
-    ready: !!ws.live?.ready, scene: ws.live?.scene || "", instance: ws.live?.instance || "",
-    meter: !!ws.live?.damage?.available };
+  return { catalogIssue: session.ready && !!session.info?.catalog && !catalog.catalogReady, storageIssue: squad.storageIssue, runtimeIssue: session.uncertain ? "unconfirmed" : session.live?.notice || "", mode: preferences.mode, draftIssue: squad.draftIssue, english: preferences.en, details: !!session.info?.details, connection: session.connection,
+    suspended: !!session.live?.suspended, connected: !!session.live?.connected, owned: !!(session.live?.owned || session.live?.queued),
+    ready: !!session.live?.ready, scene: session.live?.scene || "", instance: session.live?.instance || "",
+    meter: !!session.live?.damage?.available };
 }
 ArkUI.mount({
   acknowledge,
-  navigate(name) { ws.mode = name; },
+  navigate(name) { preferences.mode = name; },
   async language() {
-    ws.variant = "";
-    ws.en = !ws.en;
-    sessionStorage.lang = ws.en ? "en" : "zh";
-    try { await changeSystem("english=" + Number(ws.en)); }
+    catalog.variant = "";
+    preferences.en = !preferences.en;
+    sessionStorage.lang = preferences.en ? "en" : "zh";
+    try { await changeSystem("english=" + Number(preferences.en)); }
     catch { flash(t("语言设置保存失败", "Language preference not saved")); }
   },
   async stop() {
     if (!confirm(t("关闭本地服务？请先保存编队。", "Stop local service? Save your squad first."))) return;
     try {
       await draftWriter;
-      if (ws.draftIssue || pendingDraft)
+      if (squad.draftIssue || pendingDraft)
         return flash(t("草稿尚未保存，请先导出编队", "Unsaved draft. Export the squad first."));
       await api("stop", "POST");
       sessionStorage.removeItem("session");
-      ws.connection = "off";
+      session.connection = "off";
     } catch { flash(t("关闭失败", "Could not stop service")); }
   },
   read: () => json("system"),
@@ -46,56 +47,56 @@ ArkUI.mount({
   change: changeSystem,
 }, shellSnapshot);
 // Navigation belongs to this tab. It never acquires a shared draft revision.
-watch(() => ws.mode, page => { sessionStorage.page = page })
-watchEffect(() => { document.documentElement.lang = ws.en ? "en" : "zh-CN" })
-watch(() => [ws.ready, ws.mode, ws.en, ws.current, ws.d], () => {
-  if (!ws.ready || ws.mode === "system") return
-  if (ws.mode === "team") {
+watch(() => preferences.mode, page => { sessionStorage.page = page })
+watchEffect(() => { document.documentElement.lang = preferences.en ? "en" : "zh-CN" })
+watch(() => [session.ready, preferences.mode, preferences.en, catalog.current, catalog.d], () => {
+  if (!session.ready || preferences.mode === "system") return
+  if (preferences.mode === "team") {
     roster()
     ArkUI.teamPage()
-  } else if (ws.mode === "history") analysisPage()
-  else if (ws.mode === "stage") stage()
+  } else if (preferences.mode === "history") analysisPage()
+  else if (preferences.mode === "stage") stage()
 })
-watch(() => [ws.ready, ws.mode, ws.en, ws.live, ws.sending, ws.uncertain, ws.current, ws.team, ws.d], battleBar)
+watch(() => [session.ready, preferences.mode, preferences.en, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)
 
 export async function start() {
   try {
     const prefs = await json("system");
-    ws.en = !!prefs.english;
+    preferences.en = !!prefs.english;
     document.body.classList.toggle("compact", !!prefs.compact);
     const [status, stages, operators] = await Promise.all([json("status"), json("stages"), json("operators")]);
     const index = parseIndex(status, stages, operators);
     if (typeof index === "string") {
-      ws.connection = index;
+      session.connection = index;
       return;
     }
-    ws.info = index.info;
-    ws.stages = index.stages;
-    ws.ops = index.ops;
-    await restoreEditor(ws.info);
+    session.info = index.info;
+    catalog.stages = index.stages;
+    catalog.ops = index.ops;
+    await restoreEditor(session.info);
     await readDraft();
-    if (ws.info.details) {
+    if (session.info.details) {
       await pollBattle(true);
       restoreLiveTeam();
     }
-    ws.ready = true;
-    ws.connection = "online";
-    const first = ws.stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || ws.stages[0];
+    session.ready = true;
+    session.connection = "online";
+    const first = catalog.stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || catalog.stages[0];
     if (first) load(first, true);
-    const stopPoll = ws.info.details ? visiblePoll(pollBattle, pollDelay) : undefined;
+    const stopPoll = session.info.details ? visiblePoll(pollBattle, pollDelay) : undefined;
     try {
-      await ArkUI.watchService(connection => { ws.connection = connection; });
+      await ArkUI.watchService(connection => { session.connection = connection; });
     } finally {
       stopPoll?.();
     }
     return;
   } catch (error) {
     if (expired(error)) {
-      ws.connection = "expired";
+      session.connection = "expired";
       return;
     }
     flash(t("无法连接，请重新启动工作台", "Cannot connect. Restart the workspace."));
   }
-  ws.connection = "off";
+  session.connection = "off";
 }
 start();

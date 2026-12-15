@@ -46,7 +46,7 @@ cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmak
 
 ### 维护说明
 
-- `src/web/host.cpp` 负责服务生命周期、单实例激活和版本切换。`draft_routes.h` 通过 ETag 防止旧标签页覆盖更新的草稿。
+- `src/web/host.cpp` 负责服务生命周期、单实例激活和版本切换。`draft_routes.h` 通过 ETag 防止旧标签页覆盖更新的草稿。`provider_routes.h` 绑定配套服务的读写接口。
 - `game_window.h` 通过当前运行目录的核心状态识别对应游戏窗口。`ui/battle.ts` 管理状态轮询和请求，`ui/images.ts` 管理头像缓存。
 - 打包会检查文件清单、原生依赖和入口自检，随后生成 `SHA256SUMS`。独立执行校验脚本只读取文件，不会运行待验证的 EXE 或重写清单。清单用于发现变更，不提供发行者身份认证。
 

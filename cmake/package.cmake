@@ -5,7 +5,9 @@ if(DEFINED edition AND NOT edition STREQUAL "browser")
 endif()
 set(output "${root}/package/ArkFramework-browser" CACHE PATH "New release directory")
 get_filename_component(output "${output}" ABSOLUTE BASE_DIR "${root}")
-if(EXISTS "${output}" OR IS_SYMLINK "${output}")
+if(EXISTS "${output}" OR IS_SYMLINK "${output}" OR
+   EXISTS "${output}.zip" OR IS_SYMLINK "${output}.zip" OR
+   EXISTS "${output}.zip.sha256" OR IS_SYMLINK "${output}.zip.sha256")
     message(FATAL_ERROR "Choose an unused -Doutput=... to preserve installed releases.")
 endif()
 
@@ -19,4 +21,5 @@ run("${CMAKE_CTEST_COMMAND}" --preset browser)
 run("${CMAKE_COMMAND}" --install "${root}/build/browser" --prefix "${output}")
 set(release_layout browser)
 include("${root}/cmake/verify-release.cmake")
-message(STATUS "Ready: ${output}/ArkFramework.exe")
+run(python "${root}/tools/archive_release.py" "${output}" ${expected})
+message(STATUS "Ready: ${output}.zip and ${output}.zip.sha256")

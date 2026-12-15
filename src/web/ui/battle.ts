@@ -1,4 +1,5 @@
-import {workspace as ws, flash} from "./main"
+import {catalog, preferences, session, squad} from "./stores"
+import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {json, postBattle} from "./api"
 import {t} from "./i18n"
@@ -8,18 +9,18 @@ import {analysisPage} from "./analysis"
 import {canReturn, launchBlock, valid, runtimePhase} from "./rules"
 
 export function battleBar() {
-  if (ws.mode === "system") return;
-  if (!ws.info?.details || ws.mode === "history" || !ws.ready) return;
-  const online = ws.live?.connected;
-  const canEnd = !ws.uncertain && canReturn(ws.live);
+  if (preferences.mode === "system") return;
+  if (!session.info?.details || preferences.mode === "history" || !session.ready) return;
+  const online = session.live?.connected;
+  const canEnd = !session.uncertain && canReturn(session.live);
   const reason = launchBlock();
-  const phase = runtimePhase(ws.live);
-  const state = ws.uncertain || phase === "suspended" ? reason :
-    ws.live?.notice === "transition-timeout" ? t("场景切换超时，请查看系统日志", "Transition delayed · Check logs") :
-    ws.live?.notice === "launch-failed" ? t("上次启动失败", "Previous launch failed") : {
+  const phase = runtimePhase(session.live);
+  const state = session.uncertain || phase === "suspended" ? reason :
+    session.live?.notice === "transition-timeout" ? t("场景切换超时，请查看系统日志", "Transition delayed · Check logs") :
+    session.live?.notice === "launch-failed" ? t("上次启动失败", "Previous launch failed") : {
       offline: t("插件未连接", "Plugin offline"),
       queued: t("等待启动", "Queued"),
-      ready: ws.current?.preset ? t("暂不支持预设关卡", "Preset stage unavailable") : t("主页就绪", "Ready"),
+      ready: catalog.current?.preset ? t("暂不支持预设关卡", "Preset stage unavailable") : t("主页就绪", "Ready"),
       waiting: t("等待主页", "Waiting for home"),
       starting: t("启动中", "Starting"),
       active: t("本地战斗中", "In local battle"),
@@ -28,67 +29,67 @@ export function battleBar() {
       failed: t("启动失败", "Failed"),
     }[phase];
   ArkUI.updateControls({
-    mode: ws.mode, english: ws.en, online: !!online, canEnd: !!canEnd, reason, state,
-    sending: ws.sending || ws.uncertain || !!ws.live?.suspended, send: sendBattle, pull: pullTeam,
+    mode: preferences.mode, english: preferences.en, online: !!online, canEnd: !!canEnd, reason, state,
+    sending: session.sending || session.uncertain || !!session.live?.suspended, send: sendBattle, pull: pullTeam,
   });
-  if (ws.mode === "live") analysisPage();
+  if (preferences.mode === "live") analysisPage();
 }
 export function pullTeam() {
-  if (!ws.live?.connected || ws.live.suspended || ws.sending) return;
-  const stage = ws.stages.find((s) => s.id === ws.live?.stage);
-  if (!stage || !valid(ws.live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
-  if (ws.catalogReady) {
+  if (!session.live?.connected || session.live.suspended || session.sending) return;
+  const stage = catalog.stages.find((s) => s.id === session.live?.stage);
+  if (!stage || !valid(session.live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
+  if (catalog.catalogReady) {
     try {
-      return restore({ stage: stage.id, members: ws.live.training ?? [] });
+      return restore({ stage: stage.id, members: session.live.training ?? [] });
     } catch {
       return flash(t("无法读取练度", "Cannot read training"));
     }
   }
-  ws.team = [...ws.live.members];
-  ws.chosen = -1;
+  squad.team = [...session.live.members];
+  squad.chosen = -1;
   save();
   load(stage);
 }
 export async function pollBattle(initial = false) {
-  if (!initial && (ws.sending || ws.reading || document.hidden)) return;
-  ws.reading = true;
-  const generation = ws.requestGeneration;
+  if (!initial && (session.sending || session.reading || document.hidden)) return;
+  session.reading = true;
+  const generation = session.requestGeneration;
   try {
     const result = await json("battle");
-    if (generation !== ws.requestGeneration || result.error === "busy") return;
-    const reconnect = !initial && !result.suspended && result.connected && (!ws.live?.connected || ws.live.instance !== result.instance);
-    ws.live = result.suspended ? { ...ws.live, ...result, ready: false } : result;
+    if (generation !== session.requestGeneration || result.error === "busy") return;
+    const reconnect = !initial && !result.suspended && result.connected && (!session.live?.connected || session.live.instance !== result.instance);
+    session.live = result.suspended ? { ...session.live, ...result, ready: false } : result;
     if (reconnect) flash(t("插件已重连，保留当前编队", "Reconnected · Web squad kept"));
   } catch {
-    if (generation === ws.requestGeneration) ws.live = null;
+    if (generation === session.requestGeneration) session.live = null;
   } finally {
-    ws.reading = false;
+    session.reading = false;
   }
 }
 
 export function pollDelay() {
-  if (ws.live?.suspended) return 1000;
-  if (!ws.live?.connected) return 3000;
-  if (ws.live.queued || ws.live.owned) return 280;
-  return ws.mode === "history" ? 2500 : 700;
+  if (session.live?.suspended) return 1000;
+  if (!session.live?.connected) return 3000;
+  if (session.live.queued || session.live.owned) return 280;
+  return preferences.mode === "history" ? 2500 : 700;
 }
 // A fresh snapshot proves connectivity, never the outcome of a lost command.
 // Acknowledging only unlocks the UI. No command is replayed.
 export function acknowledge() {
-  if (!ws.uncertain || !ws.live?.connected || !ws.live.instance || ws.live.suspended || ws.sending) return;
-  ws.uncertain = false;
+  if (!session.uncertain || !session.live?.connected || !session.live.instance || session.live.suspended || session.sending) return;
+  session.uncertain = false;
   sessionStorage.removeItem("unconfirmed");
 }
 export async function sendBattle(action:"start"|"sync"|"end") {
-  if (ws.uncertain || ws.sending || !ws.live?.connected || ws.live.suspended || !ws.current) return;
+  if (session.uncertain || session.sending || !session.live?.connected || session.live.suspended || !catalog.current) return;
   if (action === "end") {
-    if (!canReturn(ws.live)) return;
+    if (!canReturn(session.live)) return;
   } else if (launchBlock()) return;
-  if (!ws.live.instance) return;
-  const payload = action==="end" ? { action, instance: ws.live.instance }
-    : { action, instance: ws.live.instance, stage: ws.current.id, members: [...ws.team], training:snapshot().members };
-  ws.requestGeneration++;
-  ws.sending = true;
+  if (!session.live.instance) return;
+  const payload = action==="end" ? { action, instance: session.live.instance }
+    : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members };
+  session.requestGeneration++;
+  session.sending = true;
   try {
     // Reloading mid-request loses the response, so mark the tab before sending.
     sessionStorage.unconfirmed = "1";
@@ -96,13 +97,13 @@ export async function sendBattle(action:"start"|"sync"|"end") {
     if (reply.error === "unconfirmed" || (!reply.connected && !reply.error && !reply.suspended)) throw Error();
     sessionStorage.removeItem("unconfirmed");
     if (reply.suspended) {
-      ws.live = { ...ws.live, suspended: true, ready: false };
+      session.live = { ...session.live, suspended: true, ready: false };
       return;
     }
-    if (reply.connected) ws.live = reply;
-    else if (reply.error) ws.live = null;
+    if (reply.connected) session.live = reply;
+    else if (reply.error) session.live = null;
     if (reply.connected && !reply.error && action === "start") {
-      ws.mode = "live";
+      preferences.mode = "live";
     }
     if (reply.error) {
       flash(
@@ -119,10 +120,10 @@ export async function sendBattle(action:"start"|"sync"|"end") {
             : t("正在返回", "Returning"),
       );
   } catch {
-    ws.uncertain = true;
-    ws.live = null;
+    session.uncertain = true;
+    session.live = null;
     flash(t("未确认执行结果，请检查系统页", "No confirmation. Check System."));
   } finally {
-    ws.sending = false;
+    session.sending = false;
   }
 }

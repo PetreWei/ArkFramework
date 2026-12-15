@@ -1,4 +1,4 @@
-import {workspace as ws} from "./main"
+import {catalog, session, squad} from "./stores"
 import {t, kind} from "./i18n"
 import type {Member, Training, Operator} from "./roster"
 import type {Stage} from "./stages"
@@ -22,7 +22,7 @@ export function defaults(id:string) {
   return {
     id,
     elite: 0,
-    level: ws.training[id].levels[0],
+    level: catalog.training[id].levels[0],
     potential: 1,
     skill: 0,
     skillLevel: 1,
@@ -31,7 +31,7 @@ export function defaults(id:string) {
   };
 }
 export function limits(m:Member) {
-  const op = ws.training[m.id],
+  const op = catalog.training[m.id],
     skill = op.skills[m.skill - 1],
     mod = op.modules.find((x) => x.id === m.module);
   let cap = 0;
@@ -45,7 +45,7 @@ export function limits(m:Member) {
   return { cap, max: mod && unlocked(m, mod.gate) ? mod.max : 0 };
 }
 export function promote(member:Member, full:boolean, skillChoice = "", moduleChoice = "") {
-  const op = ws.training[member.id];
+  const op = catalog.training[member.id];
   const elite = op.levels.length - 1;
   const m = { ...member, elite, level: op.levels[elite] };
   if (!full) return m;
@@ -69,7 +69,7 @@ export function checked(rows:Member[]|null|undefined, ids:string[]):Record<strin
   if (!Array.isArray(rows) || rows.length !== ids.length) throw Error();
   return Object.fromEntries(
     rows.map((m, i) => {
-      const op = ws.training[ids[i]];
+      const op = catalog.training[ids[i]];
       const inRange = (n:number, min:number, max:number) => Number.isInteger(n) && n >= min && n <= max;
       if (
         !op ||
@@ -110,9 +110,9 @@ export function canReturn(status:RuntimeSnapshot|null) {
 }
 
 export function launchBlock() {
-  if (ws.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
-  if (ws.sending) return t("请求处理中", "Request pending");
-  switch (runtimePhase(ws.live)) {
+  if (session.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
+  if (session.sending) return t("请求处理中", "Request pending");
+  switch (runtimePhase(session.live)) {
     case "offline": return t("等待插件连接", "Connecting to plugin");
     case "suspended": return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
     case "failed":
@@ -120,10 +120,10 @@ export function launchBlock() {
     case "ready": break;
     default: return t("本地战斗进行中", "Battle in progress");
   }
-  if (!ws.current) return t("请选择关卡", "Select a stage");
-  if (ws.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
-  if (!ws.team.length) return t("请先添加干员", "Add an operator");
-  if (!ws.catalogReady || !ws.live?.training || !ws.team.every(id => ws.training[id]))
+  if (!catalog.current) return t("请选择关卡", "Select a stage");
+  if (catalog.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
+  if (!squad.team.length) return t("请先添加干员", "Add an operator");
+  if (!catalog.catalogReady || !session.live?.training || !squad.team.every(id => catalog.training[id]))
     return t("练度数据不可用", "Training data unavailable");
   return "";
 }
@@ -136,7 +136,7 @@ export function valid(ids:unknown): ids is string[] {
     new Set(ids.map((x) => base(lookup(x)!))).size === ids.length
   );
 }
-export const lookup = (id:string) => ws.ops.find((o) => o.id === id);
+export const lookup = (id:string) => catalog.ops.find((o) => o.id === id);
 export function base(o:Operator) {
   return o.code === "R001" ? "amiya" : o.id;
 }

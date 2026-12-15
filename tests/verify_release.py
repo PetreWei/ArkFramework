@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from zipfile import ZipFile
 
 script = Path(__file__).resolve().parents[1] / "cmake/verify-release.cmake"
 with tempfile.TemporaryDirectory() as temp:
@@ -27,6 +28,30 @@ with tempfile.TemporaryDirectory() as temp:
     original = "".join(f"{hashlib.sha256(n.encode()).hexdigest()}  {n}\n" for n in sorted(names)).encode()
     sums.write_bytes(original)
     check(True)
+    archive = [sys.executable, str(script.parents[1] / "tools/archive_release.py"), str(root), *names]
+    extra = root / "runtime/workspace.db"
+    extra.touch()
+    subprocess.run(archive, check=True)
+    extra.unlink()
+    target = Path(str(root) + ".zip")
+    checksum = Path(str(target) + ".sha256")
+    with ZipFile(target) as bundle:
+        assert sorted(n for n in bundle.namelist() if not n.endswith("/")) == sorted(names + ["SHA256SUMS"])
+        assert bundle.read("SHA256SUMS") == original
+        assert "runtime/data/" in bundle.namelist()
+    assert checksum.read_text().split("  ")[0] == hashlib.sha256(target.read_bytes()).hexdigest()
+    assert subprocess.run(archive, capture_output=True).returncode != 0
+    checksum.unlink()
+    assert subprocess.run(archive, capture_output=True).returncode != 0
+    target.unlink()
+    windows = original.replace(b"\n", b"\r\n")
+    sums.write_bytes(windows)
+    subprocess.run(archive, check=True)
+    with ZipFile(target) as bundle:
+        assert bundle.read("SHA256SUMS") == windows
+    target.unlink()
+    checksum.unlink()
+    sums.write_bytes(original)
     for name in ["runtime/workspace.db", "runtime/workspace.db-wal", "runtime/plugins/local_battle.dll",
                  "runtime/private.json", "debug.pdb"]:
         extra = root / name
@@ -34,6 +59,8 @@ with tempfile.TemporaryDirectory() as temp:
         check(False)
         extra.unlink()
     (root / "LICENSE").write_bytes(b"tamper")
+    assert subprocess.run(archive, capture_output=True).returncode != 0
+    assert not target.exists() and not checksum.exists()
     check(False)
     assert sums.read_bytes() == original
     (root / "LICENSE").unlink()

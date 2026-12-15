@@ -13,7 +13,7 @@
 #include <thread>
 #include <mutex>
 
-#include "provider.h"
+#include "provider_routes.h"
 #include "offline_catalog.h"
 #include "tray.h"
 #include "system.h"
@@ -189,18 +189,6 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         res.set_header("Cache-Control", "no-store");
         res.set_content(html, "text/html; charset=utf-8");
     });
-    // Bind read operations explicitly. Only the write route accepts a body.
-    auto query = [&](std::string (StageProvider::*read)()) {
-        return [&, read](const Request&, Response& res) {
-            res.set_header("Cache-Control", "no-store");
-            if (!data.provider) { res.status = 404; return; }
-            try {
-                auto body = (data.provider.get()->*read)();
-                if (body.empty()) res.status = 404;
-                else res.set_content(body, json);
-            } catch (...) { res.status = 500; }
-        };
-    };
     server.Get("/api/v1/catalog", [&](const Request& req, Response& res) {
         if (!data.provider) {
             if (data.offline.metadata().empty()) res.status = 404;
@@ -210,29 +198,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         try { cached(req, res, data.provider->metadata(), json); }
         catch (...) { res.status = 500; }
     });
-    server.Get("/api/v1/squads", query(&StageProvider::slots));
-    server.Get("/api/v1/history", query(&StageProvider::history));
-    server.Get("/api/v1/training", query(&StageProvider::training));
-    server.Get("/api/v1/battle", query(&StageProvider::status));
-    auto write = [&](std::string (StageProvider::*save)(const std::string&)) {
-        return [&, save](const Request& req, Response& res) {
-            res.set_header("Cache-Control", "no-store");
-            if (!data.provider) { res.status = 404; return; }
-            if (req.get_header_value("Origin") != origin ||
-                req.get_header_value("Content-Type") != "application/json") {
-                res.status = 403;
-                return;
-            }
-            try {
-                auto body = (data.provider.get()->*save)(req.body);
-                if (body.empty()) res.status = 400;
-                else res.set_content(body, json);
-            } catch (...) { res.status = 400; }
-        };
-    };
-    server.Post("/api/v1/battle", write(&StageProvider::edit));
-    server.Post("/api/v1/squads", write(&StageProvider::saveSquad));
-
+    bind_provider_routes(server, data.provider.get(), origin);
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");

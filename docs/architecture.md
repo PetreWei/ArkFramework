@@ -2,11 +2,11 @@
 
 ## 运行边界
 
-浏览器通过回环 HTTP 与单实例 EXE 通信。前端状态由 Vue 3、Pinia 和 TypeScript 管理。Vite 从 ui/workbench.ts 加载类型化的页面控制器，catalog、squad、session、preferences 四个 Pinia store 分别管理资料、编队、运行会话和界面偏好。控制器通过共享引用访问这些 store，工作台入口监听状态并刷新对应视图。控制器不能反向导入入口。组件只接收用于展示的数据和操作。大目录以浅响应方式保存。基础版在没有可选提供程序时仍可浏览目录。
+浏览器通过回环 HTTP 与单实例 EXE 通信。前端状态由 Vue 3、Pinia 和 TypeScript 管理。Vite 从 ui/workbench.ts 加载类型化的页面控制器，catalog、squad、session、preferences 四个 Pinia store 分别管理资料、编队、运行会话和界面偏好。控制器显式导入各自使用的 store，工作台入口监听状态并刷新对应视图。控制器不能反向导入入口。组件只接收用于展示的数据和操作。大目录以浅响应方式保存。基础版在没有可选提供程序时仍可浏览目录。
 
 | 数据 | 所有者 | 持久化与冲突行为 |
 |---|---|---|
-| 正在编辑的关卡与队伍 | 当前标签页的 workspace | 服务端草稿使用 ETag。过期写入返回 412 并暂停自动保存 |
+| 正在编辑的关卡与队伍 | 当前标签页的 catalog 和 squad | 服务端草稿使用 ETag。过期写入返回 412 并暂停自动保存 |
 | 当前页面与地图侧栏 | 当前标签页 | sessionStorage，仅在首次读取旧草稿时兼容其中的导航字段 |
 | 已保存编队 | 编队仓储 | workspace.db 的 squads 表。在 BEGIN IMMEDIATE 事务内比较 expected 快照并提交 |
 | 偏好设置 | System | workspace.ini |
@@ -15,7 +15,7 @@
 
 ## 接口与部署
 
-工作台接口见 include/ark/workspace.h。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。8.5 至 8.7 使用合约版本 4。metadata 和 detail 读取独立的 WebCatalog。slots 与 saveSquad 操作编队仓储，history 读取历史文件，status 和 edit 访问会话。training 与旧 saveSlot 请求用于兼容既有客户端。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
+工作台接口见 include/ark/workspace.h。src/web/provider_routes.h 绑定配套版的编队、历史、练度和战斗接口。服务主机管理提供程序的生命周期以及公开版和配套版共用的目录请求。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。8.5 至 8.7 使用合约版本 4。metadata 和 detail 读取独立的 WebCatalog。slots 与 saveSquad 操作编队仓储，history 读取历史文件，status 和 edit 访问会话。training 与旧 saveSlot 请求用于兼容既有客户端。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
 
 Web 操作与传输分开。系统状态沿用共享内存，实时业务请求由提供程序适配。只缓存查询。发送操作前在当前标签页记录未确认标记，不保存操作内容。若响应丢失或发送过程中刷新，自动查询只更新状态，不解除操作锁。连接恢复并取得实例标识后，用户核对状态并手动解锁。解锁不发送操作。事件流仅重连读取，不重新执行应用初始化。场景等待超过 30 秒时显示诊断，保留活动会话。回到已确认的空闲主页后才允许恢复编辑。
 
@@ -31,7 +31,7 @@ contract.ts 在写入 Pinia 前一起校验 status、stages 和 operators。HTTP
 
 web_host.py 在 Node.js 可用时将实际响应传给 web_contract.mjs，使用与页面相同的 TypeScript 校验函数。web_transport.mjs 测试异常输入，web_startup.browser.js 验证错误状态和恢复。
 
-stores.ts 创建四个独立的 Pinia store。关卡选择仅访问目录和会话，翻译仅读取语言偏好。跨领域控制器继续使用指向同一组引用的 workspace。
+stores.ts 创建四个独立的 Pinia store。关卡选择仅访问目录和会话，翻译仅读取语言偏好。跨领域控制器直接导入需要的 store。规则测试也分别创建四个状态对象，避免不同领域的同名字段意外互相覆盖。
 
 startup.ts 并行读取可用的目录和编队槽。筛选信息只允许补充分类、分区、名称、难度和预设标记。练度格式不合法时保留基础索引。单独的编队槽读取失败不影响练度。资料、槽位或草稿请求返回 401 或 403 时中止启动并提示会话过期。恢复原生编队前先检查已有选关和草稿，忽略缺少有效关卡的快照。
 

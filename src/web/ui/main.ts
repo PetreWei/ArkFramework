@@ -1,6 +1,5 @@
 import {createApp, shallowReactive, watchEffect} from "vue"
 import {pinia} from "./stores"
-export {workspace} from "./stores"
 export {api, json, postBattle, headers, changeSystem, watchService} from "./api"
 import Shell from "./Shell.vue"
 export {updateControls} from "./controls"
