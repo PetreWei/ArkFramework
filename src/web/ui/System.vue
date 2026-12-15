@@ -4,6 +4,7 @@ import type { Bridge, Snapshot, Settings } from "./main"
 
 const {state,api} = defineProps<{state:Snapshot;api:Bridge}>()
 const t = (zh:string,en:string) => state.english ? en : zh
+const version = document.title.split(" · ").pop()
 const data = ref<Settings>()
 const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
 const pending = ref(false), error = ref(""), feedback = ref("")
@@ -72,7 +73,7 @@ function manage(index:number, action:number) {
 <template>
   <main id="system" class="wrap">
     <div class="title">
-      <h1>{{ t("系统","System") }} <small>8.0</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
+      <h1>{{ t("系统","System") }} <small>{{ version }}</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
       <span role="status">{{ error || feedback }}</span>
     </div>
     <div class="sysgrid">
@@ -113,7 +114,7 @@ function manage(index:number, action:number) {
             <button :disabled="pending||state.owned||p.state===4" @click="manage(i,p.state===1?2:1)">{{ p.state===1?t("卸载","Unload"):t("加载","Load") }}</button>
           </div>
         </div>
-        <p v-if="data && !data.native">{{ t("插件操作需要运行同目录的 8.0 原生核心。当前仅显示安装和连接状态。","Plugin actions require an 8.0 core in this runtime. Showing installation and connection status only.") }}</p>
+        <p v-if="data && !data.native">{{ t("插件操作需要运行同目录的原生核心。当前仅显示安装和连接状态。","Plugin actions require a native core in this runtime. Showing installation and connection status only.") }}</p>
         <p v-else-if="state.owned">{{ t("战斗结束后可管理插件。","Plugin controls unlock after battle.") }}</p>
       </section>
     </div>

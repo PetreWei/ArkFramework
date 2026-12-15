@@ -14,7 +14,7 @@ enum Action : LONG { Load = 1, Unload, Reload };
 
 struct Snapshot {
     volatile LONG64 tick;
-    volatile LONG pid, web, command, result;
+    volatile LONG pid, reserved, command, result;
     volatile LONG states[names.size()];
 };
 

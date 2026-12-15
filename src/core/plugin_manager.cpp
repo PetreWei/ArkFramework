@@ -35,16 +35,13 @@ PluginManager* manager_instance() {
     return current_manager;
 }
 
-Invocation::Invocation(std::shared_ptr<Plugin> owner, bool during_stopping)
+Invocation::Invocation(std::shared_ptr<Plugin> owner)
     : owner_(std::move(owner)) {
     if (!owner_) {
         return;
     }
     std::lock_guard lock(owner_->mutex);
-    const bool active = owner_->state == PluginState::Active;
-    const bool finishing =
-        during_stopping && owner_->state == PluginState::Stopping && !owner_->cleanup_complete;
-    if (active || finishing) {
+    if (owner_->state == PluginState::Active) {
         ++owner_->in_flight;
         entered_ = true;
     }
@@ -140,38 +137,24 @@ bool PluginManager::remove(void* owner, uint64_t token) {
     return erased != 0;
 }
 
-void PluginManager::dispatch(CallbackKind kind, const ArkFrameV1& frame,
-                             std::vector<std::unique_ptr<Invocation>>* frame_leases) {
+void PluginManager::dispatch(const ArkFrameV1& frame) {
     std::vector<Callback> snapshot;
     {
         std::lock_guard lock(mutex_);
         for (auto& callback : callbacks_) {
-            if (callback.kind == kind) {
+            if (callback.kind == CallbackKind::Frame) {
                 snapshot.push_back(callback);
             }
         }
     }
     for (auto& callback : snapshot) {
-        auto invoke = [&] {
-            try {
-                callback.frame(callback.user, &frame);
-            } catch (...) {
-                log(kLogError, "Plugin callback threw: " + callback.owner->name);
-                request("unload", to_utf8(callback.owner->source.filename()));
-            }
-        };
-        if (frame_leases) {
-            auto lease = std::make_unique<Invocation>(callback.owner);
-            if (!*lease) {
-                continue;
-            }
-            invoke();
-            frame_leases->push_back(std::move(lease));
-        } else {
-            Invocation lease(callback.owner);
-            if (lease) {
-                invoke();
-            }
+        Invocation lease(callback.owner);
+        if (!lease) continue;
+        try {
+            callback.frame(callback.user, &frame);
+        } catch (...) {
+            log(kLogError, "Plugin callback threw: " + callback.owner->name);
+            request("unload", to_utf8(callback.owner->source.filename()));
         }
     }
 }
@@ -230,9 +213,6 @@ void PluginManager::erase_registrations(const std::shared_ptr<Plugin>& plugin) {
     // refused shutdown so the retained DLL keeps working.
     std::erase_if(callbacks_, [&](const Callback& callback) { return callback.owner == plugin; });
     std::erase_if(services_, [&](const Service& service) { return service.owner == plugin; });
-    std::erase_if(input_adapters_, [&](const std::shared_ptr<InputAdapter>& adapter) {
-        return adapter->owner == plugin;
-    });
 }
 
 } // namespace ark::core

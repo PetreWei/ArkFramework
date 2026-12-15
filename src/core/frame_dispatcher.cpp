@@ -167,7 +167,7 @@ void FrameDispatcher::dispatch_frame(IDXGISwapChain* chain) {
     frame.delta_time = last_frame_ == std::chrono::steady_clock::time_point{}
         ? 1.0 / 60 : std::chrono::duration<double>(now - last_frame_).count();
     last_frame_ = now;
-    plugins_.dispatch(CallbackKind::Frame, frame);
+    plugins_.dispatch(frame);
     rendered_ = true;
 }
 } // namespace ark::core

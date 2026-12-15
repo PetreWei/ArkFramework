@@ -18,23 +18,13 @@
 
 struct ArkFrameV1 {
     uint32_t size = sizeof(ArkFrameV1);
-    uint32_t imgui_version = 0;
-    void* imgui_context = nullptr;
+    uint32_t frame_version = 0;
+    void* reserved_context = nullptr;
     double delta_time = 0;
 };
 
 using ArkFrameCallback = void (*)(void* user, const ArkFrameV1* frame);
 using ArkGameTask = void (*)(void* user);
-
-// Reserved V1 input adapter layout. The browser host captures no game input.
-struct ArkInputAdapterV1 {
-    uint32_t size = sizeof(ArkInputAdapterV1);
-    void* user = nullptr;
-    void (*set_capture)(void* user, bool mouse, bool keyboard) = nullptr;
-    bool (*route_message)(void* user, uint32_t message, uintptr_t wparam,
-                          intptr_t lparam) = nullptr;
-    bool (*protected_input)(void* user) = nullptr;
-};
 
 enum ArkPluginFlags : uint32_t {
     ARK_PLUGIN_DEFAULT = 0,
@@ -46,14 +36,15 @@ enum ArkPluginFlags : uint32_t {
 struct ArkPluginApiV1 {
     uint32_t size;
     uint32_t abi_version;
-    uint32_t imgui_version;
+    uint32_t frame_version;
     uint32_t test_host;
     void* owner;
     const char* root_directory;
 
     void (*log)(void* owner, uint32_t level, const char* message);
     uint64_t (*on_frame)(void* owner, ArkFrameCallback callback, void* user);
-    uint64_t (*on_draw)(void* owner, ArkFrameCallback callback, void* user);
+    // Reserved V1 slots retain their offsets for existing binaries.
+    uint64_t (*reserved_48)(void*, ArkFrameCallback, void*);
     bool (*remove_callback)(void* owner, uint64_t token);
     bool (*queue_game_task)(void* owner, ArkGameTask task, void* user);
     // Called only by the application's native-thread adapter.
@@ -65,7 +56,7 @@ struct ArkPluginApiV1 {
     // provider stays loaded until this consumer has fully shut down.
     const void* (*require_service)(void* owner, const char* name, uint32_t abi_version,
                                    size_t minimum_size);
-    bool (*set_input_adapter)(void* owner, const ArkInputAdapterV1* adapter);
+    bool (*reserved_96)(void*, const void*);
 
     // Windows x64 only: at most four integer/pointer register arguments and an
     // integer/pointer/void return; no by-value floating-point, vector or stack
@@ -84,7 +75,7 @@ struct ArkPluginApiV1 {
 struct ArkPluginInfoV1 {
     uint32_t size;
     uint32_t abi_version;
-    uint32_t imgui_version;
+    uint32_t frame_version;
     const char* name;
     const char* version;
     const char* author;

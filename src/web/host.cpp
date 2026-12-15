@@ -1,3 +1,4 @@
+#include <ark/runtime_paths.h>
 #include "host.h"
 
 #include <httplib.h>
@@ -113,7 +114,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     std::string html(page());
     html.replace(html.find("arkpreview"), 10, nonce);
     const auto base = std::filesystem::absolute(root).lexically_normal();
-    const auto index = base / "resource-index.tsv";
+    const auto index = ark::paths::resources(base);
     std::error_code ec;
     auto stamp = std::filesystem::last_write_time(index, ec);
     Data data(base);
@@ -131,7 +132,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     // One revision per server session. Stale tabs must never overwrite a newer draft.
     std::mutex draftMutex;
     unsigned long long revision = 0;
-    const auto draft = base / "web-draft.json";
+    const auto draft = ark::paths::config(base, "web-draft.json");
     Server server;
     server.new_task_queue = [] {
         return new ThreadPool(5, 5, 24);
@@ -235,7 +236,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             res.status = 412;
             return;
         }
-        const auto temp = base / ("web-draft-" + secret() + ".tmp");
+        const auto temp = draft.parent_path() / ("web-draft-" + secret() + ".tmp");
         std::ofstream file(temp, std::ios::binary);
         file << req.body;
         file.close();

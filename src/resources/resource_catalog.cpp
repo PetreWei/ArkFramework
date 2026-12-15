@@ -1,3 +1,4 @@
+#include <ark/runtime_paths.h>
 #include "resource_catalog.h"
 
 #include <algorithm>
@@ -88,7 +89,7 @@ ResourceCatalog::ResourceCatalog() {
 
 bool ResourceCatalog::load(const fs::path& root) noexcept {
     try {
-        auto file = root / "resource-index.tsv";
+        auto file = ark::paths::resources(root);
         std::error_code error;
         if (fs::file_size(file, error) > 8 * 1024 * 1024 || error) return false;
         std::ifstream input(file);

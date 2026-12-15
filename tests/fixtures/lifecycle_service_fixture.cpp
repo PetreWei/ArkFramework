@@ -42,13 +42,6 @@ constexpr bool kAddedDependency = false;
 #endif
 
 constexpr uint32_t kFlags = kKind == 11 ? ARK_PLUGIN_PROCESS_LIFETIME : ARK_PLUGIN_DEFAULT;
-// The undeclared fixture claims a different message so the tests can tell
-// both adapters apart.
-constexpr uint32_t kRoutedMessage = kKind == 5 ? 0x4322 : 0x4321;
-constexpr uintptr_t kRoutedWparam = 23;
-constexpr intptr_t kRoutedLparam = -7;
-constexpr DWORD kInputBlockTimeoutMs = 5000;
-
 // Dependency leaves are matched case-insensitively.
 constexpr const char* kProviderDependency[] = {"PrOvIdEr.DlL"};
 constexpr const char* kUpdatedConsumerDependencies[] = {"provider.dll", "intermediate.dll"};
@@ -103,15 +96,6 @@ volatile LONG tasks = 0;
 volatile LONG refuse_shutdown = kKind == 12 ? 1 : 0;
 volatile LONG refuse_preflight = 0;
 
-bool mouse_capture = false;
-bool keyboard_capture = false;
-volatile LONG input_captures = 0;
-volatile LONG input_routes = 0;
-volatile LONG input_queries = 0;
-volatile LONG block_next_route = 0;
-HANDLE route_entered = nullptr;
-HANDLE route_release = nullptr;
-
 int service_value() {
     return value;
 }
@@ -143,32 +127,6 @@ void on_task(void*) {
     InterlockedIncrement(&tasks);
 }
 
-void set_capture(void*, bool mouse, bool keyboard) {
-    InterlockedIncrement(&input_captures);
-    mouse_capture = mouse;
-    keyboard_capture = keyboard;
-}
-
-bool route_message(void*, uint32_t message, uintptr_t wparam, intptr_t lparam) {
-    InterlockedIncrement(&input_routes);
-    if (InterlockedExchange(&block_next_route, 0)) {
-        SetEvent(route_entered);
-        if (WaitForSingleObject(route_release, kInputBlockTimeoutMs) != WAIT_OBJECT_0) {
-            return false;
-        }
-    }
-    return message == kRoutedMessage && wparam == kRoutedWparam && lparam == kRoutedLparam &&
-           mouse_capture;
-}
-
-bool protected_input(void*) {
-    InterlockedIncrement(&input_queries);
-    return keyboard_capture;
-}
-
-const ArkInputAdapterV1 input_adapter{sizeof(ArkInputAdapterV1), nullptr, set_capture,
-                                      route_message, protected_input};
-
 const LifecycleService* require(const char* name) {
     return static_cast<const LifecycleService*>(api->require_service(
         api->owner, name, lifecycle_fixture::kServiceAbi, sizeof(LifecycleService)));
@@ -181,7 +139,6 @@ bool publish(const char* name, const void* table) {
 
 bool initialize_provider() {
     return publish(lifecycle_fixture::kServiceName, &service) &&
-           api->set_input_adapter(api->owner, &input_adapter) &&
            api->on_frame(api->owner, on_frame, nullptr);
 }
 
@@ -216,8 +173,7 @@ bool initialize_indirect() {
 
 // A provider without a declared dependency cannot be borrowed.
 bool initialize_undeclared() {
-    return require(lifecycle_fixture::kServiceName) == nullptr &&
-           api->set_input_adapter(api->owner, &input_adapter);
+    return require(lifecycle_fixture::kServiceName) == nullptr;
 }
 
 // Registers everything it can, then fails; the host must roll it all back.
@@ -234,7 +190,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         sizeof(ArkPluginInfoV1),
         ARK_ABI_VERSION,
-        ARK_FRAME_GUI_VERSION,
+        ARK_FRAME_VERSION,
         "Service lifecycle fixture",
         "1.0",
         "Tests",
@@ -343,36 +299,4 @@ ARK_EXPORT int fixture_tasks() {
 
 ARK_EXPORT void fixture_pump_tasks() {
     api->pump_game_tasks(api->owner);
-}
-
-// Input adapter controls; meaningful for the provider and undeclared variants.
-ARK_EXPORT bool fixture_input_attach() {
-    return api->set_input_adapter(api->owner, &input_adapter);
-}
-
-ARK_EXPORT bool fixture_input_detach() {
-    return api->set_input_adapter(api->owner, nullptr);
-}
-
-ARK_EXPORT void fixture_input_capture(bool mouse, bool keyboard) {
-    set_capture(nullptr, mouse, keyboard);
-}
-
-ARK_EXPORT int fixture_input_captures() {
-    return input_captures;
-}
-
-ARK_EXPORT int fixture_input_routes() {
-    return input_routes;
-}
-
-ARK_EXPORT int fixture_input_queries() {
-    return input_queries;
-}
-
-// Makes the next routed message signal `entered` and wait for `release`.
-ARK_EXPORT void fixture_input_block(HANDLE entered, HANDLE release) {
-    route_entered = entered;
-    route_release = release;
-    InterlockedExchange(&block_next_route, 1);
 }

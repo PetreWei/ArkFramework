@@ -49,6 +49,7 @@ def run(exe, root, real):
         ready = (time.perf_counter()-start)*1000
         assert status["loaded"]
         page, h = request("/", headers={})
+        assert b"@RELEASE@" not in page
         assert b"ArkFramework" in page and url.fragment.encode() not in page
         assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
         request("/api/v1/status", 401, {})
@@ -87,8 +88,8 @@ def run(exe, root, real):
             assert saved["ETag"] != head["ETag"]
             request(draft, 412, edit, "POST", body.replace("main", "stale"))
             assert read("draft") == json.loads(body)
-            assert (root/"web-draft.json").read_text() == body
-            assert not list(root.glob("web-draft-*.tmp"))
+            assert (root/"config/web-draft.json").read_text() == body
+            assert not list(root.rglob("web-draft-*.tmp"))
         battle = "/api/v1/battle"
         request("/api/v1/history", 401, {})
         request("/api/v1/history", 405, auth, "POST")
@@ -173,7 +174,7 @@ def run(exe, root, real):
             streams.append((c,r))
         request("/api/v1/events", 429)
         if not real:
-            with (root / "resource-index.tsv").open("ab") as file:
+            with (root / "data/resource-index.tsv").open("ab") as file:
                 file.write(b"\n")
             reader = streams[0][1]
             assert reader.readline().strip() == b""
@@ -206,7 +207,9 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root/"resource-index.tsv").write_text(
+            (root/"data").mkdir()
+            (root/"config").mkdir()
+            (root/"data/resource-index.tsv").write_text(
                 "ark-resources-v1\t1\t1\nS\tmain\tTest\t0-1\tMAIN\t0\n"
                 "C\tchar_test\tTest unit\tT1\tMEDIC\t2\n", encoding="utf8")
             images = root/"ArknightsGameResource/avatar"

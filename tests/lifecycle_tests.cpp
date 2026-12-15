@@ -26,8 +26,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-using ark::core::CallbackKind;
-using ark::core::Invocation;
 using ark::core::PluginManager;
 using lifecycle_fixture::kServiceAbi;
 using lifecycle_fixture::kServiceName;
@@ -43,12 +41,6 @@ using lifecycle_fixture::LifecycleService;
             fail_check(#condition, __LINE__);                                                      \
         }                                                                                          \
     } while (0)
-
-// Messages claimed by the provider adapters and by the undeclared adapter.
-constexpr uint32_t kProviderMessage = 0x4321;
-constexpr uint32_t kPeerMessage = 0x4322;
-constexpr uintptr_t kWparam = 23;
-constexpr intptr_t kLparam = -7;
 
 constexpr ULONGLONG kEnterTimeoutMs = 2000;
 constexpr uint32_t kShortUnloadTimeoutMs = 10;
@@ -299,7 +291,7 @@ void expect_functioning_chain(PluginManager& manager, const fs::path& root, cons
         }
     }
     ARK_CHECK(sample_service(manager).value == value);
-    manager.dispatch(CallbackKind::Frame, frame);
+    manager.dispatch(frame);
     for (size_t index = 0; index < kChainStems.size(); ++index) {
         ARK_CHECK(frames(loaded_module(root, kChainStems[index])) == before[index] + 1);
     }
@@ -396,22 +388,21 @@ void test_queued_reload_batch(const Environment& env) {
 static_assert(sizeof(ArkPluginApiV1) >= 128);
 static_assert(sizeof(ArkPluginInfoV1) == 64);
 static_assert(sizeof(ArkFrameV1) == 24);
-static_assert(sizeof(ArkInputAdapterV1) == 40);
 static_assert(offsetof(ArkPluginApiV1, size) == 0);
 static_assert(offsetof(ArkPluginApiV1, abi_version) == 4);
-static_assert(offsetof(ArkPluginApiV1, imgui_version) == 8);
+static_assert(offsetof(ArkPluginApiV1, frame_version) == 8);
 static_assert(offsetof(ArkPluginApiV1, test_host) == 12);
 static_assert(offsetof(ArkPluginApiV1, owner) == 16);
 static_assert(offsetof(ArkPluginApiV1, root_directory) == 24);
 static_assert(offsetof(ArkPluginApiV1, log) == 32);
 static_assert(offsetof(ArkPluginApiV1, on_frame) == 40);
-static_assert(offsetof(ArkPluginApiV1, on_draw) == 48);
+static_assert(offsetof(ArkPluginApiV1, reserved_48) == 48);
 static_assert(offsetof(ArkPluginApiV1, remove_callback) == 56);
 static_assert(offsetof(ArkPluginApiV1, queue_game_task) == 64);
 static_assert(offsetof(ArkPluginApiV1, pump_game_tasks) == 72);
 static_assert(offsetof(ArkPluginApiV1, provide_service) == 80);
 static_assert(offsetof(ArkPluginApiV1, require_service) == 88);
-static_assert(offsetof(ArkPluginApiV1, set_input_adapter) == 96);
+static_assert(offsetof(ArkPluginApiV1, reserved_96) == 96);
 static_assert(offsetof(ArkPluginApiV1, create_native_hook) == 104);
 static_assert(offsetof(ArkPluginApiV1, enable_native_hook) == 112);
 static_assert(offsetof(ArkPluginApiV1, remove_native_hook) == 120);
@@ -437,14 +428,14 @@ void test_frame_callback_drain(PluginManager& manager, const Environment& env) {
     const auto entered = export_function<int (*)()>(module, "fixture_entered");
     const auto count = export_function<int (*)()>(module, "fixture_count");
 
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
     ARK_CHECK(count() == 1);
 
     // Loaded modules run from a shadow copy, so the source stays replaceable.
     install_fixture(env, env.root, L"fixture.dll");
 
     block();
-    std::thread render([&] { manager.dispatch(CallbackKind::Frame, env.frame); });
+    std::thread render([&] { manager.dispatch(env.frame); });
     wait_until([&] { return entered() != 0; }, kEnterTimeoutMs);
     ARK_CHECK(entered());
     ARK_CHECK(!manager.unload_now("fixture.dll", kShortUnloadTimeoutMs));
@@ -453,7 +444,7 @@ void test_frame_callback_drain(PluginManager& manager, const Environment& env) {
     render.join();
     ARK_CHECK(manager.unload_now("fixture.dll"));
     ARK_CHECK(!loaded_module(env.root));
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
 }
 
 void test_shutdown_refusal(PluginManager& manager, const Environment& env) {
@@ -469,16 +460,6 @@ void test_shutdown_refusal(PluginManager& manager, const Environment& env) {
     ARK_CHECK(failure.lines.back().text.ends_with(
         "Lifecycle Fixture: Plugin declined shutdown; DLL retained"));
     refuse_shutdown(module, false);
-    ARK_CHECK(manager.unload_now("fixture.dll"));
-    ARK_CHECK(!loaded_module(env.root));
-}
-
-void test_frame_leases(PluginManager& manager, const Environment& env) {
-    ARK_CHECK(manager.load_now("fixture.dll"));
-    std::vector<std::unique_ptr<Invocation>> leases;
-    manager.dispatch(CallbackKind::Frame, env.frame, &leases);
-    ARK_CHECK(!manager.unload_now("fixture.dll", kShortUnloadTimeoutMs));
-    leases.clear();
     ARK_CHECK(manager.unload_now("fixture.dll"));
     ARK_CHECK(!loaded_module(env.root));
 }
@@ -518,14 +499,14 @@ void test_cancelled_game_task(PluginManager& manager, const Environment& env) {
 void test_repeated_reload_cycles(PluginManager& manager, const Environment& env) {
     for (int cycle = 0; cycle < kReloadCycles; ++cycle) {
         ARK_CHECK(manager.load_now("fixture.dll"));
-        manager.dispatch(CallbackKind::Frame, env.frame);
+        manager.dispatch(env.frame);
         ARK_CHECK(manager.unload_now("fixture.dll"));
         ARK_CHECK(!loaded_module(env.root));
     }
 }
 
 // ---------------------------------------------------------------------------
-// Service fixtures: dependencies, services, input adapters and cascades
+// Service fixtures: dependencies, services and cascades
 
 void install_service_fixtures(const Environment& env) {
     for (auto fixture :
@@ -545,146 +526,6 @@ void test_dependency_validation(PluginManager& manager, const Environment& env) 
     ARK_CHECK(!manager.load_now("cycle_a.dll"));
     ARK_CHECK(!loaded_module(env.root, L"cycle_a"));
     ARK_CHECK(!loaded_module(env.root, L"cycle_b"));
-}
-
-// Independent adapters can be registered in either order. A retained DLL must
-// still receive releases while its peer is reloaded, then detach on retry.
-void test_input_shutdown_retry(PluginManager& manager, const Environment& env) {
-    const auto route = [&](uint32_t message) {
-        return manager.route_window_input(message, kWparam, kLparam);
-    };
-    for (bool provider_first : {true, false}) {
-        for (bool retain_provider : {true, false}) {
-            ARK_CHECK(manager.load_now(provider_first ? "provider.dll" : "undeclared.dll"));
-            ARK_CHECK(manager.load_now(provider_first ? "undeclared.dll" : "provider.dll"));
-            const auto* retained = retain_provider ? "provider.dll" : "undeclared.dll";
-            const auto* other = retain_provider ? "undeclared.dll" : "provider.dll";
-            const auto* stem = retain_provider ? L"provider" : L"undeclared";
-            const auto module = loaded_module(env.root, stem);
-            ARK_CHECK(module);
-            manager.set_input_capture(true, true);
-            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
-            refuse_shutdown(module, true);
-            ARK_CHECK(!manager.unload_now(retained));
-            ARK_CHECK(manager.reload_now(other));
-            ARK_CHECK(loaded_module(env.root, stem) == module);
-            manager.set_input_capture(true, true);
-            const int before = call_int(module, "fixture_input_routes");
-            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
-            ARK_CHECK(call_int(module, "fixture_input_routes") == before + 2);
-            refuse_shutdown(module, false);
-            ARK_CHECK(manager.unload_now(retained));
-            ARK_CHECK(!loaded_module(env.root, stem));
-            ARK_CHECK(!route(retain_provider ? kProviderMessage : kPeerMessage));
-            ARK_CHECK(route(retain_provider ? kPeerMessage : kProviderMessage));
-            ARK_CHECK(manager.load_now(retained));
-            manager.set_input_capture(true, true);
-            ARK_CHECK(route(kProviderMessage) && route(kPeerMessage));
-            ARK_CHECK(manager.unload_now(retained));
-            ARK_CHECK(manager.unload_now(other));
-            ARK_CHECK(!manager.has_input_adapter());
-        }
-    }
-}
-
-void test_input_adapters(PluginManager& manager, HMODULE provider, HMODULE peer) {
-    const auto captures = [](HMODULE module) {
-        return call_int(module, "fixture_input_captures");
-    };
-    const auto routes = [](HMODULE module) {
-        return call_int(module, "fixture_input_routes");
-    };
-    const auto queries = [](HMODULE module) {
-        return call_int(module, "fixture_input_queries");
-    };
-    const auto capture = [](HMODULE module, bool mouse, bool keyboard) {
-        export_function<void (*)(bool, bool)>(module, "fixture_input_capture")(mouse, keyboard);
-    };
-    const auto detach = [](HMODULE module) {
-        return call_bool(module, "fixture_input_detach");
-    };
-    const auto attach = [](HMODULE module) {
-        return call_bool(module, "fixture_input_attach");
-    };
-    const auto route = [&](uint32_t message) {
-        return manager.route_window_input(message, kWparam, kLparam);
-    };
-
-    // Every adapter is called; no short circuit once a message is handled.
-    int provider_before = captures(provider);
-    int peer_before = captures(peer);
-    manager.set_input_capture(true, true);
-    ARK_CHECK(captures(provider) == provider_before + 1 && captures(peer) == peer_before + 1);
-    provider_before = routes(provider);
-    peer_before = routes(peer);
-    ARK_CHECK(route(kProviderMessage));
-    ARK_CHECK(routes(provider) == provider_before + 1 && routes(peer) == peer_before + 1);
-    ARK_CHECK(route(kPeerMessage));
-    provider_before = queries(provider);
-    peer_before = queries(peer);
-    ARK_CHECK(manager.input_protected());
-    ARK_CHECK(queries(provider) == provider_before + 1 && queries(peer) == peer_before + 1);
-
-    // Results are combined across adapters.
-    capture(provider, false, false);
-    ARK_CHECK(manager.input_protected());
-    ARK_CHECK(!route(kProviderMessage));
-    ARK_CHECK(route(kPeerMessage));
-    capture(provider, true, true);
-    capture(peer, false, false);
-    ARK_CHECK(manager.input_protected() && route(kProviderMessage));
-    ARK_CHECK(!route(kPeerMessage));
-
-    // Detaching one adapter leaves the other in place.
-    ARK_CHECK(detach(provider));
-    ARK_CHECK(manager.has_input_adapter());
-    capture(peer, true, true);
-    ARK_CHECK(manager.input_protected());
-    ARK_CHECK(route(kPeerMessage));
-    ARK_CHECK(!route(kProviderMessage));
-    ARK_CHECK(attach(provider));
-    manager.set_input_capture(true, true);
-
-    // Detaching waits for that owner's running callback only.
-    {
-        ManualResetEvent entered;
-        ManualResetEvent release;
-        ManualResetEvent removing;
-        ManualResetEvent removed;
-        ARK_CHECK(entered.get() && release.get() && removing.get() && removed.get());
-        export_function<void (*)(HANDLE, HANDLE)>(peer, "fixture_input_block")(entered.get(),
-                                                                               release.get());
-        bool routed = false;
-        bool detached = false;
-        std::thread callback([&] { routed = route(kPeerMessage); });
-        ARK_CHECK(WaitForSingleObject(entered.get(), kEnterTimeoutMs) == WAIT_OBJECT_0);
-        std::thread removal([&] {
-            SetEvent(removing.get());
-            detached = detach(peer);
-            SetEvent(removed.get());
-        });
-        ARK_CHECK(WaitForSingleObject(removing.get(), kEnterTimeoutMs) == WAIT_OBJECT_0);
-        ARK_CHECK(WaitForSingleObject(removed.get(), 20) == WAIT_TIMEOUT);
-        ARK_CHECK(route(kProviderMessage)); // The other owner remains callable.
-        ARK_CHECK(SetEvent(release.get()));
-        callback.join();
-        removal.join();
-        ARK_CHECK(routed && detached);
-    }
-
-    // The detached peer is no longer called.
-    const int peer_routes = routes(peer);
-    const int peer_queries = queries(peer);
-    ARK_CHECK(route(kProviderMessage));
-    ARK_CHECK(!route(kPeerMessage));
-    ARK_CHECK(manager.input_protected());
-    ARK_CHECK(routes(peer) == peer_routes && queries(peer) == peer_queries);
-    ARK_CHECK(detach(provider));
-    ARK_CHECK(!manager.has_input_adapter());
-    ARK_CHECK(!route(kProviderMessage) && !manager.input_protected());
-    ARK_CHECK(attach(peer));
-    ARK_CHECK(attach(provider));
-    manager.set_input_capture(true, true);
 }
 
 void test_service_access(PluginManager& manager, const Environment& env) {
@@ -712,22 +553,13 @@ void test_service_access(PluginManager& manager, const Environment& env) {
     ARK_CHECK(!query_service(indirect, kServiceAbi, sizeof(LifecycleService)));
     ARK_CHECK(!query_service(undeclared, kServiceAbi, sizeof(LifecycleService)));
 
-    test_input_adapters(manager, provider, undeclared);
     ARK_CHECK(manager.unload_now("indirect.dll"));
     ARK_CHECK(manager.unload_now("intermediate.dll"));
     ARK_CHECK(manager.unload_now("undeclared.dll"));
 }
 
-void test_provider_input_and_tasks(PluginManager& manager, const Environment& env) {
+void test_provider_tasks(PluginManager& manager, const Environment& env) {
     const auto provider = loaded_module(env.root, L"provider");
-    ARK_CHECK(manager.has_input_adapter());
-    manager.set_input_capture(true, true);
-    ARK_CHECK(manager.route_window_input(kProviderMessage, kWparam, kLparam));
-    ARK_CHECK(!manager.route_window_input(kPeerMessage, kWparam, kLparam));
-    ARK_CHECK(manager.input_protected());
-    manager.set_input_capture(false, false);
-    ARK_CHECK(!manager.route_window_input(kProviderMessage, kWparam, kLparam));
-    ARK_CHECK(!manager.input_protected());
 
     // A plugin-pumped task runs once and is not dispatched again.
     ARK_CHECK(call_bool(provider, "fixture_queue_task"));
@@ -746,12 +578,9 @@ void test_provider_protection(PluginManager& manager, const Environment& env) {
     // A provider with an active consumer cannot be unloaded and keeps working.
     const auto frames_before = service->frames();
     ARK_CHECK(!manager.unload_now("PROVIDER.DLL"));
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
     ARK_CHECK(service->frames() == frames_before + 1);
     ARK_CHECK(service->value() == kServiceInitialValue);
-    manager.set_input_capture(true, true);
-    ARK_CHECK(manager.input_protected());
-    ARK_CHECK(manager.route_window_input(kProviderMessage, kWparam, kLparam));
 
     // A refused consumer shutdown keeps its provider and dependency access.
     refuse_shutdown(consumer, true);
@@ -766,9 +595,8 @@ void test_provider_protection(PluginManager& manager, const Environment& env) {
     ARK_CHECK(sample_service(manager).consumer_shutdowns == 3);
     ARK_CHECK(manager.unload_now("provider.dll"));
     ARK_CHECK(!loaded_module(env.root, L"provider"));
-    ARK_CHECK(!manager.has_input_adapter());
     manager.dispatch_game_tasks();
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
 }
 
 // A provider with a blocked external service call cannot be unloaded until
@@ -875,7 +703,7 @@ void test_failed_initialization_rollback(PluginManager& manager, const Environme
     const auto provider = loaded_module(env.root, L"provider");
     ARK_CHECK(provider);
     manager.dispatch_game_tasks();
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
 
     // Refused cleanup keeps the failed plugin mapped with its registrations.
     ARK_CHECK(!manager.load_now("failed_init_refuse.dll"));
@@ -891,7 +719,7 @@ void test_failed_initialization_rollback(PluginManager& manager, const Environme
     ARK_CHECK(call_bool(provider, "fixture_publish_failed_service"));
     ARK_CHECK(manager.unload_now("provider.dll"));
     manager.dispatch_game_tasks();
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
 }
 
 void test_process_lifetime_provider(PluginManager& manager, const Environment& env) {
@@ -935,7 +763,7 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
     ARK_CHECK(loaded_module(env.root, L"consumer") == consumer);
     ARK_CHECK(shutdowns(consumer) == 0);
     ARK_CHECK(shutdowns(provider) == 0);
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
     ARK_CHECK(sample_service(manager).frames == frames_before + 1);
     ARK_CHECK(frames(consumer) == consumer_frames + 1);
 
@@ -948,10 +776,9 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
     ARK_CHECK(shutdowns(provider) == 1);
     ARK_CHECK(!manager.with_external_service(kServiceName, kServiceAbi, sizeof(LifecycleService),
                                              observe, &called));
-    ARK_CHECK(!manager.has_input_adapter());
     ARK_CHECK(!manager.load_now("provider.dll"));
     frames_before = frames(provider);
-    manager.dispatch(CallbackKind::Frame, env.frame);
+    manager.dispatch(env.frame);
     ARK_CHECK(frames(provider) == frames_before);
     manager.stop();
     ARK_CHECK(shutdowns(provider) == 1);
@@ -1013,7 +840,7 @@ Environment make_environment(int argc, wchar_t** argv) {
     Environment env;
     env.fixtures = fs::absolute(argc > 1 ? argv[1] : L".");
     env.root = env.fixtures / "lifecycle-runtime";
-    env.frame.imgui_version = ARK_FRAME_GUI_VERSION;
+    env.frame.frame_version = ARK_FRAME_VERSION;
     fs::create_directories(env.root / "plugins");
     install_fixture(env, env.root, L"fixture.dll");
     install_fixture(env, env.root, L"bad_abi.dll");
@@ -1039,16 +866,14 @@ void run_all(const Environment& env) {
     test_abi_rejection(manager);
     test_frame_callback_drain(manager, env);
     test_shutdown_refusal(manager, env);
-    test_frame_leases(manager, env);
     test_game_task_drain(manager, env);
     test_cancelled_game_task(manager, env);
     test_repeated_reload_cycles(manager, env);
 
     install_service_fixtures(env);
     test_dependency_validation(manager, env);
-    test_input_shutdown_retry(manager, env);
     test_service_access(manager, env);
-    test_provider_input_and_tasks(manager, env);
+    test_provider_tasks(manager, env);
     test_provider_protection(manager, env);
     test_external_service_lease(manager, env);
     test_cascade_reload(manager, env);
@@ -1073,7 +898,7 @@ int wmain(int argc, wchar_t** argv) {
              "initialization/cycles/missing/unsafe leaves, service ABI/size/direct-dependency "
              "checks, provider protection, cascade reload/restoration/fresh state/unmapped "
              "shadows, graph preflight veto, shutdown refusal/retry, queued provider-first "
-             "coalescing, failed-init rollback, task/input lifetime, consumer-first stop and "
+             "coalescing, failed-init rollback, task lifetime, consumer-first stop and "
              "process-lifetime retention");
         return 0;
     } catch (const std::exception& error) {

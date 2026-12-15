@@ -8,7 +8,7 @@
 
 > 本项目仅供学习与研究。使用第三方工具可能违反游戏的用户协议，由此产生的一切后果由使用者自行承担。
 
-## 8.0 浏览器工作台
+## 8.1 浏览器工作台
 
 双击 `ArkFramework.exe` 在默认浏览器中查询关卡、筛选干员和编辑编队。配套版本支持练度、技能、模组、五个本地编队槽和实时伤害统计。可选原生插件支持同步编队、开始本地战斗和结束返回。地图和出兵时间轴需要本地关卡详情提供程序。参见[独立构建与运行](docs/browser.md)。
 
@@ -50,7 +50,7 @@ docs/plugin-sdk.md      插件开发文档
 cmake -P cmake/package.cmake
 ```
 
-输出目录为 `package/ArkFramework-browser`。打包会构建、运行 CTest、安装、检查只有一个 EXE 并执行 `--check`。资源索引需[单独生成](docs/browser.md#独立构建)，放在发行目录的 `runtime` 下。
+输出目录为 `package/ArkFramework-browser`。打包会构建、运行 CTest、安装、检查只有一个 EXE 并执行 `--check`。资源索引需[单独生成](docs/browser.md#独立构建)，放在发行目录的 `runtime/data` 下。
 
 已有目录不会被覆盖。再次打包时指定新目录，例如 `cmake -Doutput=package/browser-2 -P cmake/package.cmake`。
 
@@ -75,11 +75,25 @@ ArkFramework.exe
 runtime\ArkFramework.dll
 runtime\ArkBootstrap.dll
 runtime\plugins\damage_meter.dll
+runtime\data\
+runtime\config\
+runtime\logs\
+runtime\cache\
 LICENSE
 licenses\
 ```
 
 双击 **ArkFramework.exe** 启动 Web。重复启动复用当前 Windows 会话中的服务。浏览器模式需要本地资源索引，详见[浏览器工作台](docs/browser.md)。
+
+### 迁移旧版数据
+
+关闭旧工作台和游戏，使用空白发行包。在源码目录执行以下命令，将路径换成两份安装的运行目录。
+
+```sh
+cmake -Dsource=old/runtime -Dtarget=new/runtime -P cmake/migrate-runtime.cmake
+```
+
+迁移保留原文件，逐个核对 SHA-256。编队、设置和草稿进入 `config`，索引进入 `data`，已有的新索引优先。日志、CSV 和试验记录分别进入 `logs`、`exports` 和 `trial-history`。不同内容的同名用户文件会中止迁移，已复制的文件保留。旧插件、缓存和临时命令不会复制。
 
 ### 原生加载器
 

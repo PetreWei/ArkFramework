@@ -1,4 +1,5 @@
 #pragma once
+#include <ark/runtime_paths.h>
 #include "../launcher_status.h"
 #include "../runtime_files.h"
 #include <fstream>
@@ -12,7 +13,7 @@ namespace fs = std::filesystem;
 class System {
     fs::path root_;
     std::mutex commands_;
-    fs::path config() const { return root_ / "workspace.ini"; }
+    fs::path config() const { return ark::paths::config(root_, "workspace.ini"); }
 public:
     explicit System(fs::path root) : root_(std::move(root)) {}
 

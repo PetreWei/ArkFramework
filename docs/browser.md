@@ -1,4 +1,4 @@
-# 8.0 浏览器工作台
+# 8.1 浏览器工作台
 
 在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整安装可通过 `ArkFramework.exe --loader` 启动原生加载器。单独发布的 Web 组件不含原生运行库。
 
@@ -28,9 +28,9 @@ ctest --preset browser
 cmake --install build/browser --prefix package/browser
 ```
 
-使用独立的构建和发布目录。安装后将本地索引放在 `runtime`。公开构建不带私有插件。更换发行版时，请先保存编队，在托盘退出旧 Web 服务，等旧原生会话结束后用新 EXE 启动。不要将不同版本的 DLL 混放或跨版热重载。回滚时同样退出新服务并从原目录启动。
+使用独立的构建和发布目录。安装后将本地索引放在 `runtime/data`。公开构建不带私有插件。更换发行版时，请先保存编队，在托盘退出旧 Web 服务，等旧原生会话结束后用新 EXE 启动。不要将不同版本的 DLL 混放或跨版热重载。回滚时同样退出新服务并从原目录启动。
 
-开发插件时，使用 `<ark/frame_version.h>` 的 `ARK_FRAME_GUI_VERSION` 填写和检查版本。版本值为 0，`on_frame` 的 `imgui_context` 为空，不调用 `on_draw`。核心在初始化插件前检查版本。测试 `python tests/web_runtime.py package/browser` 会检查发行包的普通导入表和延迟导入表。
+开发插件时，使用 `<ark/frame_version.h>` 的 `ARK_FRAME_VERSION` 填写和检查版本。版本值为 0，`on_frame` 的 `reserved_context` 为空。核心在初始化插件前检查版本。测试 `python tests/web_runtime.py package/browser` 会检查发行包的普通导入表和延迟导入表。
 
 ### 原生运行文件检查
 
@@ -38,7 +38,7 @@ cmake --install build/browser --prefix package/browser
 
 运行目录必须包含 `ArkFramework.dll` 和 `ArkBootstrap.dll`。插件按需安装。
 
-「系统」读取当前运行目录的 workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
+「系统」读取当前运行目录的 config/workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
 
 构建前安装 Node.js 22.12+ 和 npm。CMake 配置时会在 src/web/ui 安装锁定依赖并运行类型检查与 Vite 构建，首次安装需要访问 npm 仓库或本地缓存。Vue 在同一应用中渲染所有工作台页面、战术地图、敌人列表、时间轴和通知。原有 JS 继续处理数据请求、业务规则和本地存档。生成的 JS 和 CSS 随 EXE 分发。
 
@@ -48,7 +48,7 @@ cmake --install build/browser --prefix package/browser
 
 ### 本地草稿
 
-切换页面、选择关卡、收藏或编辑编队后，工作台自动将当前页面、关卡、最近 24 个关卡、收藏、地图侧栏、编队顺序及可用的练度保存到运行目录的 `web-draft.json`（最多 16 KiB）。同一目录的新版服务重新启动后优先读取该草稿。草稿不包含会话凭证，不会自动同步到游戏或启动战斗。需要长期保留多个方案时请使用编队槽。
+切换页面、选择关卡、收藏或编辑编队后，工作台自动将当前页面、关卡、最近 24 个关卡、收藏、地图侧栏、编队顺序及可用的练度保存到运行目录的 `config/web-draft.json`（最多 16 KiB）。同一目录的新版服务重新启动后优先读取该草稿。草稿不包含会话凭证，不会自动同步到游戏或启动战斗。需要长期保留多个方案时请使用编队槽。
 
 多个标签页同时编辑时，较旧的页面会暂停自动保存并显示提示。请先备份需要保留的编辑再刷新。读取失败时原文件会保留，可在关闭服务后备份并移走该文件，再启动工作台。
 
@@ -89,7 +89,7 @@ cmake --install build/browser --prefix package/browser
 - 在地图右侧切换「敌人情报」和「编队」，可直接按职业和星级筛选、拖入干员及调整顺序。侧栏与编队页共用同一份草稿，切换关卡不会清空队伍。
 - 编队页按职业、星级筛选。点击卡片加入或移除，也可拖到队伍里。拖动队员或依次点选两个位置完成排序。最多 12 人。空位用于追加，不保留间隔。
 - 点击队员头像或使用「配置干员」切换编辑对象。调整精英阶段会将等级设到该阶段上限。降低练度会清除未解锁的技能和模组，并限制技能等级。
-- 选择槽位后点击「保存编队」，将关卡、队员顺序和所有练度保存在资源索引所在目录的 `web-squad-1.json` 至 `web-squad-5.json`。点击「切换」将选定存档载入当前标签页，未保存的编辑会被替换。切换不会自动同步或开战。
+- 选择槽位后点击「保存编队」，将关卡、队员顺序和所有练度保存在运行目录的 `config/web-squad-1.json` 至 `web-squad-5.json`。点击「切换」将选定存档载入当前标签页，未保存的编辑会被替换。切换不会自动同步或开战。
 - 刷新同一标签页保留编队和语言。支持导出包含练度及关卡的 JSON v2，也可以导入仅包含干员 ID 的 v1。
 - 组件源码在 `src/web/ui`，启动代码与数据适配在 `src/web`。CMake 将 Vue 产物、HTML、CSS 和脚本内嵌到 EXE。发布 EXE 无需额外的前端服务器。
 
@@ -107,7 +107,7 @@ python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata 
 .\build\web\release\ArkFramework.exe --web
 ```
 
-Web 组件包含 EXE 与许可证。双击即可启动。使用完整安装时将索引放在 runtime 目录。开发构建也可读取仓库下 .tools/live-workspace 内的现有索引。图片读取同级或祖先目录下的 ArknightsGameResource/avatar、portrait 和 enemy。更新索引后重启本地服务。
+Web 组件包含 EXE 与许可证。双击即可启动。使用完整安装时将索引放在 runtime/data 目录。开发构建也可读取仓库下 .tools/live-workspace 内的现有索引。图片读取同级或祖先目录下的 ArknightsGameResource/avatar、portrait 和 enemy。更新索引后重启本地服务。
 
 ## 运行约定
 

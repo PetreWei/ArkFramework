@@ -41,7 +41,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         sizeof(ArkPluginInfoV1),
         kDeclaredAbiVersion,
-        ARK_FRAME_GUI_VERSION,
+        ARK_FRAME_VERSION,
         "Lifecycle Fixture",
         "1.0",
         "Tests",
@@ -50,7 +50,8 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
 }
 
 ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
-    if (host->on_draw(host->owner, on_frame, nullptr) != 0) return false;
+    if (host->reserved_48(host->owner, on_frame, nullptr) != 0 ||
+        host->reserved_96(host->owner, nullptr)) return false;
     api = host;
     entered_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     release_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);

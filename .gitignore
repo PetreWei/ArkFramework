@@ -4,6 +4,7 @@
 /dist/
 /ArkFramework.exe
 /runtime/
+/licenses/
 /package/
 /packages/
 *.o

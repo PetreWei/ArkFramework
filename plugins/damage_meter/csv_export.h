@@ -9,7 +9,7 @@
 
 namespace ark::damage_meter {
 
-// Writes `<root>/exports/damage-<pid>-<battle>.csv` (UTF-8 with BOM) with one line per row.
+// Writes `<root>/exports/damage-<pid>-<battle>.csv` (UTF-8 with BOM) with a numeric suffix on collision.
 // Returns the UTF-8 file path, or nullopt when the file cannot be opened. Throws on other
 // filesystem failures.
 std::optional<std::string> write_csv_report(const char* root_directory, const BattleStats& stats,

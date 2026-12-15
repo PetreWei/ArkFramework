@@ -3,7 +3,7 @@
 #include <windows.h>
 
 #include <filesystem>
-#include <fstream>
+#include <sstream>
 #include <iomanip>
 
 namespace ark::damage_meter {
@@ -34,14 +34,7 @@ std::optional<std::string> write_csv_report(const char* root_directory, const Ba
                                             const ActorNameMap& actor_names) {
     const std::filesystem::path directory = utf8_path(root_directory) / "exports";
     std::filesystem::create_directories(directory);
-    const std::filesystem::path file =
-        directory / ("damage-" + std::to_string(GetCurrentProcessId()) + "-" +
-                     std::to_string(stats.battle) + ".csv");
-    std::ofstream stream(file, std::ios::binary | std::ios::trunc);
-    if (!stream) {
-        return std::nullopt;
-    }
-
+    std::ostringstream stream;
     stream << kUtf8Bom << kHeader;
     const double duration = stats.duration();
     const double actual_total = stats.total(true);
@@ -54,7 +47,27 @@ std::optional<std::string> write_csv_report(const char* root_directory, const Ba
                << ratio(row->calculated, calculated_total) << ',' << row->elemental_buildup << ','
                << stats.game_time << '\n';
     }
-    return path_to_utf8(file);
+    if (!stream) return std::nullopt;
+    const auto bytes = stream.view();
+    if (bytes.size() > MAXDWORD) return std::nullopt;
+    // A hot reload can restart the battle counter in the same process.
+    const auto stem = "damage-" + std::to_string(GetCurrentProcessId()) + "-" +
+                      std::to_string(stats.battle);
+    for (unsigned n = 0; n < 10000; ++n) {
+        const auto file = directory / (stem + (n ? "-" + std::to_string(n) : "") + ".csv");
+        HANDLE out = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (out == INVALID_HANDLE_VALUE) {
+            if (GetLastError() == ERROR_FILE_EXISTS) continue;
+            return std::nullopt;
+        }
+        DWORD written = 0;
+        const bool ok = WriteFile(out, bytes.data(), static_cast<DWORD>(bytes.size()), &written,
+                                  nullptr) && written == bytes.size();
+        if (!CloseHandle(out) || !ok) return std::nullopt;
+        return path_to_utf8(file);
+    }
+    return std::nullopt;
 }
 
 } // namespace ark::damage_meter

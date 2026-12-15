@@ -1,4 +1,7 @@
-// Unit tests for the header-only damage meter model: event history, statistics and stage names.
+#include "../plugins/damage_meter/csv_export.h"
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
@@ -330,7 +333,27 @@ struct TestCase {
     void (*run)();
 };
 
+void test_repeat_export() {
+    namespace fs = std::filesystem;
+    const auto dir = "csv-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    ARK_CHECK(fs::create_directory(dir));
+    BattleStats stats{};
+    const auto first = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
+    ARK_CHECK(first.has_value());
+    std::ofstream{*first} << "existing";
+    const auto second = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
+    ARK_CHECK(second && *first != *second && fs::file_size(*second) > 0);
+    std::string marker;
+    std::ifstream{*first} >> marker;
+    ARK_CHECK(marker == "existing");
+    fs::remove(*first);
+    fs::remove(*second);
+    fs::remove(fs::path(dir) / "exports");
+    fs::remove(dir);
+}
+
 constexpr TestCase kTests[] = {
+    {"repeated CSV export preserves history", test_repeat_export},
     {"history replay and bounds", test_history_replay_and_bounds},
     {"damage types", test_damage_types},
     {"battle frame snapshot", test_battle_frame_snapshot},

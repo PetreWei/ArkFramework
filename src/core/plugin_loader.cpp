@@ -164,9 +164,9 @@ bool PluginManager::map_plugin(Plugin& plugin, ArkPluginInitialize& initialize,
                  ", host " + std::to_string(ARK_ABI_VERSION);
         return false;
     }
-    if (info->imgui_version != ARK_FRAME_GUI_VERSION) {
-        reason = "ImGui mismatch: plugin " + std::to_string(info->imgui_version) +
-                 ", host " + std::to_string(ARK_FRAME_GUI_VERSION);
+    if (info->frame_version != ARK_FRAME_VERSION) {
+        reason = "Frame ABI mismatch: plugin " + std::to_string(info->frame_version) +
+                 ", host " + std::to_string(ARK_FRAME_VERSION);
         return false;
     }
     {
@@ -291,19 +291,19 @@ void PluginManager::build_api(Plugin& plugin) {
     api = {};
     api.size = sizeof(ArkPluginApiV1);
     api.abi_version = ARK_ABI_VERSION;
-    api.imgui_version = ARK_FRAME_GUI_VERSION;
+    api.frame_version = ARK_FRAME_VERSION;
     api.test_host = test_host_ ? 1u : 0u;
     api.owner = &plugin;
     api.root_directory = root_utf8_.c_str();
     api.log = &PluginManager::api_log;
     api.on_frame = &PluginManager::api_on_frame;
-    api.on_draw = &PluginManager::api_on_draw;
+    api.reserved_48 = [](void*, ArkFrameCallback, void*) -> uint64_t { return 0; };
     api.remove_callback = &PluginManager::api_remove_callback;
     api.queue_game_task = &PluginManager::api_queue_game_task;
     api.pump_game_tasks = &PluginManager::api_pump_game_tasks;
     api.provide_service = &PluginManager::api_provide_service;
     api.require_service = &PluginManager::api_require_service;
-    api.set_input_adapter = &PluginManager::api_set_input_adapter;
+    api.reserved_96 = [](void*, const void*) { return false; };
     api.create_native_hook = &PluginManager::api_create_native_hook;
     api.enable_native_hook = &PluginManager::api_enable_native_hook;
     api.remove_native_hook = &PluginManager::api_remove_native_hook;
@@ -318,11 +318,6 @@ void PluginManager::api_log(void* owner, uint32_t level, const char* message) {
 
 uint64_t PluginManager::api_on_frame(void* owner, ArkFrameCallback callback, void* user) {
     return manager_instance()->add(owner, CallbackKind::Frame, callback, nullptr, user);
-}
-
-uint64_t PluginManager::api_on_draw(void*, ArkFrameCallback, void*) {
-    // Preserve the V1 function slot but reject registrations without a renderer.
-    return 0;
 }
 
 bool PluginManager::api_remove_callback(void* owner, uint64_t token) {
@@ -351,10 +346,6 @@ bool PluginManager::api_provide_service(void* owner, const char* name, uint32_t 
 const void* PluginManager::api_require_service(void* owner, const char* name, uint32_t abi,
                                                size_t minimum_size) {
     return manager_instance()->require_service(owner, name, abi, minimum_size);
-}
-
-bool PluginManager::api_set_input_adapter(void* owner, const ArkInputAdapterV1* adapter) {
-    return manager_instance()->set_input_adapter(owner, adapter);
 }
 
 uint64_t PluginManager::api_create_native_hook(void* owner, void* target, void* detour,

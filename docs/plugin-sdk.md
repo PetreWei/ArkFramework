@@ -10,7 +10,7 @@ ARK_EXPORT bool ark_plugin_shutdown();
 ARK_EXPORT bool ark_plugin_can_unload(char* reason, size_t capacity);
 ```
 
-`ArkPluginInfoV1` 声明结构大小、`ARK_ABI_VERSION`、`ARK_FRAME_GUI_VERSION`、名称、版本、作者、标志以及直接依赖的 DLL 文件名。ABI 或 帧接口版本不一致的插件会被拒绝加载。
+`ArkPluginInfoV1` 声明结构大小、`ARK_ABI_VERSION`、`ARK_FRAME_VERSION`、名称、版本、作者、标志以及直接依赖的 DLL 文件名。ABI 或 帧接口版本不一致的插件会被拒绝加载。
 
 最小示例：
 
@@ -25,14 +25,14 @@ void frame(void*, const ArkFrameV1*) {}
 } // namespace
 
 ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
-    static const ArkPluginInfoV1 info{sizeof(ArkPluginInfoV1), ARK_ABI_VERSION, ARK_FRAME_GUI_VERSION,
+    static const ArkPluginInfoV1 info{sizeof(ArkPluginInfoV1), ARK_ABI_VERSION, ARK_FRAME_VERSION,
                                       "Hello", "1.0.0", "Example"};
     return &info;
 }
 
 ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* api) {
     if (!api || api->size < sizeof(ArkPluginApiV1) || api->abi_version != ARK_ABI_VERSION ||
-        api->imgui_version != ARK_FRAME_GUI_VERSION) {
+        api->frame_version != ARK_FRAME_VERSION) {
         return false;
     }
     host = api;
@@ -69,7 +69,7 @@ ARK_EXPORT bool ark_plugin_shutdown() {
 
 ## 帧回调与游戏线程
 
-- `on_frame` 在渲染线程执行。帧接口版本固定为 0，`imgui_context` 始终为空。保留的 `on_draw` 字段仅用于维持 ABI 布局，注册时返回 0，不分发绘制事件。
+- `on_frame` 在渲染线程执行。帧接口版本固定为 0，`reserved_context` 始终为空。V1 原绘制和输入注册槽位（偏移 48、96）仅用于二进制兼容，拒绝注册。
 
 - 游戏主线程 API 不得在渲染回调中直接调用，应使用 `queue_game_task` 排队。核心只持有队列，由插件的原生线程适配器在正确的线程调用 `pump_game_tasks`。
 

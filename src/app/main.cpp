@@ -1,3 +1,4 @@
+#include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
@@ -182,7 +183,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     try {
         if (!args || !*args || !wcscmp(args, L"--web")) {
             auto root = runtime_directory();
-            if (!fs::is_regular_file(root / L"resource-index.tsv")) {
+            if (!fs::is_directory(root / "data") && !fs::is_regular_file(ark::paths::resources(root))) {
                 auto dev = loader_directory().parent_path().parent_path().parent_path();
                 if (fs::is_regular_file(dev / L"CMakeLists.txt") &&
                     fs::is_regular_file(dev / L".tools/live-workspace/resource-index.tsv")) {

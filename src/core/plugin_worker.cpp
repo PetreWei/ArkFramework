@@ -101,7 +101,6 @@ void PluginManager::run() {
             }
             InterlockedExchange(&status->states[i], state);
         }
-        InterlockedExchange(&status->web, 1);
         InterlockedExchange64(&status->tick, static_cast<LONG64>(GetTickCount64()));
     };
     update();

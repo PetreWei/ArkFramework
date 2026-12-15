@@ -57,9 +57,7 @@ struct Plugin {
 // lease has been released before calling shutdown or unmapping the DLL.
 class Invocation {
 public:
-    // `during_stopping` also admits a plugin that is stopping but has not yet
-    // completed its shutdown (used for input adapters during their rundown).
-    explicit Invocation(std::shared_ptr<Plugin> owner, bool during_stopping = false);
+    explicit Invocation(std::shared_ptr<Plugin> owner);
     ~Invocation();
 
     Invocation(const Invocation&) = delete;
@@ -130,16 +128,8 @@ public:
     bool reload_now(const std::string& filename, uint32_t timeout_ms = 3000,
                     std::vector<std::wstring>* affected = nullptr);
 
-    // With `frame_leases`, each invoked plugin stays leased until the caller
-    // clears the vector (e.g. until the frame has been presented).
-    void dispatch(CallbackKind kind, const ArkFrameV1& frame,
-                  std::vector<std::unique_ptr<Invocation>>* frame_leases = nullptr);
+    void dispatch(const ArkFrameV1& frame);
     void dispatch_game_tasks();
-
-    void set_input_capture(bool mouse, bool keyboard);
-    bool route_window_input(uint32_t message, uintptr_t wparam, intptr_t lparam);
-    bool input_protected();
-    bool has_input_adapter();
 
     bool with_external_service(const char* name, uint32_t abi, size_t min_size,
                                ArkServiceCallback callback, void* user);
@@ -173,16 +163,6 @@ private:
         size_t size;
     };
 
-    struct InputAdapter {
-        std::shared_ptr<Plugin> owner;
-        ArkInputAdapterV1 table{};
-        std::mutex mutex;
-        std::condition_variable drained;
-        size_t in_flight = 0;
-        bool accepting = true;
-    };
-    struct InputLease;
-
     struct Request {
         std::string operation;
         std::string filename;
@@ -195,7 +175,6 @@ private:
     void build_api(Plugin& plugin);
     static void api_log(void* owner, uint32_t level, const char* message);
     static uint64_t api_on_frame(void* owner, ArkFrameCallback callback, void* user);
-    static uint64_t api_on_draw(void* owner, ArkFrameCallback callback, void* user);
     static bool api_remove_callback(void* owner, uint64_t token);
     static bool api_queue_game_task(void* owner, ArkGameTask task, void* user);
     static void api_pump_game_tasks(void* owner);
@@ -203,7 +182,6 @@ private:
                                     size_t size);
     static const void* api_require_service(void* owner, const char* name, uint32_t abi,
                                            size_t minimum_size);
-    static bool api_set_input_adapter(void* owner, const ArkInputAdapterV1* adapter);
     static uint64_t api_create_native_hook(void* owner, void* target, void* detour,
                                            void** original);
     static bool api_enable_native_hook(void* owner, uint64_t id, bool enabled);
@@ -218,13 +196,6 @@ private:
     uint64_t create_native_hook(void* owner, void* target, void* detour, void** original);
     bool enable_native_hook(void* owner, uint64_t id, bool enabled);
     bool remove_native_hook(void* owner, uint64_t id);
-
-    // Input adapters.
-    bool set_input_adapter(void* owner, const ArkInputAdapterV1* adapter);
-    std::vector<std::shared_ptr<InputAdapter>> input_snapshot();
-    std::unique_ptr<InputLease> acquire_input_lease(const std::shared_ptr<InputAdapter>& adapter);
-    template <typename Call>
-    void for_each_input_adapter(const char* failure_message, Call&& call);
 
     // Loading.
     bool load(const std::filesystem::path& input, std::vector<std::wstring>& chain,
@@ -260,7 +231,6 @@ private:
     std::vector<std::shared_ptr<Plugin>> plugins_;
     std::vector<Callback> callbacks_;
     std::vector<Service> services_;
-    std::vector<std::shared_ptr<InputAdapter>> input_adapters_;
     std::deque<Request> requests_;
     ReloadNotice reload_notice_;
     std::deque<LogEntry> logs_;

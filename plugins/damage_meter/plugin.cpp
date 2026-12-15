@@ -63,7 +63,7 @@ void on_frame(void* user, const ArkFrameV1*) {
 
 bool host_is_compatible(const ArkPluginApiV1* host) {
     return host && host->size >= sizeof(ArkPluginApiV1) && host->abi_version == ARK_ABI_VERSION &&
-           host->imgui_version == ARK_FRAME_GUI_VERSION && host->queue_game_task &&
+           host->frame_version == ARK_FRAME_VERSION && host->queue_game_task &&
            host->pump_game_tasks && host->on_frame && host->provide_service &&
            host->create_native_hook && host->enable_native_hook &&
            host->remove_native_hook && host->log && host->root_directory;
@@ -130,7 +130,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         .size = sizeof(ArkPluginInfoV1),
         .abi_version = ARK_ABI_VERSION,
-        .imgui_version = ARK_FRAME_GUI_VERSION,
+        .frame_version = ARK_FRAME_VERSION,
         .name = "Damage Meter",
         .version = "1.1.0",
         .author = "ArkFramework",
