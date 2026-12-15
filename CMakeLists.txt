@@ -41,7 +41,7 @@ function(ark_wide_entry_point)
 endfunction()
 
 # ---------------------------------------------------------------------------
-# Sources. The globs mirror build.ps1 so both builds always agree.
+# Sources for the native runtime and plugins.
 # ---------------------------------------------------------------------------
 file(GLOB ARK_CORE_SOURCES CONFIGURE_DEPENDS src/core/*.cpp)
 file(GLOB ARK_NATIVE_HOOK_SOURCES CONFIGURE_DEPENDS src/core/native_hook*.cpp)

@@ -9,7 +9,7 @@
 namespace ark::loader {
 
 // Result of one loader run. Serialized as a single JSON object whose field names and
-// stage strings are consumed by load-game.ps1 and external tooling.
+// stage strings are consumed by external tooling.
 struct LoadReport {
     DWORD pid = 0;
     DWORD error = 0;

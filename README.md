@@ -63,29 +63,32 @@ docs/plugin-sdk.md      插件开发文档
 
 ## 构建
 
-需要 [Zig 0.15.2](https://ziglang.org/download/)（作为 C/C++ 编译器），放在 `PATH` 中或 `.tools\zig\ziglang\zig.exe`。
+需要 CMake 3.22+、Ninja、Node.js 22.12+、npm 和 [Zig 0.15.2](https://ziglang.org/download/)。将工具加入 PATH，Zig 也可以放在 `.tools\zig\ziglang\zig.exe`。生成资源索引需要 Python 3.9+。
 
-```powershell
-.\build.ps1                 # 运行测试并构建全部组件到 dist\
-.\build.ps1 -Target Tests   # 仅构建并运行自动测试
-.\build.ps1 -Target Plugin  # 仅重编插件（需先完成一次完整构建）
-.\build.ps1 -Target Workspace  # 仅更新工作台布局，保留伤害统计和其他插件
-.\build.ps1 -Release        # 无调试信息的发布构建，中间文件位于 build\release
-.\package.ps1               # 发布构建 + 全部测试，生成 package\ArkFramework
+### 一键打包
+
+在仓库根目录选择一个版本。两者都使用 `ArkFramework.exe` 启动。
+
+```sh
+cmake -P cmake/package.cmake
+cmake -Dedition=desktop -P cmake/package.cmake
 ```
 
-核心运行中时 `ArkFramework.dll` 与 `ArkImGui.dll` 无法覆盖，可用 `-DistDirectory <目录>` 构建到其他目录；插件可直接覆盖后热重载。
+默认的 `browser` 版不包含 ImGui，输出到 `package/ArkFramework-browser`。`desktop` 版保留旧桌面面板，输出到 `package/ArkFramework-desktop`。打包会构建、运行 CTest、安装、检查只有一个 EXE 并执行 `--check`。资源索引需[单独生成](docs/browser.md#独立构建)，放在发行目录的 `runtime` 下。
 
-开发时先完整构建一次，再从该目录启动。修改布局后运行 `.\build.ps1 -Target Workspace`，自定义目录需追加原来的 `-DistDirectory` 参数。脚本在插件目录外完成链接后替换文件，保留上一份 `plugins/workspace.dll.bak`。在独立窗口可见时，日志出现 `Workspace layout active` 表示新布局已开始绘制。重新加载布局会重建页面导航，不会主动重载伤害统计。升级旧版核心或更新共享 ImGui 库仍需重启一次游戏。
+已有目录不会被覆盖。再次打包时指定新目录，例如 `cmake -Doutput=package/browser-2 -P cmake/package.cmake`。
 
-也可使用 CMake 3.22+ 与 Ninja。`cmake/zig-toolchain.cmake` 使用 Zig 自带的 Clang（`x86_64-windows-gnu`），该配置已验证可构建并通过全部 CTest；MSVC 尚未验证。
+### 开发构建
 
-```powershell
-cmake -S . -B build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release --toolchain cmake/zig-toolchain.cmake
-cmake --build build-cmake
-ctest --test-dir build-cmake --output-on-failure
-cmake --install build-cmake --prefix package/ArkFramework
+```sh
+cmake --preset browser
+cmake --build --preset browser
+ctest --preset browser
 ```
+
+将以上三条命令中的 `browser` 换成 `desktop` 可构建兼容版。开发产物位于 `build/<预设名>/dist`。只构建前端宿主与部分测试可使用 [web 预设](docs/browser.md#独立构建)。
+
+完整构建后可用 `cmake --build --preset browser --target damage_meter` 单独编译伤害统计，或用 `cmake --build --preset desktop --target workspace` 编译桌面布局。构建不会自动备份或部署插件。更新前请备份已安装的 DLL，避免覆盖运行中的核心库。
 
 ## 使用
 
@@ -139,30 +142,26 @@ ArkFrameworkLoader.exe --pid <PID> --diagnose     # 只报告加载器与目标�
 ArkFrameworkLoader.exe --self-test [--method ...] # 在测试宿主中验证加载流程
 ```
 
-开发时可使用 `load-game.ps1` 包装上述命令，并在 `.tools\` 下生成 JSON 报告：
-
-```powershell
-.\load-game.ps1 -Watch -Method remote-thread -TimeoutSeconds 120 -ElevateIfRequired
-```
+如需 JSON 报告，请在开发加载器命令中指定 `--report <文件路径>`。
 
 ## 测试
 
-`build.ps1` 会构建并运行：
+`ctest --preset browser` 和 `ctest --preset desktop` 会运行所选版本的测试，包括以下项目。
 
 - `damage_meter_tests`：事件历史、统计模型与关卡名索引。
 - `lifecycle_tests`：使用真实 DLL 的加载、依赖、服务租约、热重载、失败恢复与回调排空。
 - `native_hook_tests`：共享钩子链、启用/禁用、跨线程卸载排空与原生返回。
 
-`dist\ArkFrameworkHost.exe` 是独立的 D3D11 测试宿主，用回放数据验证浮层绘制与插件生命周期；以下命令覆盖三种加载方式，均检查实际绘制与正常退出：
+`build\desktop\dist\ArkFrameworkHost.exe` 是独立的 D3D11 测试宿主，用回放数据验证浮层绘制与插件生命周期；以下命令覆盖三种加载方式，均检查实际绘制与正常退出：
 
 ```powershell
-.\dist\ArkFrameworkHost.exe --self-test
-.\dist\ArkFrameworkLoader.exe --self-test --method remote-thread --timeout-seconds 30
-.\dist\ArkFrameworkLoader.exe --self-test --method window-hook --timeout-seconds 30
-.\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
+.\build\desktop\dist\ArkFrameworkHost.exe --self-test
+.\build\desktop\dist\ArkFrameworkLoader.exe --self-test --method remote-thread --timeout-seconds 30
+.\build\desktop\dist\ArkFrameworkLoader.exe --self-test --method window-hook --timeout-seconds 30
+.\build\desktop\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
 ```
 
-关窗死锁回归：`.\dist\ArkFrameworkHost.exe --close-test`。宿主在浮层已绘制后发送 `WM_CLOSE`，并在应用窗口回调中等待框架线程完成退出；退出码 `0` 表示窗口回调未阻塞框架清理。
+关窗死锁回归：`.\build\desktop\dist\ArkFrameworkHost.exe --close-test`。宿主在浮层已绘制后发送 `WM_CLOSE`，并在应用窗口回调中等待框架线程完成退出；退出码 `0` 表示窗口回调未阻塞框架清理。
 
 ## 插件开发
 
