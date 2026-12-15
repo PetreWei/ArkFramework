@@ -67,5 +67,10 @@ async page=>{
   await el("#edit-id").selectOption({index:1})
   if(await el("#edit-id").inputValue()==="char_222_bpipe")throw Error("Operator selection")
   await el("#edit-id").selectOption("char_222_bpipe")
+  await slots.nth(1).dblclick()
+  const remaining=initial.filter((_,i)=>i!==1)
+  if(String(await order())!==String(remaining))throw Error("Double-click must remove only the targeted member")
+  await el("#slots .slot:not(.filled)").first().dblclick()
+  if(String(await order())!==String(remaining))throw Error("Empty slot removed a member")
   return bounds
 }

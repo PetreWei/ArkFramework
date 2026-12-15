@@ -128,6 +128,7 @@ function readFile() {
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i,editing:r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" :tabindex="r.team[i]?0:-1" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
         :aria-pressed="!!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="r.team[i] && r.edit(r.team[i])"
+        @dblclick.prevent="r.team[i] && r.removeMember(i)"
         @keydown.enter.self.prevent="r.team[i] && r.edit(r.team[i])" @keydown.space.self.prevent="r.team[i] && r.edit(r.team[i])"
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
@@ -135,7 +136,7 @@ function readFile() {
           <img data-bust v-portrait="r.team[i]" draggable="false" alt="">
           <ClassBadge :category="categories.get(r.team[i]) || ''"/>
           <SkillBadge :id="r.team[i]"/>
-          <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">×</button>
+          <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)" @dblclick.stop>×</button>
         </template>
         <template v-else>+</template>
       </div>
