@@ -27,6 +27,7 @@ export interface Settings {
   native: number
   tray: number
   headless: number
+  browserBuild: number
   browser: number
   missingFiles: string[]
   compact: number

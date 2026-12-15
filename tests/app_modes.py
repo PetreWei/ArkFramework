@@ -18,10 +18,11 @@ with tempfile.TemporaryDirectory() as folder:
     root = base / "runtime"
     (root / "plugins").mkdir(parents=True)
     config = root / "workspace.ini"
-    core = ("ArkFramework.dll", "ArkBootstrap.dll", "ArkImGui.dll")
+    web = sys.argv[2:3] == ["ON"]
+    core = ("ArkFramework.dll", "ArkBootstrap.dll") + (() if web else ("ArkImGui.dll",))
     for name in core:
         (root / name).touch()
-    check(exe, 2)  # Legacy direct desktop launch without a setting.
+    check(exe, 0 if web else 2)
     config.write_text("[ui]\nbrowser=1\n")
     check(exe, 0)
     for name in core:
@@ -29,6 +30,6 @@ with tempfile.TemporaryDirectory() as folder:
         check(exe, 2)
         (root / name).touch()
     config.write_text("[ui]\nbrowser=0\n")
-    check(exe, 2)
+    check(exe, 0 if web else 2)
     (root / "plugins/workspace.dll").touch()
     check(exe, 0)

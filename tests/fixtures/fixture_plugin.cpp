@@ -4,7 +4,7 @@
 #include <windows.h>
 
 #include <ark/plugin.h>
-#include <imgui.h>
+#include <ark/frame_version.h>
 
 namespace {
 
@@ -41,7 +41,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         sizeof(ArkPluginInfoV1),
         kDeclaredAbiVersion,
-        IMGUI_VERSION_NUM,
+        ARK_FRAME_GUI_VERSION,
         "Lifecycle Fixture",
         "1.0",
         "Tests",

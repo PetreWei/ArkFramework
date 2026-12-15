@@ -17,6 +17,7 @@ public:
     explicit System(fs::path root) : root_(std::move(root)) {}
 
     bool save(const std::string& key, const std::string& value) {
+        if (runtime::browser_build && key == "browser") return false;
         if (key != "browser" && key != "english" && key != "compact") return false;
         if (value != "0" && value != "1") return false;
         return WritePrivateProfileStringW(L"ui", std::wstring(key.begin(), key.end()).c_str(),
@@ -45,6 +46,7 @@ public:
             ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"headless\":" + std::to_string(s && s->web) +
+            ",\"browserBuild\":" + std::to_string(runtime::browser_build) +
             ",\"browser\":" + std::to_string(files.browser) +
             ",\"missingFiles\":[" + missing + "]" +
             ",\"english\":" + std::to_string(setting(L"english")) +
@@ -64,6 +66,7 @@ public:
 
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
+        if (runtime::browser_build && id == 0) return 400;
         if (id >= runtime::names.size() || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);

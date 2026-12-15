@@ -4,6 +4,7 @@
 #include <dxgi.h>
 
 #include <atomic>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -65,6 +66,7 @@ private:
     static LRESULT CALLBACK desktop_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
     // Renderer binding (overlay_renderer.cpp).
+    static bool is_application_window(const DXGI_SWAP_CHAIN_DESC& desc);
     bool bind(IDXGISwapChain* chain);
     bool create_imgui_context();
     bool subclass_window();
@@ -112,6 +114,7 @@ private:
     std::map<HWND, WNDPROC> window_procs_;
     ImGuiContext* imgui_ = nullptr;
 
+    std::chrono::steady_clock::time_point last_frame_{};
     bool ready_ = false;
     bool overlay_visible_ = true;
     bool menu_visible_ = true;

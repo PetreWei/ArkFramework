@@ -4,6 +4,7 @@
 
 #include "console.h"
 #include "../launcher_status.h"
+#include "../runtime_files.h"
 #include "elevation.h"
 #include "framework_loader.h"
 #include "log_tail.h"
@@ -46,13 +47,10 @@ bool resume_session(const std::filesystem::path& root, launcher::Publisher& stat
 }
 
 bool framework_files_present(const std::filesystem::path& root) {
-    for (const wchar_t* name : {L"ArkFramework.dll", L"ArkImGui.dll"}) {
-        if (GetFileAttributesW((root / name).c_str()) == INVALID_FILE_ATTRIBUTES) {
-            print_status(L"缺少 %ls：请保持加载器所在文件夹完整。", name);
-            return false;
-        }
-    }
-    return true;
+    const auto files = runtime::inspect_files(root);
+    for (const auto& name : files.missing)
+        print_status(L"缺少 %ls：请保持加载器所在文件夹完整。", utf8_to_wide(name).c_str());
+    return files.missing.empty();
 }
 
 // Waits for one new game launch and loads it. Returns false on a watcher error that ends

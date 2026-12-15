@@ -65,7 +65,7 @@ PluginManager::PluginManager(std::filesystem::path root, bool test_host)
       root_utf8_(to_utf8(root_)),
       test_host_(test_host),
       preferences_(root_) {
-    browser_only_ = !test_host_ && runtime::web_mode(root_);
+    browser_only_ = runtime::browser_build || (!test_host_ && runtime::web_mode(root_));
     if (current_manager) {
         throw std::runtime_error("Only one plugin manager per process is supported");
     }

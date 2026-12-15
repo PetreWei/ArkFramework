@@ -4,8 +4,7 @@
 #include <vector>
 
 namespace ark::runtime {
-// The core links ArkImGui even with the browser UI. Only the desktop layout
-// plugin is optional. Installed plugins still participate in normal discovery.
+// A desktop-capable core links ImGui even when its windows are hidden.
 struct RuntimeFiles {
     bool browser;
     std::vector<std::string> missing;
@@ -20,7 +19,7 @@ inline RuntimeFiles inspect_files(const std::filesystem::path& root) {
     };
     require("ArkFramework.dll");
     require("ArkBootstrap.dll");
-    require("ArkImGui.dll");
+    if (!browser_build) require("ArkImGui.dll");
     if (!result.browser) require("plugins/workspace.dll");
     return result;
 }

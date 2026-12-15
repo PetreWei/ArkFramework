@@ -5,6 +5,13 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ArkFramework targets Windows x64")
 endif()
 
+option(ARK_BROWSER_ONLY "Build the native runtime without desktop panels or ImGui" OFF)
+if(ARK_BROWSER_ONLY)
+  add_compile_definitions(ARK_BROWSER_ONLY)
+else()
+  set(ARK_GUI_LIB ArkImGui)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -55,16 +62,17 @@ target_include_directories(ark_headers INTERFACE include "${IMGUI_DIR}")
 target_compile_definitions(ark_headers INTERFACE
   UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN IMGUI_USER_CONFIG="ark/imgui_config.h")
 
-add_library(ArkImGui SHARED
-  "${IMGUI_DIR}/imgui.cpp"
-  "${IMGUI_DIR}/imgui_draw.cpp"
-  "${IMGUI_DIR}/imgui_tables.cpp"
-  "${IMGUI_DIR}/imgui_widgets.cpp"
-  "${IMGUI_DIR}/backends/imgui_impl_dx11.cpp"
-  "${IMGUI_DIR}/backends/imgui_impl_win32.cpp")
-target_compile_definitions(ArkImGui PRIVATE ARK_IMGUI_BUILD)
-target_link_libraries(ArkImGui PUBLIC ark_headers PRIVATE d3d11 dxgi dwmapi gdi32 user32)
-
+if(NOT ARK_BROWSER_ONLY)
+  add_library(ArkImGui SHARED
+    "${IMGUI_DIR}/imgui.cpp"
+    "${IMGUI_DIR}/imgui_draw.cpp"
+    "${IMGUI_DIR}/imgui_tables.cpp"
+    "${IMGUI_DIR}/imgui_widgets.cpp"
+    "${IMGUI_DIR}/backends/imgui_impl_dx11.cpp"
+    "${IMGUI_DIR}/backends/imgui_impl_win32.cpp")
+  target_compile_definitions(ArkImGui PRIVATE ARK_IMGUI_BUILD)
+  target_link_libraries(ArkImGui PUBLIC ark_headers PRIVATE d3d11 dxgi dwmapi gdi32 user32)
+endif()
 add_library(ark_minhook STATIC
   "${MINHOOK_DIR}/src/buffer.c"
   "${MINHOOK_DIR}/src/hook.c"
@@ -82,11 +90,15 @@ target_link_libraries(ark_native_hooks PRIVATE ark_headers ark_minhook)
 add_library(ark_plugin_runtime OBJECT ${ARK_PLUGIN_RUNTIME_SOURCES})
 target_link_libraries(ark_plugin_runtime PRIVATE ark_headers ark_minhook)
 
+if(ARK_BROWSER_ONLY)
+  list(FILTER ARK_CORE_ENTRY_SOURCES EXCLUDE REGEX "/overlay_")
+  list(FILTER ARK_DAMAGE_METER_SOURCES EXCLUDE REGEX "/meter_panel[.]cpp$")
+endif()
 add_library(ArkFramework SHARED
   ${ARK_CORE_ENTRY_SOURCES}
   $<TARGET_OBJECTS:ark_plugin_runtime>
   $<TARGET_OBJECTS:ark_native_hooks>)
-target_link_libraries(ArkFramework PRIVATE ArkImGui ark_headers ark_minhook d3d11 dxgi user32 gdi32)
+target_link_libraries(ArkFramework PRIVATE ${ARK_GUI_LIB} ark_headers ark_minhook d3d11 dxgi user32 gdi32)
 
 add_executable(ArkFrameworkLoader ${ARK_LOADER_SOURCES})
 target_link_libraries(ArkFrameworkLoader PRIVATE ark_headers user32 advapi32 shell32)
@@ -108,7 +120,7 @@ target_link_libraries(ArkBootstrap PRIVATE user32)
 add_executable(ArkFrameworkHost WIN32 ${ARK_TEST_HOST_SOURCES})
 target_link_libraries(ArkFrameworkHost PRIVATE ark_headers d3d11 dxgi user32 gdi32)
 
-ark_output_directory("${ARK_DIST_DIRECTORY}" ArkImGui ArkFramework ArkFrameworkLoader ArkBootstrap
+ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkFrameworkLoader ArkBootstrap
   ArkFrameworkHost)
 ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 
@@ -160,22 +172,28 @@ install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION . COMPONENT Web EXCLU
 install(FILES LICENSE DESTINATION . COMPONENT Web EXCLUDE_FROM_ALL)
 
 
-add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp
-    plugins/workspace/resource_browser.cpp)
-target_link_libraries(workspace PRIVATE ark_headers ArkImGui ark_resources)
-ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
+if(NOT ARK_BROWSER_ONLY)
+  ark_output_directory("${ARK_DIST_DIRECTORY}" ArkImGui)
+  add_library(workspace SHARED plugins/workspace/plugin.cpp plugins/workspace/overlay_layout.cpp
+      plugins/workspace/resource_browser.cpp)
+  target_link_libraries(workspace PRIVATE ark_headers ArkImGui ark_resources)
+  ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" workspace)
 
-# ---------------------------------------------------------------------------
+endif()
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
-target_link_libraries(damage_meter PRIVATE ark_headers ArkImGui user32)
+target_link_libraries(damage_meter PRIVATE ark_headers ${ARK_GUI_LIB} user32)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
 
 # Only the daily entry point and the runtime are distributed. Test hosts,
 # diagnostic utilities and any third-party plugins stay in the build tree.
 install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION .)
-install(FILES "$<TARGET_FILE:ArkFramework>" "$<TARGET_FILE:ArkImGui>"
+if(NOT ARK_BROWSER_ONLY)
+  install(FILES "$<TARGET_FILE:ArkImGui>" DESTINATION runtime)
+  install(FILES "$<TARGET_FILE:workspace>" DESTINATION runtime/plugins)
+endif()
+install(FILES "$<TARGET_FILE:ArkFramework>"
   "$<TARGET_FILE:ArkBootstrap>" DESTINATION runtime)
-install(FILES "$<TARGET_FILE:workspace>" "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
+install(FILES "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
 install(FILES LICENSE DESTINATION .)
 install(FILES "${IMGUI_DIR}/LICENSE.txt" DESTINATION licenses RENAME Dear-ImGui.txt)
 install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.txt)
@@ -199,7 +217,10 @@ if(BUILD_TESTING)
   target_link_libraries(web_host_tests PRIVATE ark_web)
   find_package(Python3 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
-    add_test(NAME app_modes COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_modes.py" "$<TARGET_FILE:ArkFrameworkApp>")
+    if(ARK_BROWSER_ONLY)
+      add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
+    endif()
+    add_test(NAME app_modes COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_modes.py" "$<TARGET_FILE:ArkFrameworkApp>" "${ARK_BROWSER_ONLY}")
     add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_host.py" "$<TARGET_FILE:web_host_tests>")
     add_test(NAME web_single COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_single.py" "$<TARGET_FILE:web_host_tests>")
     set_tests_properties(web_host web_single PROPERTIES TIMEOUT 35)
@@ -211,31 +232,35 @@ if(BUILD_TESTING)
   add_executable(resource_catalog_tests tests/resource_catalog_tests.cpp)
   target_link_libraries(resource_catalog_tests PRIVATE ark_resources)
   add_test(NAME resource_catalog COMMAND resource_catalog_tests)
-  add_executable(portrait_gpu_tests tests/portrait_gpu_tests.cpp)
-  target_link_libraries(portrait_gpu_tests PRIVATE ark_headers ArkImGui d3d11)
-  ark_output_directory("${ARK_TEST_DIRECTORY}" portrait_gpu_tests)
-  add_dependencies(portrait_gpu_tests resource_browser_tests)
-  add_test(NAME portrait_gpu COMMAND portrait_gpu_tests)
+  if(NOT ARK_BROWSER_ONLY)
+    add_executable(portrait_gpu_tests tests/portrait_gpu_tests.cpp)
+    target_link_libraries(portrait_gpu_tests PRIVATE ark_headers ArkImGui d3d11)
+    ark_output_directory("${ARK_TEST_DIRECTORY}" portrait_gpu_tests)
+    add_dependencies(portrait_gpu_tests resource_browser_tests)
+    add_test(NAME portrait_gpu COMMAND portrait_gpu_tests)
+  endif()
   add_executable(portrait_tests tests/portrait_tests.cpp)
   target_link_libraries(portrait_tests PRIVATE ark_resources)
   add_test(NAME portrait_decode COMMAND portrait_tests)
   add_executable(workspace_tests tests/workspace_tests.cpp)
   target_link_libraries(workspace_tests PRIVATE ark_headers)
-  add_executable(resource_browser_tests tests/resource_browser_tests.cpp)
-  target_link_libraries(resource_browser_tests PRIVATE ark_headers ArkImGui)
-  add_dependencies(resource_browser_tests workspace)
-  ark_output_directory("${ARK_TEST_DIRECTORY}" resource_browser_tests)
-  add_custom_command(TARGET resource_browser_tests POST_BUILD COMMAND ${CMAKE_COMMAND} -E
-    copy_if_different "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:resource_browser_tests>")
-  add_test(NAME resource_browser COMMAND resource_browser_tests "$<TARGET_FILE:workspace>" "${ARK_TEST_DIRECTORY}")
-  add_executable(workspace_ui_tests tests/workspace_ui_tests.cpp plugins/workspace/overlay_layout.cpp)
-  target_link_libraries(workspace_ui_tests PRIVATE ark_headers ArkImGui)
-  ark_output_directory("${ARK_TEST_DIRECTORY}" workspace_ui_tests)
-  ark_wide_entry_point(workspace_ui_tests)
-  add_custom_command(TARGET workspace_ui_tests POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:workspace_ui_tests>")
-  add_test(NAME workspace_interaction COMMAND workspace_ui_tests)
+  if(NOT ARK_BROWSER_ONLY)
+    add_executable(resource_browser_tests tests/resource_browser_tests.cpp)
+    target_link_libraries(resource_browser_tests PRIVATE ark_headers ArkImGui)
+    add_dependencies(resource_browser_tests workspace)
+    ark_output_directory("${ARK_TEST_DIRECTORY}" resource_browser_tests)
+    add_custom_command(TARGET resource_browser_tests POST_BUILD COMMAND ${CMAKE_COMMAND} -E
+      copy_if_different "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:resource_browser_tests>")
+    add_test(NAME resource_browser COMMAND resource_browser_tests "$<TARGET_FILE:workspace>" "${ARK_TEST_DIRECTORY}")
+    add_executable(workspace_ui_tests tests/workspace_ui_tests.cpp plugins/workspace/overlay_layout.cpp)
+    target_link_libraries(workspace_ui_tests PRIVATE ark_headers ArkImGui)
+    ark_output_directory("${ARK_TEST_DIRECTORY}" workspace_ui_tests)
+    ark_wide_entry_point(workspace_ui_tests)
+    add_custom_command(TARGET workspace_ui_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:ArkImGui>" "$<TARGET_FILE_DIR:workspace_ui_tests>")
+    add_test(NAME workspace_interaction COMMAND workspace_ui_tests)
+  endif()
   add_executable(damage_meter_tests tests/damage_meter_tests.cpp)
   target_link_libraries(damage_meter_tests PRIVATE ark_headers)
 

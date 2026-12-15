@@ -118,7 +118,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     auto stamp = std::filesystem::last_write_time(index, ec);
     Data data(base);
     System system(base);
-    if (tray && GetPrivateProfileIntW(L"ui", L"browser", 2, (base / "workspace.ini").c_str()) == 2)
+    if (!runtime::browser_build && tray && GetPrivateProfileIntW(L"ui", L"browser", 2, (base / "workspace.ini").c_str()) == 2)
         system.save("browser", "1");
     auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
     std::atomic<LauncherState> launcherState{inspect()};

@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-#include <imgui.h>
+#include <ark/frame_version.h>
 
 #include "lifecycle_service_fixture.h"
 #include "../src/web/system.h"
@@ -315,6 +315,15 @@ void test_workspace_reload(const Environment& env) {
     install_fixture(env, root, L"fixture.dll", L"workspace.dll");
     PluginManager manager(root, true);
     ARK_CHECK(manager.load_now("fixture.dll"));
+#ifdef ARK_BROWSER_ONLY
+    ARK_CHECK(!manager.load_now("workspace.dll"));
+    manager.start();
+    Sleep(750);
+    ARK_CHECK(!loaded_module(root, L"workspace"));
+    ARK_CHECK(loaded_module(root));
+    manager.stop();
+    return;
+#endif
     ARK_CHECK(manager.load_now("workspace.dll"));
     const auto original = module_path(loaded_module(root));
     const auto layout = module_path(loaded_module(root, L"workspace"));
@@ -1014,7 +1023,7 @@ Environment make_environment(int argc, wchar_t** argv) {
     Environment env;
     env.fixtures = fs::absolute(argc > 1 ? argv[1] : L".");
     env.root = env.fixtures / "lifecycle-runtime";
-    env.frame.imgui_version = IMGUI_VERSION_NUM;
+    env.frame.imgui_version = ARK_FRAME_GUI_VERSION;
     fs::create_directories(env.root / "plugins");
     install_fixture(env, env.root, L"fixture.dll");
     install_fixture(env, env.root, L"bad_abi.dll");

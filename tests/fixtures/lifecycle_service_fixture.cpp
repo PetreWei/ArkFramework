@@ -21,7 +21,7 @@
 #include <windows.h>
 
 #include <ark/plugin.h>
-#include <imgui.h>
+#include <ark/frame_version.h>
 
 #ifndef FIXTURE_KIND
 #error FIXTURE_KIND must identify the lifecycle DLL variant
@@ -234,7 +234,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         sizeof(ArkPluginInfoV1),
         ARK_ABI_VERSION,
-        IMGUI_VERSION_NUM,
+        ARK_FRAME_GUI_VERSION,
         "Service lifecycle fixture",
         "1.0",
         "Tests",

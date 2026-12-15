@@ -102,17 +102,20 @@ function manage(index:number, action:number) {
           <br><code>{{ data.missingFiles.join(" · ") }}</code>
         </p>
         <div class="prefs" v-if="data">
-          <label><input type="checkbox" :checked="!!data.browser" :disabled="pending" @change="change('browser=' + (data.browser?0:1))">{{ t("仅使用浏览器界面","Browser UI only") }}</label>
-          <small v-if="data.native && !!data.headless !== !!data.browser" role="status">
-            {{ t("界面模式已更改，下次启动原生核心时生效。重启网页不会切换当前模式。","Mode changed. The next core launch applies it. Refreshing this page keeps the current mode.") }}
-          </small>
-          <small v-else>{{ data.browser ? t("浏览器模式无需桌面布局插件","Desktop layout is optional in browser mode") : t("原生界面需要桌面布局插件","Native UI requires the desktop layout plugin") }}</small>
+          <small v-if="data.browserBuild">{{ t("纯 Web 版 · 无桌面渲染组件","Web edition · No desktop renderer") }}</small>
+          <template v-else>
+            <label><input type="checkbox" :checked="!!data.browser" :disabled="pending" @change="change('browser=' + (data.browser?0:1))">{{ t("仅使用浏览器界面","Browser UI only") }}</label>
+            <small v-if="data.native && !!data.headless !== !!data.browser" role="status">
+              {{ t("界面模式已更改，下次启动原生核心时生效。重启网页不会切换当前模式。","Mode changed. The next core launch applies it. Refreshing this page keeps the current mode.") }}
+            </small>
+            <small v-else>{{ data.browser ? t("浏览器模式无需桌面布局插件","Desktop layout is optional in browser mode") : t("原生界面需要桌面布局插件","Native UI requires the desktop layout plugin") }}</small>
+          </template>
           <label><input type="checkbox" :checked="!!data.compact" :disabled="pending" @change="change('compact=' + (data.compact?0:1))">{{ t("紧凑布局","Compact layout") }}</label>
         </div>
       </section>
       <section>
         <h2>{{ t("插件管理","Plugins") }}</h2>
-        <div class="plugin" v-for="(p,i) in data?.plugins" :key="p.name">
+        <div class="plugin" v-for="(p,i) in data?.plugins" v-show="!data?.browserBuild || i!==0" :key="p.name">
           <div><b>{{ names[i] }}</b><small>{{ p.name }}</small></div>
           <span :class="{good:p.state===1 || (!p.state && state.connected && (i===1 || i===2 && state.meter))}">{{ pluginLabel(i) }}</span>
           <div class="actions" v-if="data?.native && p.state">

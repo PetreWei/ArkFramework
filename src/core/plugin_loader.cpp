@@ -1,6 +1,6 @@
 #include <algorithm>
 
-#include <imgui.h>
+#include <ark/frame_version.h>
 
 #include "plugin_manager.h"
 #include "plugin_support.h"
@@ -32,6 +32,9 @@ bool PluginManager::load_now(const std::filesystem::path& path) {
 bool PluginManager::load(const std::filesystem::path& input, std::vector<std::wstring>& chain,
                          bool accept_active) {
     const auto leaf = std::filesystem::path(path_key(input.filename()));
+#ifdef ARK_BROWSER_ONLY
+    if (leaf == L"workspace.dll") return false;
+#endif
     const bool inside_plugins =
         path_key(input.parent_path().lexically_normal()) == path_key(root_ / "plugins");
     if (!is_leaf_dll(leaf) || (!is_leaf_dll(input) && !inside_plugins)) {
@@ -163,9 +166,9 @@ bool PluginManager::map_plugin(Plugin& plugin, ArkPluginInitialize& initialize,
                  ", host " + std::to_string(ARK_ABI_VERSION);
         return false;
     }
-    if (info->imgui_version != IMGUI_VERSION_NUM) {
+    if (info->imgui_version != ARK_FRAME_GUI_VERSION) {
         reason = "ImGui mismatch: plugin " + std::to_string(info->imgui_version) +
-                 ", host " + std::to_string(IMGUI_VERSION_NUM);
+                 ", host " + std::to_string(ARK_FRAME_GUI_VERSION);
         return false;
     }
     {
@@ -290,7 +293,7 @@ void PluginManager::build_api(Plugin& plugin) {
     api = {};
     api.size = sizeof(ArkPluginApiV1);
     api.abi_version = ARK_ABI_VERSION;
-    api.imgui_version = IMGUI_VERSION_NUM;
+    api.imgui_version = ARK_FRAME_GUI_VERSION;
     api.test_host = test_host_ ? 1u : 0u;
     api.owner = &plugin;
     api.root_directory = root_utf8_.c_str();

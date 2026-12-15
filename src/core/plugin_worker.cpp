@@ -62,6 +62,7 @@ void PluginManager::scan() {
     for (std::filesystem::directory_iterator it(root_ / "plugins", error), end;
          !error && it != end; it.increment(error)) {
         std::error_code entry_error;
+        if (runtime::browser_build && path_key(it->path().filename()) == L"workspace.dll") continue;
         if (is_leaf_dll(it->path().filename()) && it->is_regular_file(entry_error)) {
             load_now(it->path().filename());
         }
@@ -238,6 +239,7 @@ size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, 
 void PluginManager::poll_plugin_directory(DirectoryWatch& watch) {
     watch.next_scan = std::chrono::steady_clock::now() + kDirectoryScanInterval;
     const bool all = auto_reload.load();
+    if (runtime::browser_build && !all) return;
     std::map<std::string, DirectoryWatch::Stamp> current;
     std::error_code error;
     const auto directory = root_ / "plugins";
@@ -246,6 +248,7 @@ void PluginManager::poll_plugin_directory(DirectoryWatch& watch) {
     for (std::filesystem::directory_iterator it(directory, error), end;
          !error && it != end; it.increment(error)) {
         const auto leaf = it->path().filename();
+        if (runtime::browser_build && path_key(leaf) == L"workspace.dll") continue;
         if (!is_leaf_dll(leaf) || (!all && path_key(leaf) != L"workspace.dll")) {
             continue;
         }

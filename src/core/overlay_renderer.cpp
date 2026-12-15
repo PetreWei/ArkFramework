@@ -11,28 +11,9 @@ namespace {
 
 constexpr uint32_t kLogInfo = 1;
 
-// Swap chains for windows smaller than this are splash screens or helper
-// surfaces, not the application's main view.
-constexpr LONG kMinimumClientWidth = 320;
-constexpr LONG kMinimumClientHeight = 200;
-
 constexpr char kFontPath[] = "C:\\Windows\\Fonts\\msyh.ttc";
 constexpr float kFontSize = 18.f;
 constexpr int kFontAtlasWidth = 4096;
-
-bool is_application_window(const DXGI_SWAP_CHAIN_DESC& desc) {
-    if (!desc.OutputWindow || !IsWindowVisible(desc.OutputWindow)) {
-        return false;
-    }
-    DWORD process_id = 0;
-    GetWindowThreadProcessId(desc.OutputWindow, &process_id);
-    if (process_id != GetCurrentProcessId()) {
-        return false;
-    }
-    RECT client{};
-    GetClientRect(desc.OutputWindow, &client);
-    return client.right >= kMinimumClientWidth && client.bottom >= kMinimumClientHeight;
-}
 
 // Full CJK coverage plus Greek and number-form symbols used by plugin UIs.
 const ImWchar* overlay_glyph_ranges(ImGuiIO& io) {

@@ -7,13 +7,20 @@
 #include <vector>
 
 #include <MinHook.h>
+#ifndef ARK_BROWSER_ONLY
 #include <ark/workspace.h>
 #include <backends/imgui_impl_dx11.h>
 #include <backends/imgui_impl_win32.h>
 #include <imgui.h>
+#endif
 
 namespace ark::core {
 namespace {
+
+// Swap chains for windows smaller than this are splash screens or helper
+// surfaces, not the application's main view.
+constexpr LONG kMinimumClientWidth = 320;
+constexpr LONG kMinimumClientHeight = 200;
 
 constexpr uint32_t kLogInfo = 1;
 constexpr uint32_t kLogError = 3;
@@ -34,6 +41,20 @@ HRESULT create_probe_device(const DXGI_SWAP_CHAIN_DESC& desc, D3D_DRIVER_TYPE dr
 }
 
 } // namespace
+
+bool Overlay::is_application_window(const DXGI_SWAP_CHAIN_DESC& desc) {
+    if (!desc.OutputWindow || !IsWindowVisible(desc.OutputWindow)) {
+        return false;
+    }
+    DWORD process_id = 0;
+    GetWindowThreadProcessId(desc.OutputWindow, &process_id);
+    if (process_id != GetCurrentProcessId()) {
+        return false;
+    }
+    RECT client{};
+    GetClientRect(desc.OutputWindow, &client);
+    return client.right >= kMinimumClientWidth && client.bottom >= kMinimumClientHeight;
+}
 
 Overlay* Overlay::instance_ = nullptr;
 
@@ -128,7 +149,9 @@ void Overlay::shutdown() {
         MH_DisableHook(resize_buffers_target_);
     }
     std::lock_guard lock(mutex_);
+#ifndef ARK_BROWSER_ONLY
     release_renderer();
+#endif
     // Disabled trampolines intentionally stay in the pinned core DLL until
     // process exit: a thread may still be returning through one.
 }
@@ -159,10 +182,12 @@ HRESULT STDMETHODCALLTYPE Overlay::resize_buffers_detour(IDXGISwapChain* chain, 
         self->render_target_->Release();
         self->render_target_ = nullptr;
     }
+#ifndef ARK_BROWSER_ONLY
     if (self->ready_ && chain == self->swap_chain_) {
         ImGui::SetCurrentContext(self->imgui_);
         ImGui_ImplDX11_InvalidateDeviceObjects();
     }
+#endif
     return self->original_resize_buffers_(chain, buffer_count, width, height, format, flags);
 }
 
@@ -171,6 +196,18 @@ void Overlay::draw_frame(IDXGISwapChain* chain) {
     if (stopping_ || chain == desktop_chain_) {
         return;
     }
+#ifdef ARK_BROWSER_ONLY
+    DXGI_SWAP_CHAIN_DESC desc{};
+    if (FAILED(chain->GetDesc(&desc)) || !is_application_window(desc)) return;
+    const auto now = std::chrono::steady_clock::now();
+    ArkFrameV1 frame;
+    frame.delta_time = last_frame_ == std::chrono::steady_clock::time_point{}
+        ? 1.0 / 60 : std::chrono::duration<double>(now - last_frame_).count();
+    last_frame_ = now;
+    plugins_.dispatch(CallbackKind::Frame, frame);
+    rendered_ = true;
+}
+#else
     if (!ready_ || chain != swap_chain_) {
         if (!bind(chain)) {
             return;
@@ -291,4 +328,5 @@ void Overlay::render_draw_data() {
     }
 }
 
+#endif
 } // namespace ark::core

@@ -8,7 +8,7 @@
 
 #include <ark/battle.h>
 #include <ark/plugin.h>
-#include <imgui.h>
+#include <ark/frame_version.h>
 
 #include "meter.h"
 
@@ -73,15 +73,18 @@ void on_frame(void* user, const ArkFrameV1*) {
     meter.update(*static_cast<Backend*>(user));
 }
 
+#ifndef ARK_BROWSER_ONLY
 void on_draw(void*, const ArkFrameV1* frame) {
     meter.draw(*frame, active_backend.load());
 }
+
+#endif
 
 // --- Lifecycle -------------------------------------------------------------------------------
 
 bool host_is_compatible(const ArkPluginApiV1* host) {
     return host && host->size >= sizeof(ArkPluginApiV1) && host->abi_version == ARK_ABI_VERSION &&
-           host->imgui_version == IMGUI_VERSION_NUM && host->queue_game_task &&
+           host->imgui_version == ARK_FRAME_GUI_VERSION && host->queue_game_task &&
            host->pump_game_tasks && host->on_frame && host->on_draw && host->provide_service &&
            host->set_input_adapter && host->create_native_hook && host->enable_native_hook &&
            host->remove_native_hook && host->log && host->root_directory;
@@ -90,6 +93,7 @@ bool host_is_compatible(const ArkPluginApiV1* host) {
 // Throws on the first failed registration.
 void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
     // The test host has no game window, so there is no native input to adapt.
+#ifndef ARK_BROWSER_ONLY
     if (!host.test_host) {
         ArkInputAdapterV1 adapter;
         adapter.user = &backend;
@@ -100,6 +104,7 @@ void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
             throw std::runtime_error("Could not register damage meter input adapter");
         }
     }
+#endif
     if (!host.provide_service(host.owner, ARK_BATTLE_SERVICE_NAME, ARK_BATTLE_ABI_VERSION,
                               &kEventsApi, sizeof(kEventsApi))) {
         throw std::runtime_error("Could not provide battle event service");
@@ -109,8 +114,11 @@ void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
                               &kTestApi, sizeof(kTestApi))) {
         throw std::runtime_error("Could not provide battle test service");
     }
-    if (!host.on_frame(host.owner, on_frame, &backend) ||
-        !host.on_draw(host.owner, on_draw, nullptr)) {
+    bool registered = host.on_frame(host.owner, on_frame, &backend) != 0;
+#ifndef ARK_BROWSER_ONLY
+    registered = registered && host.on_draw(host.owner, on_draw, nullptr);
+#endif
+    if (!registered) {
         throw std::runtime_error("Could not register damage meter callbacks");
     }
 }
@@ -182,7 +190,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     static const ArkPluginInfoV1 info{
         .size = sizeof(ArkPluginInfoV1),
         .abi_version = ARK_ABI_VERSION,
-        .imgui_version = IMGUI_VERSION_NUM,
+        .imgui_version = ARK_FRAME_GUI_VERSION,
         .name = "Damage Meter",
         .version = "1.1.0",
         .author = "ArkFramework",

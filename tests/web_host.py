@@ -66,12 +66,17 @@ def run(exe, root, real):
         for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1"):
             request(system, 400, form, "POST", invalid)
         if not real:
-            core_files = ["ArkFramework.dll", "ArkBootstrap.dll", "ArkImGui.dll"]
-            assert settings["missingFiles"] == core_files + ["plugins/workspace.dll"]
-            request(system, 204, form, "POST", "browser=1")
-            assert read("system")["missingFiles"] == core_files
-            request(system, 204, form, "POST", "browser=0")
-            assert read("system")["missingFiles"] == settings["missingFiles"]
+            if settings["browserBuild"]:
+                assert settings["browser"] and settings["missingFiles"] == ["ArkFramework.dll", "ArkBootstrap.dll"]
+                request(system, 400, form, "POST", "browser=0")
+                request(system, 400, form, "POST", "plugin:0:1:1")
+            else:
+                core_files = ["ArkFramework.dll", "ArkBootstrap.dll", "ArkImGui.dll"]
+                assert settings["missingFiles"] == core_files + ["plugins/workspace.dll"]
+                request(system, 204, form, "POST", "browser=1")
+                assert read("system")["missingFiles"] == core_files
+                request(system, 204, form, "POST", "browser=0")
+                assert read("system")["missingFiles"] == settings["missingFiles"]
             request(system, 503, form, "POST", "plugin:1:1:1")
             request(system, 204, form, "POST", "english=1")
             assert read("system")["english"] == 1

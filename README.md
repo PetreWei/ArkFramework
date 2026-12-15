@@ -89,7 +89,9 @@ cmake --install build-cmake --prefix package/ArkFramework
 
 ## 使用
 
-发布目录结构如下，保持文件夹完整即可放在任意位置：
+需要纯 Web 版时，请在新的构建目录配置 `-DARK_BROWSER_ONLY=ON`，并安装到空目录。该版本省去 `ArkImGui.dll` 和 `plugins/workspace.dll`，只加载兼容无界面帧回调的插件。详见[纯 Web 版](docs/browser.md#纯-web-版)。
+
+默认兼容版发布目录结构如下，保持文件夹完整即可放在任意位置：
 
 ```text
 ArkFramework.exe
