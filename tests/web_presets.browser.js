@@ -12,7 +12,7 @@ async page=>{
   })
   console.log(audit)
   const pick=async id=>{
-    await page.click("#selectStage")
+    await page.keyboard.press("Control+k")
     await page.fill("#search",id)
     await page.click('[data-stage="'+id+'"]')
     await page.waitForFunction(id=>document.querySelector("#quest")?.value===id,id)
@@ -35,6 +35,11 @@ async page=>{
   await pick("tr_21")
   await members.nth(1).click()
   if(!await el("#inspect-skill").innerText().then(s=>s.startsWith("S2")) || await el("#inspect-moduleLevel").innerText()!=="1")throw Error("Module or skill")
+  const aligned=await page.evaluate(()=>{
+    const row=s=>document.querySelector(s).getBoundingClientRect()
+    return row("#slots").right<=row("#training").left && row(".stat").x>=row("#training").left
+  })
+  if(!aligned)throw Error("Displaced training and attributes must stay together beside the formation")
   await page.screenshot({path:"build/preset.png"})
   for(const id of ["main_01-11","main_14-09","ch_1","mem_bpipe_1","tr_01"]){
     await pick(id)

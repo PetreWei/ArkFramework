@@ -8,7 +8,7 @@ async page=>{
       document.querySelector(".previewLabel"),id)
   }
   const check=async(category,id)=>{
-    await page.click("#selectStage")
+    await page.keyboard.press("Control+k")
     await page.click('[data-category="'+category+'"]')
     await page.fill("#search",id)
     await page.click('[data-stage="'+id+'"]')
@@ -24,7 +24,7 @@ async page=>{
   if(await page.locator("#quest option").count()!==17)throw Error("Missing challenges")
   await check("HOLO","level_recalrune_02-04")
   await check("ROGUELIKE","ro4_n_1_1")
-  await page.click("#selectStage")
+  await page.keyboard.press("Control+k")
   await page.fill("#search","map_level_rogue4_1-1_r1")
   const modes=await page.locator("#matches [data-stage] small:first-of-type").allTextContents()
   if(!modes.includes("R1"))throw Error("Missing replacement "+modes)
@@ -32,7 +32,7 @@ async page=>{
   await map("map_level_rogue4_1-1_r1")
   await check("MAIN","easy_09-01")
   if(await page.locator("#timeline").count())throw Error("Map-only timeline")
-  await page.click("#selectStage")
+  await page.keyboard.press("Control+k")
   await page.fill("#search","main_09-01")
   await page.click('[data-stage="main_09-01"]')
   await page.waitForSelector("#launch")

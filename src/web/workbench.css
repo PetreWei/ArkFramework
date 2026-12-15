@@ -827,15 +827,16 @@ button[aria-pressed="true"] {
 .operation .operationBar{flex:none;height:54px;flex-wrap:nowrap;justify-content:flex-end;gap:7px;padding:8px 12px;white-space:nowrap;overflow-x:auto}
 .operationBar h2{margin-right:auto}
 .operationBar button{height:34px}
+.operationBar button[aria-controls][aria-expanded=true]{color:var(--mint);border-color:var(--mint)}
+.operationBar button span[aria-hidden]{font-size:18px;line-height:0;vertical-align:-1px}
+@media(prefers-reduced-motion:no-preference){
+  #operators,#stageCatalog{animation:revealCatalog .15s ease-out}
+  @keyframes revealCatalog{from{opacity:.4}}
+}
 .operationBar #battle:not(:empty){margin:0;flex-wrap:nowrap}
 .operationBar #battle small{cursor:help}
-.operation dialog{width:min(92vw,1460px);height:89dvh;max-width:100vw;max-height:100dvh;padding:0;border:1px solid #405363;background:var(--card);color:inherit;border-radius:10px;box-shadow:0 16px 70px #0009}
-.operation dialog::backdrop{background:#03070cd9}
 body:has(dialog[open]){overflow:hidden}
-.dialogBody{display:flex;flex-direction:column;height:100%}
-.dialogBody>.head{flex:none}
 @media(max-width:960px){
-  .operation dialog{width:100vw;height:100dvh;border-radius:0}
   .operation .operationBar{gap:4px;padding-inline:6px}
   .operationBar button{padding-inline:6px}
   .operationBar h2{font-size:14px;gap:6px}

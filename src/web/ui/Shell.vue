@@ -76,7 +76,7 @@ const status = computed(() => ({
   <System v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
-      <StagePage v-if="page.view" :key="page.view.selection+':'+preferences.locale" :view="page.view"/>
+      <StagePage v-if="page.view" :key="preferences.locale" :view="page.view"/>
       <p v-else role="status">{{ t("未找到本地资源索引","Local index unavailable") }}</p>
     </template>
 

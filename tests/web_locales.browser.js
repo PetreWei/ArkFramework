@@ -20,7 +20,7 @@ async page=>{
     }
     result[code]=await el("#quest option:checked").textContent()
     for(const tab of ["stage","team","history","live","system"]){
-      if(await el("#squadDialog").isVisible())await page.keyboard.press("Escape")
+      if(await el("#operators").isVisible())await page.keyboard.press("Escape")
       await el(tab==="team"?"#selectSquad":"#"+tab+"Tab").click()
       if(tab==="team"){
         await el("#query").fill(op)

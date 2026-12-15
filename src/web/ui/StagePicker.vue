@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import {computed,ref,reactive,onMounted,onUnmounted,nextTick} from "vue"
+import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
 import {operationKey,searchStages,type StageView,type Stage} from "./stages"
 import {t} from "./i18n"
 import BattleControls from "./BattleControls.vue"
-const {view}=defineProps<{view:StageView}>()
-const dialog=ref<HTMLDialogElement>(), input=ref<HTMLInputElement>()
+const {view,expanded}=defineProps<{view:StageView;expanded:boolean}>()
+const emit=defineEmits<{expand:[boolean]}>()
+const browser=ref<HTMLElement>(), input=ref<HTMLInputElement>()
 const f=reactive({...view.filters,category:view.current.category,zone:view.current.zone||"",scope:"",keywords:"",restriction:"",variant:""})
 const marked=reactive(new Set(view.starred))
 const code=(s:Stage)=>s.category==="DUEL"?s.code+" "+s.id.slice(-1).toUpperCase():s.code
@@ -56,21 +57,22 @@ function mark(id:string){
   view.mark(id)
 }
 function choose(id:string){
-  dialog.value?.close()
   if(id && id!==view.current.id)view.select(id)
 }
-async function open(){
+watch(()=>expanded,async value=>{
+  if(!value || visited.value)return
   visited.value=true
-  dialog.value?.showModal()
+  browse(view.current.category,view.current.zone)
   limit.value=Math.max(80,rows.value.findIndex(s=>s.id===view.current.id)+1)
   await nextTick()
-  input.value?.focus()
-  input.value?.select()
-  dialog.value?.querySelectorAll('[aria-current=true]').forEach(el=>el.scrollIntoView({block:"nearest"}))
-}
+  browser.value?.querySelectorAll('[aria-current=true]').forEach(el=>el.scrollIntoView({block:"nearest"}))
+})
+watch(()=>view.current.id,()=>{
+  if(!expanded && !f.keywords && !f.scope)browse(view.current.category,view.current.zone)
+})
 function shortcut(e:KeyboardEvent){
   if(e.isComposing || document.querySelector("dialog[open]"))return
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();emit("expand",true)}
   if(e.altKey && ["ArrowDown","ArrowUp"].includes(e.key) && !(e.target as Element)?.closest("input,select,textarea")){
     const target=view.adjacent[Number(e.key==="ArrowDown")]
     if(target){e.preventDefault();choose(target.id)}
@@ -80,24 +82,12 @@ onMounted(()=>window.addEventListener("keydown",shortcut))
 onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 </script>
 <template>
-  <div class="head operationBar">
-    <h2>{{ t("关卡","Stage") }}</h2>
-    <label class="quickStage" :title="view.current.difficulty">
-      {{ code(view.current) }}<small v-if="view.current.difficulty!==t('普通','Normal')">{{ view.current.difficulty }}</small> ▾
-      <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
-        <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
-      </select>
-    </label>
-    <button id="selectStage" aria-haspopup="dialog" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="open">{{ t("选择","Select") }}</button>
-    <BattleControls/>
-  </div>
-  <dialog ref="dialog" id="stageDialog" aria-labelledby="browseTitle" @click.self="dialog?.close()">
-    <div class="dialogBody" v-if="visited">
+  <section ref="browser" id="stageCatalog" v-show="expanded" aria-labelledby="browseTitle">
+    <template v-if="visited">
       <div class="head">
         <h2 id="browseTitle">{{ t("选择关卡","Select stage") }}</h2>
         <input id="search" ref="input" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
           :placeholder="t('关卡编号、名称或 ID','Stage code, name or ID')" @input="globalSearch" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
-        <button :aria-label="t('关闭','Close')" @click="dialog?.close()">×</button>
       </div>
       <div class="filters">
         <select id="variant" v-model="f.variant" :aria-label="t('难度','Difficulty')" @change="resetList">
@@ -137,10 +127,32 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
           <button v-if="limit<rows.length" @click="limit+=80">＋ {{ rows.length-limit }}</button>
         </div>
       </div>
-    </div>
-  </dialog>
+    </template>
+  </section>
+  <section class="stage">
+  <div class="head operationBar">
+    <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!expanded)">
+      <span aria-hidden="true">{{ expanded?'›':'‹' }}</span> {{ expanded?t("关闭","Close"):t("选择","Select") }}
+    </button>
+    <label class="quickStage" :title="view.current.difficulty">
+      {{ code(view.current) }}<small v-if="view.current.difficulty!==t('普通','Normal')">{{ view.current.difficulty }}</small> ▾
+      <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
+        <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
+      </select>
+    </label>
+    <BattleControls/>
+    <h2>{{ t("关卡","Stage") }}</h2>
+  </div>
+  <slot/>
+  </section>
 </template>
 <style scoped>
+.stage,#stageCatalog{display:flex;flex-direction:column;min-height:0;min-width:0}
+.stage{grid-area:stage}
+#stageCatalog{grid-area:catalog}
+#stageCatalog .head{flex:none;flex-wrap:nowrap}
+.stage .operationBar{justify-content:flex-start}
+.stage .operationBar h2{margin:0 0 0 auto;flex-direction:row-reverse}
 .quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}

@@ -8,7 +8,7 @@ import DuelRounds from "./DuelRounds.vue"
 import Timeline from "./Timeline.vue"
 import {tactics} from "./tactics"
 
-import { computed, ref } from "vue"
+import { computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue"
 
 
 import StagePicker from "./StagePicker.vue"
@@ -43,20 +43,41 @@ const locked=computed(()=>view.current.preset || view.current.trainingCamp || !!
 // A different data revision must never assign a build to the wrong slot.
 const builds=computed(()=>fixed.value?.length===ids.value?.length &&
   fixed.value?.every((m,i)=>m.id===ids.value?.[i]) ? fixed.value : undefined)
-const ui=tactics(view.selection)
+const ui=computed(()=>tactics(view.selection))
+type Drawer="stage"|"squad"|""
+const drawer=ref<Drawer>("")
+const workspace=ref<HTMLElement>()
+function show(next:Drawer){
+  const previous=drawer.value
+  drawer.value=next
+  nextTick(()=>{
+    window.scrollTo({top:0,behavior:"instant"})
+    const area=workspace.value
+    if(!area)return
+    const target=next==="stage"?"#search":next==="squad"?"#query":previous==="stage"?"#selectStage":"#selectSquad"
+    const control=area.querySelector<HTMLElement>(target)
+    control?.focus({preventScroll:true})
+    if(control instanceof HTMLInputElement)control.select()
+    area.scrollLeft=next==="squad" || (!next && previous==="stage") ? area.scrollWidth : 0
+  })
+}
+function escape(event:KeyboardEvent){
+  if(event.key!=="Escape" || !drawer.value || event.defaultPrevented || event.isComposing ||
+    document.querySelector(":popover-open,dialog[open]"))return
+  event.preventDefault()
+  show("")
+}
+watch(locked,value=>{if(value && drawer.value==="squad")show("")})
+onMounted(()=>window.addEventListener("keydown",escape))
+onUnmounted(()=>window.removeEventListener("keydown",escape))
 const intel=ref<HTMLElement>()
 const map=ref<InstanceType<typeof TacticalMap>>()
 </script>
 <template>
-  <div class="operation">
-    <section class="stage">
-      <StagePicker :view="view"/>
-      <TacticalMap v-if="view.details" ref="map" :data="view.details" :ui="ui"/>
-      <p v-else class="scripted" role="status">{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
-    </section>
-    <Roster v-if="!locked"/>
-    <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :preset="ids" :builds="builds"/>
-    <section v-else id="panel-squad" class="stage">
+  <div ref="workspace" class="operation" :data-drawer="drawer">
+    <Roster v-if="!locked" :expanded="drawer==='squad'" @expand="show($event?'squad':'')"/>
+    <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :key="view.current.id" :preset="ids" :builds="builds"/>
+    <section v-else id="panel-squad" class="lineup">
       <div class="head operationBar"><h2>{{ t("编队","Squad") }}</h2>
         <span>{{ t("预设编队","Preset squad") }}</span>
       </div>
@@ -70,8 +91,12 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           </p>
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
+    <StagePicker :view="view" :expanded="drawer==='stage'" @expand="show($event?'stage':'')">
+      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :data="view.details" :ui="ui"/>
+      <p v-else class="scripted" role="status">{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
+    </StagePicker>
   </div>
-  <aside ref="intel" class="intelPanel">
+  <aside :key="view.selection" ref="intel" class="intelPanel">
         <div class="paneTabs" role="tablist" :aria-label="t('关卡','Stage')" @keydown="navigate">
           <button v-for="pane in panes" :key="pane" role="tab" :id="'tab-'+pane"
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
@@ -121,8 +146,10 @@ const map=ref<InstanceType<typeof TacticalMap>>()
   </aside>
 </template>
 <style scoped>
-.operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:14px;padding:12px 0;height:calc(100dvh - var(--top,69px));min-height:340px}
-.stage{display:flex;flex-direction:column}
+.operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"squad stage";grid-template-rows:max(340px,calc(100dvh - var(--top,69px) - 24px));grid-auto-rows:clamp(390px,60dvh,760px);gap:14px;padding:12px 0;overflow-anchor:none}
+.operation[data-drawer=squad]{grid-template-areas:"squad operators" "stage stage"}
+.operation[data-drawer=stage]{grid-template-areas:"catalog stage" "squad squad"}
+.lineup{display:flex;flex-direction:column;grid-area:squad}
 .intelPanel{height:clamp(340px,74dvh,850px);margin-bottom:16px}
 .details{padding:20px;overflow:auto}
 .details h2{margin-top:12px}

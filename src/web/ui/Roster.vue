@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,watch,nextTick,type ObjectDirective} from "vue"
+import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./roster"
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
@@ -9,7 +9,8 @@ import {toast} from "./pages"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
 import type {Member} from "./roster"
-const {preset,builds}=defineProps<{preset?:string[];builds?:Member[]}>()
+const emit=defineEmits<{expand:[boolean]}>()
+const {preset,builds,expanded=false}=defineProps<{expanded?:boolean;preset?:string[];builds?:Member[]}>()
 const selected=ref(0)
 const sortOptions=[
   ["release","实装时间","Release time","↓"],["oldest","实装时间","Release time","↑"],
@@ -58,16 +59,11 @@ const pageSize=50
 const pageCount = computed(()=>Math.ceil(matches.value.length/pageSize))
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
-const queryInput=ref<HTMLInputElement>()
-const dialog=ref<HTMLDialogElement>()
-const picking=ref(false),visited=ref(false)
-async function open(){
-  visited.value=true
-  picking.value=true
-  dialog.value?.showModal()
-  await nextTick()
-  queryInput.value?.select()
-}
+const visited=ref(false)
+watch(()=>expanded,value=>{
+  if(value)visited.value=true
+  else empty.value=-1
+})
 const empty=ref(-1)
 watch([()=>r.value.slotIndex,()=>r.value.team.join(),()=>r.value.member?.id],()=>{empty.value=-1})
 function selectPosition(i:number){
@@ -75,7 +71,7 @@ function selectPosition(i:number){
   empty.value=id ? -1 : i
   if(id)r.value.edit(id)
   else {
-    open()
+    emit("expand",true)
   }
 }
 function add(id:string){
@@ -117,24 +113,49 @@ function readFile() {
           <div v-else class="slot vacant" aria-hidden="true"></div>
         </template>
       </div>
-      <Training v-if="builds" :fixed="builds[selected]" :preset="preset" :index="selected" @inspect="selected=$event"/>
+      <div v-if="builds" class="build">
+        <Training :fixed="builds[selected]" :preset="preset" :index="selected" @inspect="selected=$event"/>
+      </div>
       <p v-else class="missing">{{ nameOf(preset[selected]) }} · {{ t("无预设练度资料","Preset training unavailable") }}</p>
     </div>
   </section>
   <section v-else class="lineup">
     <div class="head operationBar">
       <h2>{{ t("编队","Squad") }}</h2>
-      <SquadPicker v-if="r.presets.length"/>
-      <button id="selectSquad" aria-haspopup="dialog" :title="t('选择干员','Select operators')" @click="open">{{ t("选择","Select") }}</button>
+      <SquadPicker v-if="r.presets.length" :manage="expanded"/>
       <button id="sortTeam" :title="t('稀有度','Rarity')+' ↓'" :aria-label="t('稀有度降序','Rarity descending')" :disabled="r.team.length<2" @click="r.sortTeam">
         {{ t("排序","Sort") }}
       </button>
+      <button id="selectSquad" aria-controls="operators" :aria-expanded="expanded" :title="t('选择干员','Select operators')" @click="emit('expand',!expanded)">
+        {{ expanded?t("关闭","Close"):t("选择","Select") }} <span aria-hidden="true">{{ expanded?'‹':'›' }}</span>
+      </button>
     </div>
-    <dialog ref="dialog" id="squadDialog" :aria-label="t('选择干员','Select operators')" @click.self="dialog?.close()" @close="picking=false;empty=-1">
-      <div class="dialogBody">
-        <div class="head teamBar">
-          <h2>{{ t("编队","Squad") }}</h2>
-          <SquadPicker v-if="r.presets.length" manage/>
+    <div class="formation">
+    <div class="slots" id="slots">
+      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
+        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
+        :aria-pressed="empty>=0 ? empty===i : !!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="selectPosition(i)"
+        @dblclick.prevent="r.team[i] && r.removeMember(i)"
+        @keydown.enter.self.prevent="selectPosition(i)" @keydown.space.self.prevent="selectPosition(i)"
+        @dragstart="start($event,r.team[i])" @dragend="end"
+        @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
+        <template v-if="r.team[i]">
+          <img data-bust v-portrait="r.team[i]" draggable="false" alt="">
+          <ClassBadge :category="categories.get(r.team[i]) || ''"/>
+          <SkillBadge :id="r.team[i]"/>
+          <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)" @dblclick.stop>×</button>
+        </template>
+        <template v-else>+</template>
+      </div>
+    </div>
+      <div class="build"><Training/></div>
+    </div>
+  </section>
+  <section v-if="!preset" v-show="expanded" id="operators" class="library" :aria-label="t('选择干员','Select operators')">
+    <template v-if="visited">
+    <div class="head teamBar">
+      <h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
+      <small role="status">{{ toast || t("双击添加，拖动排序","Double-click to add, drag to reorder") }}</small>
       <div class="fileActions">
         <button id="import" :title="t('导入','Import')" :aria-label="t('导入','Import')" @click="file?.click()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
@@ -147,11 +168,9 @@ function readFile() {
       <button id="clear" :title="t('清空当前编队','Clear current squad')" :aria-label="t('清空当前编队','Clear current squad')" :disabled="!r.team.length || r.savingSlot" @click="r.clear">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 13 11M9 10l2-2 5 5-2 2zM9 10c-1 4-3 6-7 7 3 3 8 4 13 4l-1-6M8 20l2-3"/></svg>
       </button>
-          <button :aria-label="t('关闭','Close')" @click="dialog?.close()">×</button>
-        </div>
-  <div v-if="visited" class="library">
-  <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
-    <input id="query" ref="queryInput" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
+    </div>
+  <div class="head">
+    <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
       <option v-for="[key,zh,en,arrow] in sortOptions" :key="key" :value="key">{{ t(zh,en) }} {{ arrow }}</option>
     </select>
@@ -199,37 +218,7 @@ function readFile() {
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
-  </div>
-        <div id="strip"></div>
-        <div class="bottom">
-          <span role="status">{{ toast || t("双击添加，拖动排序","Double-click to add, drag to reorder") }}</span>
-          <b>{{ r.team.length }}/12</b>
-          <button class="primary" @click="dialog?.close()">{{ t("完成","Done") }}</button>
-        </div>
-      </div>
-    </dialog>
-    <div class="formation">
-      <Teleport to="#strip" :disabled="!picking" defer>
-    <div class="slots" id="slots">
-      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
-        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
-        :aria-pressed="empty>=0 ? empty===i : !!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="selectPosition(i)"
-        @dblclick.prevent="r.team[i] && r.removeMember(i)"
-        @keydown.enter.self.prevent="selectPosition(i)" @keydown.space.self.prevent="selectPosition(i)"
-        @dragstart="start($event,r.team[i])" @dragend="end"
-        @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
-        <template v-if="r.team[i]">
-          <img data-bust v-portrait="r.team[i]" draggable="false" alt="">
-          <ClassBadge :category="categories.get(r.team[i]) || ''"/>
-          <SkillBadge :id="r.team[i]"/>
-          <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)" @dblclick.stop>×</button>
-        </template>
-        <template v-else>+</template>
-      </div>
-    </div>
-      </Teleport>
-      <Training/>
-    </div>
+    </template>
   </section>
 </template>
 <style scoped>
@@ -244,7 +233,7 @@ function readFile() {
 #export{border-radius:0 5px 5px 0;margin-left:-1px}
 .teamBar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #clear:enabled:hover{color:var(--mint);border-color:currentColor}
-.library{container-type:inline-size;grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
+.library{container-type:inline-size;grid-area:operators;padding:0 14px 14px;min-width:0}
 .head h2{white-space:nowrap;gap:6px;font-size:15px}
 .library .head small{color:var(--soft);font-weight:400}
 .head :is(button,input,select){height:34px;font-size:13px;min-width:0}
@@ -259,7 +248,7 @@ function readFile() {
 .pagePicker:focus-within{outline:2px solid var(--mint);outline-offset:2px;border-radius:3px}
 #pages button{width:27px;padding:0;font-size:18px;line-height:1}
 @container (max-width:490px){
-  .library .head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .teamBar>small{display:none}
   #query{flex-basis:60px;min-width:60px}
   #operatorSort{max-width:min(138px,calc(100% - 184px))}
 }
@@ -296,7 +285,9 @@ function readFile() {
 .lineup :deep(#training label){min-width:0}
 #cards .card{justify-content:flex-start;padding:0}
 #cards .card .photo{flex:none}
+.lineup{grid-area:squad}
 .lineup,.library,.formation{display:flex;flex-direction:column;min-height:0}
+.build{min-width:0;flex:none}
 .formation{overflow:auto;flex:1}
 .formation #slots{flex:1;grid-template-rows:repeat(2,minmax(108px,1fr));min-height:238px}
 .formation #slots .slot{height:100%;max-height:none;aspect-ratio:auto}
@@ -304,15 +295,13 @@ function readFile() {
 .library{flex:1;overflow:auto}
 .library>*{flex-shrink:0}
 #cards{flex:1 1 auto;min-height:140px;overflow:auto;align-content:start;padding-right:4px}
-#strip{border-top:1px solid var(--line);background:var(--bg);overflow:auto;flex:none}
-#strip #slots{grid-template-columns:repeat(12,minmax(44px,1fr));padding:8px 14px}
-#strip #slots .slot{aspect-ratio:1;max-height:12dvh}
-#strip #slots .slot>img{object-position:50% 18%}
+@media(min-width:1070px){
+  [data-drawer=stage] .formation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+  [data-drawer=stage] .formation #slots{height:100%}
+}
 .teamBar{justify-content:flex-end;gap:6px;flex-wrap:nowrap}
 .teamBar button:has(svg){display:grid;place-items:center;width:34px;padding:0}
 
 .fileActions{margin-left:auto}
-.bottom{display:flex;gap:16px;padding:6px 14px;align-items:center;color:var(--soft)}
-.bottom span{margin-right:auto}
 @media(max-width:600px){.library .head{height:auto;flex-wrap:wrap}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>

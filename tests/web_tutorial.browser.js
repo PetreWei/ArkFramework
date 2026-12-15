@@ -18,7 +18,7 @@ async page=>{
     if(!data.includes(key))throw Error("Missing preset "+key)
   if(data.includes("act11d0_s01"))throw Error("Normal TW-S-1 should be editable")
   const pick=async id=>{
-    await page.click("#selectStage")
+    await page.keyboard.press("Control+k")
     await page.fill("#search",id)
     await page.locator('[data-stage="'+id+'"]').click()
   }
