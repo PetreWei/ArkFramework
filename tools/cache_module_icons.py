@@ -7,12 +7,12 @@ import re
 import subprocess
 
 
-def fetch(folder, key):
+def fetch(folder, key, url=None):
     path = folder / (key + ".png")
     if path.exists():
         return
     try:
-        url = "https://torappu.prts.wiki/assets/uniequip_type/" + path.name
+        url = url or "https://torappu.prts.wiki/assets/uniequip_type/" + path.name
         data = subprocess.check_output(["curl", "-fsS", "--max-time", "15", "--max-filesize", "65536", url])
         if len(data) > 65536 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValueError("Invalid icon")

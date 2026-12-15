@@ -123,3 +123,7 @@ python tools/cache_module_icons.py ../ArknightsGameData-i18n/cn/gamedata/excel/u
 ```
 
 The command fetches missing PNGs by public type code. The workbench only requests local files and uses a generated badge when a file is missing. Hover to see the module code, name and rank.
+
+## Offline class icons
+
+Run `python tools/cache_class_icons.py runtime/data/class-icons` to cache the eight [Aceship class icons](https://github.com/Aceship/Arknight-Images/tree/main/classes) with curl. The workbench uses local images and falls back to a localized class abbreviation when unavailable.
