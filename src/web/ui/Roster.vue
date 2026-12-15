@@ -155,21 +155,26 @@ function readFile() {
   </section>
   <section v-if="!preset" v-show="expanded" id="operators" class="library" :aria-label="t('选择干员','Select operators')">
     <template v-if="visited">
-    <div class="head teamBar">
-      <h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
-      <small role="status">{{ toast || t("双击添加，拖动排序","Double-click to add, drag to reorder") }}</small>
-      <div class="fileActions">
-        <button id="import" :title="t('导入','Import')" :aria-label="t('导入','Import')" @click="file?.click()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
-        </button>
-        <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
-        <button id="export" :title="t('导出','Export')" :aria-label="t('导出','Export')" @click="r.exportTeam">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg>
+    <div class="head operationBar teamBar">
+      <small class="matchInfo">
+        {{ matches.length }}
+        <span role="status" :class="{hint:!toast}">{{ toast || t("双击添加，拖动排序","Double-click to add, drag to reorder") }}</span>
+      </small>
+      <h2>{{ t("干员","Operators") }}</h2>
+      <div class="quickControls">
+        <div class="fileActions">
+          <button id="import" :title="t('导入','Import')" :aria-label="t('导入','Import')" @click="file?.click()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          </button>
+          <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
+          <button id="export" :title="t('导出','Export')" :aria-label="t('导出','Export')" @click="r.exportTeam">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg>
+          </button>
+        </div>
+        <button id="clear" :title="t('清空当前编队','Clear current squad')" :aria-label="t('清空当前编队','Clear current squad')" :disabled="!r.team.length || r.savingSlot" @click="r.clear">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 13 11M9 10l2-2 5 5-2 2zM9 10c-1 4-3 6-7 7 3 3 8 4 13 4l-1-6M8 20l2-3"/></svg>
         </button>
       </div>
-      <button id="clear" :title="t('清空当前编队','Clear current squad')" :aria-label="t('清空当前编队','Clear current squad')" :disabled="!r.team.length || r.savingSlot" @click="r.clear">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 13 11M9 10l2-2 5 5-2 2zM9 10c-1 4-3 6-7 7 3 3 8 4 13 4l-1-6M8 20l2-3"/></svg>
-      </button>
     </div>
   <div class="head">
     <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
@@ -236,7 +241,7 @@ function readFile() {
 .teamBar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #clear:enabled:hover{color:var(--mint);border-color:currentColor}
 .library{container-type:inline-size;grid-area:operators;padding:0 14px 14px;min-width:0}
-.library .head h2{white-space:nowrap;gap:6px;font-size:15px}
+.matchInfo{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal;overflow:auto;max-height:38px;overflow-wrap:anywhere}
 .library .head small{color:var(--soft);font-weight:400}
 .head :is(button,input,select){height:34px;font-size:13px;min-width:0}
 .head button{padding:0 8px}
@@ -250,7 +255,7 @@ function readFile() {
 .pagePicker:focus-within{outline:2px solid var(--mint);outline-offset:2px;border-radius:3px}
 #pages button{width:27px;padding:0;font-size:18px;line-height:1}
 @container (max-width:490px){
-  .teamBar>small{display:none}
+  .matchInfo .hint{display:none}
   #query{flex-basis:60px;min-width:60px}
   #operatorSort{max-width:min(138px,calc(100% - 184px))}
 }
@@ -301,9 +306,9 @@ function readFile() {
   [data-drawer=stage] .formation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
   [data-drawer=stage] .formation #slots{height:100%}
 }
-.teamBar{justify-content:flex-end;gap:6px;flex-wrap:nowrap}
+.teamBar{margin-inline:-14px}
+.teamBar .quickControls{justify-self:end}
 .teamBar button:has(svg){display:grid;place-items:center;width:34px;padding:0}
 
-.fileActions{margin-left:auto}
-@media(max-width:600px){.library .head{height:auto;flex-wrap:wrap}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.library .head:not(.teamBar){height:auto;flex-wrap:wrap}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>

@@ -11,7 +11,11 @@ async page=>{
   for(let i=0;i<12;i++)await el("#cards .card").nth(i).dblclick()
   await page.waitForFunction(()=>document.querySelectorAll("#slots .filled").length===12 && !document.querySelector("#newSlot").disabled)
   const checkHeaders=()=>page.evaluate(()=>{
-    for(const bar of document.querySelectorAll(".operationBar")){
+    const headers=[...document.querySelectorAll(".operationBar")].filter(bar=>bar.clientWidth)
+    const expanded=document.querySelector(".operation").dataset.drawer
+    if(headers.length!==(expanded?3:2))throw Error("Missing panel header")
+    for(const bar of headers){
+      if(bar.scrollWidth>bar.clientWidth+1)throw Error("Overflowing header "+bar.innerText)
       const title=bar.querySelector("h2")
       const style=getComputedStyle(title)
       const box=title.getBoundingClientRect(),panel=bar.getBoundingClientRect()
@@ -21,7 +25,11 @@ async page=>{
     }
   })
   const layout=async selectors=>{
-    await checkHeaders()
+    for(const width of [375,768,1280,1920]){
+      await page.setViewportSize({width,height:768})
+      await checkHeaders()
+    }
+    await page.setViewportSize({width:1366,height:768})
     const [a,b,c,d]=await page.evaluate(list=>list.map(s=>{
       const {x,y,right,bottom}=document.querySelector(s).getBoundingClientRect()
       return {x,y,right,bottom}
@@ -38,7 +46,7 @@ async page=>{
     await page.waitForTimeout(120)
     await checkHeaders()
     const metrics=await page.evaluate(()=>{
-      const [a,b]=[...document.querySelectorAll(".operationBar")].map(x=>x.getBoundingClientRect())
+      const [a,b]=[...document.querySelectorAll(".lineup .operationBar,.stage .operationBar")].map(x=>x.getBoundingClientRect())
       return [a.y===b.y && a.right<b.x,document.querySelector(".intelPanel").getBoundingClientRect().top,
         document.documentElement.scrollWidth,[...document.querySelectorAll(".operationBar")].map(x=>x.scrollWidth-x.clientWidth)]
     })

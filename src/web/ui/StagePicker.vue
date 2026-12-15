@@ -84,7 +84,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 <template>
   <section ref="browser" id="stageCatalog" v-show="expanded" aria-labelledby="browseTitle">
     <template v-if="visited">
-      <div class="head">
+      <div class="head operationBar">
         <h2 id="browseTitle">{{ t("选择关卡","Select stage") }}</h2>
         <input id="search" ref="input" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
           :placeholder="t('关卡编号、名称或 ID','Stage code, name or ID')" @input="globalSearch" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
@@ -152,11 +152,10 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .stage,#stageCatalog{display:flex;flex-direction:column;min-height:0;min-width:0}
 .stage{grid-area:stage}
 #stageCatalog{grid-area:catalog}
-#stageCatalog .head{flex:none;flex-wrap:nowrap}
 .quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-#search{flex:1;min-width:70px;max-width:550px}
+#search{grid-area:1/1;width:100%;min-width:0;height:34px;font-size:13px;padding-inline:8px}
 .filters{display:flex;gap:8px;padding:10px 14px;overflow:auto;flex:none}
 .filters select{min-width:100px}
 .browser{display:flex;min-height:0;flex:1;border-top:1px solid var(--line)}
