@@ -12,7 +12,9 @@ async page=>{
   if((await codes())[0]===first[0] || await el("#quest").inputValue()!==id)throw Error("Stage sort")
   await el("#showSquad").click()
   const rank=()=>el("#cards em").first().innerText()
-  if(await rank()!=="R6")throw Error("Default rarity")
+  if(await el("#operatorSort").inputValue()!=="id")throw Error("Default ID order")
+  await el("#operatorSort").selectOption("rarity")
+  if(await rank()!=="R6")throw Error("Descending rarity")
   await el("#operatorSort").selectOption("ascending")
   if(await rank()!=="R1")throw Error("Ascending rarity")
   await el("#query").fill("char_222_bpipe")
@@ -25,5 +27,11 @@ async page=>{
   await el("#query").clear()
   await el("#operatorSort").selectOption("squad")
   if(await el("#cards .card").first().getAttribute("data-id")!== "char_222_bpipe")throw Error("Squad sort")
+  await el("#query").fill("char_002_amiya")
+  await el('[data-id="char_002_amiya"]').click()
+  await el("#sortTeam").click()
+  if(!(await el("#slots .slot").first().getAttribute("aria-label")).includes("阿米娅"))throw Error("Team order")
+  await el("#newSlot").click()
+  await page.waitForFunction(()=>document.querySelector("#squadSlot")?.value==="5")
   return build
 }

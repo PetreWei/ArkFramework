@@ -2,9 +2,11 @@
 import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf} from "./roster"
+import SkillBadge from "./SkillBadge.vue"
+import {internalOrder} from "./roster"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
-const order=ref(sessionStorage.operatorOrder || "rarity")
+const order=ref(sessionStorage.operatorOrder || "id")
 const showTeam=ref(true),showHelp=ref(false)
 const showTraining=ref(true)
 watch(order,v=>{sessionStorage.operatorOrder=v;f.page=0})
@@ -44,6 +46,7 @@ const matches = computed(()=>{
   const compare=collator.value.compare
   const position=(id:string)=>r.value.team.indexOf(id)+1||Infinity
   return found.sort((a,b)=>{
+    if(order.value==="id")return internalOrder(a.id,b.id)
     if(order.value==="squad") {
       const group=position(a.id)-position(b.id)
       if(group)return group
@@ -98,17 +101,20 @@ function readFile() {
   <div class="squadGrid">
   <section class="lineup">
     <div class="head">
-      <button class="lineupToggle" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }} {{ t("当前编队","Current squad") }}</button>
+      <strong>{{ t("当前编队","Current squad") }}</strong>
       <h2 id="total" aria-live="polite">{{ r.team.length }} / 12</h2>
       <button class="help" :title="t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder')" @click="showHelp=!showHelp" :aria-expanded="showHelp">?</button>
+      <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam">{{ t("内部编号","Internal ID") }} ↑</button>
       <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
+      <button class="collapse" :aria-label="t('当前编队','Current squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
     </div>
     <div v-show="showTeam">
     <p v-if="showHelp" class="hint">{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
     <div v-if="r.presets.length" id="profiles">
-      <select id="squadSlot" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
-        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"◆ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.label+" · "+nameOf(p.members[0].id)+" ×"+p.members.length : t("空","Empty") }}</option>
+      <select id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
+        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"◆ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.members.length+"/12" : t("空","Empty") }}</option>
       </select>
+      <button id="newSlot" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋ {{ t("新槽位","New slot") }}</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存编队","Save squad") }}</button>
     </div>
@@ -124,14 +130,14 @@ function readFile() {
     </details>
     <div class="slots" id="slots">
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
-        role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
+        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
         :aria-pressed="r.chosen===i" :draggable="!!r.team[i]" @click="r.chooseSlot(i)"
         @keydown.enter.self.prevent="r.chooseSlot(i)" @keydown.space.self.prevent="r.chooseSlot(i)"
         @keydown.alt.left.self.prevent="shift(i,-1)" @keydown.alt.right.self.prevent="shift(i,1)"
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
         <template v-if="r.team[i]">
-          <img v-portrait="r.team[i]" draggable="false" alt=""><label>{{ nameOf(r.team[i]) }}</label>
+          <img v-portrait="r.team[i]" draggable="false" alt=""><SkillBadge :id="r.team[i]"/>
           <b>{{ String(i+1).padStart(2,"0") }}</b>
           <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">×</button>
         </template>
@@ -149,6 +155,7 @@ function readFile() {
   <section class="library">
   <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
+      <option value="id">{{ t("内部编号","Internal ID") }}</option>
       <option value="rarity">{{ t("稀有度降序","Rarity ↓") }}</option>
       <option value="ascending">{{ t("稀有度升序","Rarity ↑") }}</option>
       <option value="name">{{ t("名称","Name") }}</option>
@@ -186,7 +193,7 @@ function readFile() {
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
       :data-id="o.id" :title="[o.name,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
-      <img v-portrait="o.id" data-large draggable="false" alt="">
+      <div class="photo"><img v-portrait="o.id" data-large draggable="false" alt=""><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></div>
       <b v-if="r.team.includes(o.id)" class="assigned">✓ {{ r.team.indexOf(o.id)+1 }}</b>
       <label><small><span>{{ r.classes[o.category]||o.category }}</span><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></small>{{ o.name }}</label>
     </button>
@@ -219,28 +226,32 @@ function readFile() {
 .squadGrid .opFilters{margin:-32px 0 8px;min-height:30px;pointer-events:none}
 .opFilters summary,.opFilters>div{pointer-events:auto;width:fit-content}
 .opFilters summary{padding:6px 0}
-#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:10px;margin-top:12px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));grid-auto-rows:max-content;gap:10px;margin-top:12px}
 #cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
-#cards .card img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
-#cards .card label{position:static;display:block;width:100%;padding:7px 9px 9px;line-height:1.4;font-size:14px;font-weight:600;background:#151f29;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:2px solid var(--rank)}
+#cards .card .photo{position:relative;width:100%}
+#cards .card .photo>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+#cards .card label{position:static;display:block;width:100%;padding:7px 9px 9px;line-height:1.4;font-size:14px;font-weight:600;background:#151f29;white-space:normal;overflow-wrap:anywhere;border-top:2px solid var(--rank)}
 #cards .card small{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#abbcc9;font-weight:400;gap:3px;margin-bottom:3px}
-.card small span{overflow:hidden;text-overflow:ellipsis}
+.card small span{overflow-wrap:anywhere}
 .card em{color:var(--rank);font:600 12px Consolas,monospace}
 #cards .card.on label{background:#123733;border-color:var(--mint)}
 #cards .card .assigned{border-radius:0 0 6px 0;padding:2px 7px}
 #cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
 #slots .slot{aspect-ratio:.82}
-#slots .slot label{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#slots .slot label{display:block;font-size:11px;overflow-wrap:anywhere}
 #slots .slot button{line-height:20px;padding:0;width:20px}
 #slots .slot b{font-size:10px;padding:0 4px}
 .lineup .head{gap:8px;flex-wrap:wrap}
-.lineupToggle,.trainingToggle{display:flex;align-items:center;gap:9px;background:transparent;border:none;font-weight:600}
+.trainingToggle{display:flex;align-items:center;gap:9px;background:transparent;border:none;font-weight:600}
 .trainingToggle{width:100%;background:#20303b;padding:12px 16px}
 .trainingToggle small{margin-left:auto}
 #total{font:600 14px monospace;color:var(--mint)}
 #total:before{display:none}
-#clear{margin-left:auto}
+#sortTeam{margin-left:auto}
+.lineup .head button{padding:5px 8px}
+.lineup .head strong{font-size:15px;letter-spacing:0}
+.collapse{color:var(--mint)}
 .help{border-radius:50%}
 .squadInfo,.hint{margin:0 14px;font-size:13px}
 .lineup :deep(#training:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:9px}
@@ -248,7 +259,22 @@ function readFile() {
 .lineup :deep(#training label){min-width:0}
 .lineup :deep(#trainingTools details){margin-left:0;flex-basis:100%}
 .lineup :deep(#trainingTools details button){max-width:100%;white-space:normal}
-#profiles:not([hidden]){padding:10px 12px}
+#profiles:not([hidden]){padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px}
+#profiles #squadSlot{min-width:110px;flex:1}
+#profiles button{padding:6px 9px}
+#cards .card{justify-content:flex-start;padding:0}
+#cards .card label{flex:1 0 auto}
+#cards .card .photo{flex:none}
+@media(min-width:901px){
+ .squadGrid{grid-template-columns:minmax(0,1.3fr) minmax(435px,1fr);height:max(500px,calc(100dvh - 146px));align-items:stretch;padding-bottom:12px}
+ .squadGrid .lineup,.squadGrid .library{overflow:auto;max-height:none;min-height:0;position:static}
+ .library{display:flex;flex-direction:column}
+ .library>*{flex-shrink:0}
+ #cards{flex:1 1 auto;min-height:170px;overflow:auto;align-content:start;padding-right:4px}
+ #slots .slot{aspect-ratio:1;max-height:clamp(62px,10.5vh,122px)}
+ #slots{padding-block:8px}
+ .lineup .head{position:sticky;top:0;background:var(--card);z-index:3;gap:4px;padding:8px}
+}
 @media(min-width:1100px) and (min-height:850px){.lineup{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
 @media(max-width:600px){.squadGrid .bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}.lineup :deep(#training:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}#slots{grid-template-columns:repeat(6,minmax(0,1fr))}}

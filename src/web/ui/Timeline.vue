@@ -2,7 +2,8 @@
 import {computed,ref,watch} from "vue"
 import {fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
-import {t} from "./roster"
+import {roster,t} from "./roster"
+const vEnemy={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,true)}}
 const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
 const emit=defineEmits<{reveal:[]}>()
 const events=ref<HTMLElement>(),limit=ref(10)
@@ -56,8 +57,9 @@ function select(index:number) {
         </div></div>
         <button v-for="{index,spawn,dots,left,width} in g.rows" :key="index" class="event"
           :class="{on:index===ui.selected,conditional:spawn.conditional}" :aria-pressed="index===ui.selected"
-          :data-event="index" :title="t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
-          <span>{{ data.enemies[spawn.enemy]?.name||"—" }} × {{ spawn.count }}</span>
+          :aria-label="data.enemies[spawn.enemy]?.name+' × '+spawn.count+' +'+spawn.delay+'s'"
+          :data-event="index" :title="data.enemies[spawn.enemy]?.name+' · '+t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
+          <span class="spawnIcon"><img v-if="data.enemies[spawn.enemy]" :key="spawn.enemy" v-enemy="data.enemies[spawn.enemy].id" :alt="data.enemies[spawn.enemy].name">×{{ spawn.count }}</span>
           <span class="track" aria-hidden="true"><em :style="{left:left+'%',width:width+'%'}"></em>
             <i v-for="(position,k) in dots" :key="k" :style="{left:position+'%'}"></i>
           </span>
@@ -72,4 +74,14 @@ function select(index:number) {
 .moreEvents {width:100%}
 #timeline .conditional small {color:#ffbb65}
 #events>p,#enemies p,#field>p {padding:14px 18px;color:var(--soft)}
+#timeline .event{grid-template-columns:68px minmax(64px,1fr) 94px;padding:4px 12px;gap:12px}
+#timeline .spawnIcon{display:flex;align-items:center;gap:5px;font:12px monospace}
+.spawnIcon img{width:30px;height:30px;border:1px solid var(--line);border-radius:4px}
+#timeline .head{padding:4px 12px;gap:8px;flex-wrap:wrap}
+#timeline .head select{padding-block:4px}
+#timeline .event[aria-hidden]{padding-block:0}
+#timeline .head small{font-size:11px;flex:1;min-width:120px}
+#timeline #groups{max-width:100%;font-size:12px}
+#timeline .group{padding:6px 12px;background:#1c2833}
+#timeline .event small{white-space:normal}
 </style>

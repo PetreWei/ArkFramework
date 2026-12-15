@@ -297,11 +297,12 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         resources = resources.parent_path();
     }
-    server.Get(R"(/api/v1/images/(enemy_[a-zA-Z0-9_]+|char_[a-zA-Z0-9_]+))",
+    server.Get(R"(/api/v1/images/(enemy_[a-zA-Z0-9_]+|char_[a-zA-Z0-9_]+|skill_icon_[a-zA-Z0-9_]+(?:\[[0-9]+\])?))",
                [&](const Request& r, Response& s) {
         if (resources.filename() != "ArknightsGameResource") { s.status = 404; return; }
         const auto id = r.matches[1].str();
-        auto file = id.starts_with("enemy_") ? resources / "enemy" / (id + ".png")
+        auto file = id.starts_with("skill_icon_") ? resources / "skill" / (id + ".png")
+                  : id.starts_with("enemy_") ? resources / "enemy" / (id + ".png")
                                             : resources / "portrait" / (id + "_1.png");
         std::error_code missing;
         if (id.starts_with("char_") && !std::filesystem::is_regular_file(file, missing)) {

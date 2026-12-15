@@ -122,7 +122,7 @@ function first(e:KeyboardEvent) {
             :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path :d="i?'M7 4L13 10L7 16':'M13 4L7 10L13 16'"/></svg>
           </button>
-          <select id="quest" :aria-label="t('选择关卡','Select stage')" :value="selected" @change="choose(($event.target as HTMLSelectElement).value)">
+          <select id="quest" :title="selected?view.current.name:undefined" :aria-label="t('选择关卡','Select stage')" :value="selected" @change="choose(($event.target as HTMLSelectElement).value)">
             <option v-if="!selected" value="" disabled>{{ quests.length ? t('选择关卡','Select stage')+' · '+quests.length : t('无匹配','No matches') }}</option>
             <option v-for="s in quests" :key="s.id" :value="s.id">{{ s.code }} · {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
           </select>

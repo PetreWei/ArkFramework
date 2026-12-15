@@ -8,9 +8,9 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 2. Open Search with Ctrl+K or Command+K. Search by code, name or ID. Enter opens the strongest match. Filter by bookmarks, recent selections, difficulty and preset restrictions.
 3. Zoom with the wheel or buttons, pan the enlarged map and click to pin a tile. Toggle coordinates and the route independently. Route lines join checkpoints and may differ from actual movement.
 4. Select an enemy to filter the timeline. Select again to clear. Times are relative to wave and fragment starts. Orange events are conditional. Branches and triggers can change the actual schedule. Collapse enemies or the timeline to focus on the map.
-5. Select a portrait or Edit squad to open Squad. Filter by name, code, ID, class or rarity. Expand More filters for branch, position and faction. Sort by rarity, name, class or membership without changing lineup order.
+5. Select a portrait or Edit squad to open Squad. Filter by name, code, ID, class or rarity. Expand More filters for branch, position and faction. The library defaults to numeric internal ID order. Sorting it by rarity, name, class or membership leaves the lineup alone. Use Internal ID in the squad header to reorder the actual team.
 6. Click a card to toggle membership or drag it onto a slot. Drag members to reorder. Select one to configure training. New operators start at maximum promotion, level and potential with the last unlocked skill and first eligible module at their highest ranks. Saved builds keep their settings.
-7. With a compatible provider, Save squad stores stage, order and builds. Expand squad management for names, tags, notes, favorites and saving a copy. Use Load to switch squads. JSON export and import also work offline.
+7. With a compatible provider, Save squad stores stage, order and builds. Expand squad management for names, tags, notes, favorites and saving a copy. Use Load to switch squads or New slot to append a copy without overwriting the selected slot. The companion store allows 256 slots. JSON export and import also work offline.
 
 ## Language packs
 
@@ -20,7 +20,7 @@ The header switches interface and catalog labels together. Choose Simplified Chi
 python tools/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
 ```
 
-Use the `i18n` folder beside the installed `resource-index.tsv`. Keep the five files local. Refresh after updates. Missing regional labels can fall back to English or identifiers. Names and notes entered by users stay unchanged.
+Use the `i18n` folder beside the installed `resource-index.tsv`. The packs also link skill slots to icons under the local `ArknightsGameResource/skill` directory. Missing images use numbered badges. Keep the five files local. Refresh after updates. Missing regional labels can fall back to English or identifiers. Names and notes entered by users stay unchanged.
 
 ## Offline catalog
 

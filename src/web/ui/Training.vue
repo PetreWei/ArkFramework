@@ -20,7 +20,7 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
   <template v-if="m">
     <div id="training" @change="change">
       <label>{{ t("配置干员","Operator") }}
-        <select id="edit-id" :value="m.id" :disabled="r.team.length===1">
+        <select id="edit-id" :title="nameOf(m.id)" :value="m.id" :disabled="r.team.length===1">
           <option v-for="id in r.team" :value="id" :key="id">{{ nameOf(id) }}</option>
         </select>
       </label>
@@ -49,9 +49,9 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
         </select>
       </label>
       <label v-if="op.modules.length">{{ t("模组","Module") }}
-        <select id="edit-module" :value="m.module">
+        <select id="edit-module" :value="m.module" :title="op.modules.find(x=>x.id===m.module)?.name">
           <option value="">{{ t("无","None") }}</option>
-          <option v-for="x in op.modules" :key="x.id" :value="x.id" :disabled="!!gate(x)">{{ x.code }} · {{ x.name }}{{ gate(x) }}</option>
+          <option v-for="x in op.modules" :key="x.id" :value="x.id" :disabled="!!gate(x)">{{ x.code }}{{ gate(x) }}</option>
         </select>
       </label>
       <label v-if="limits.max">{{ t("模组等级","Module rank") }}

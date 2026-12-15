@@ -4,6 +4,20 @@ import json
 from pathlib import Path
 
 
+# Only fill absent regional entries. The official tables always take precedence.
+# https://arknights.wiki.gg/wiki/Operator/List
+# https://arknights.wikiru.jp/ (operator list)
+# Namu Wiki (Makoto Yuki, Arknights)
+SUPPLEMENT = {
+    "en": {"char_4245_alga": "Olga", "char_4244_tocka": "Toska"},
+    "ja": {"char_4217_makoto": "結城理", "char_4219_yukari": "岳羽ゆかり",
+           "char_4220_kormr": "コロマル", "char_4218_aigis": "アイギス",
+           "char_4234_pedro": "ペドロ", "char_393_toledo": "デ・トレド"},
+    "ko": {"char_4217_makoto": "유키 마코토", "char_4219_yukari": "타케바 유카리",
+           "char_4220_kormr": "코로마루", "char_4218_aigis": "아이기스"},
+}
+
+
 def table(root, name):
     return json.loads((root / (name + ".json")).read_text("utf-8-sig"))
 
@@ -12,11 +26,17 @@ def names(rows, key="name"):
     return {k: v[key] for k, v in rows.items() if isinstance(v, dict) and v.get(key)}
 
 
-def build(root, cn):
+def build(root, cn, icons, aliases):
+    characters = table(root, "character_table")
+    stages = table(root, "stage_table")["stages"]
     equipment = table(root, "uniequip_table")
     zones = table(root, "zone_table")["zones"]
     areas = {k: " ".join(filter(None, (v.get("zoneNameFirst"), v.get("zoneNameSecond"))))
              for k, v in zones.items()}
+    for row in stages.values():
+        zone = row.get("zoneId") or ""
+        if zone.startswith("camp_zone_") and row.get("code"):
+            areas[zone] = row["code"]
     areas.update(names(table(root, "activity_table")["basicInfo"]))
     areas.update(names(table(root, "retro_table")["retroActList"]))
     for number in range(15, 18):
@@ -30,8 +50,10 @@ def build(root, cn):
     filters.update(branches | factions)
     return {
         "areas": areas,
-        "stages": names(table(root, "stage_table")["stages"]),
-        "ops": names(table(root, "character_table")),
+        "stages": names(stages),
+        "codes": names(stages, "code"),
+        "icons": icons,
+        "ops": aliases | names(characters),
         "modules": names(equipment["equipDict"], "uniEquipName"),
         "enemies": names(table(root, "enemy_handbook_table")["enemyData"]),
         "filters": filters,
@@ -47,13 +69,36 @@ def main():
     cn = args.source / "cn/gamedata/excel"
     filters = names(table(cn, "uniequip_table")["subProfDict"], "subProfessionName")
     filters.update(names(table(cn, "handbook_team_table"), "powerName"))
+    characters = table(cn, "character_table")
+    skills = table(cn, "skill_table")
+    icons = {}
+    for key, op in characters.items():
+        for i, skill in enumerate(op.get("skills") or [], 1):
+            sid = skill.get("skillId")
+            if sid:
+                icons[f"{key}/{i}"] = "skill_icon_" + (skills.get(sid, {}).get("iconId") or sid)
     for locale, region in [("zh-CN","cn"),("zh-TW","tw"),("en","en"),("ja","jp"),("ko","kr")]:
-        data = build(args.source / region / "gamedata/excel", filters)
+        aliases = names(characters, "appellation") if locale == "en" else {}
+        aliases.update(SUPPLEMENT.get(locale, {}))
+        data = build(args.source / region / "gamedata/excel", filters, icons, aliases)
+        # https://arknights.wiki.gg/wiki/Operation/Annihilation
+        # Korean Annihilation rotation list on Namu Wiki.
+        if locale == "en":
+            data["stages"].setdefault("camp_r_33", "Capella Orationis Tacitae")
+            data["stages"].setdefault("camp_r_34", "The Greystone Amphitheater")
+        if locale == "ko":
+            data["stages"].setdefault("camp_r_34", "그레이스톤 원형극장")
+        if locale in ("en", "ja", "ko"):
+            minos = {"en": "Minos", "ja": "ミノス", "ko": "미노스"}[locale]
+            data["areas"].setdefault("camp_zone_16", minos)
+            for stage, zone in [("camp_r_33", "camp_zone_11"), ("camp_r_34", "camp_zone_16")]:
+                if data["areas"].get(zone):
+                    data["codes"].setdefault(stage, data["areas"][zone])
         out = args.output / (locale + ".json")
         temp = out.with_suffix(".tmp")
         temp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
         temp.replace(out)
-        print(locale, out.stat().st_size, data["stages"].get("main_00-01"), data["ops"].get("char_222_bpipe"))
+        print(locale, out.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

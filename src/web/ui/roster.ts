@@ -5,7 +5,7 @@ type Gate = [number,number]
 export interface Operator { id:string; name:string; category:string; code:string; rarity:number }
 export interface Training {
   levels:number[]
-  skills:{gate:Gate; ranks:Gate[]}[]
+  skills:{icon?:string;gate:Gate; ranks:Gate[]}[]
   modules:{id:string; name:string; code:string; gate:Gate; max:number}[]
   branch?:string
   position?:string
@@ -32,6 +32,8 @@ interface Roster {
   canRedo:boolean
   canUndo:boolean
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
+  sortTeam:()=>void
+  builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
   chooseSlot:(index:number)=>void
@@ -53,3 +55,5 @@ export const filters = reactive({branch:"",position:"",factions:"",query:"",role
 export const preferences = reactive({skill:"",module:"",potential:6})
 export {t} from "./i18n"
 export const nameOf = (id:string) => roster.value.ops.find(o=>o.id===id)?.name || id
+
+export const internalOrder=(a:string,b:string)=>a.localeCompare(b,"en",{numeric:true})

@@ -727,7 +727,7 @@ button[aria-pressed="true"] {
 #profiles select {
   width: 100%;
   min-width: 0;
-  text-overflow: ellipsis;
+  text-overflow: clip;
 }
 #training select {
   margin-top: 4px;
