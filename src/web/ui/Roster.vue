@@ -59,7 +59,8 @@ const matches = computed(()=>{
       || internalOrder(a.id,b.id)
   })
 })
-const pageCount = computed(()=>Math.ceil(matches.value.length/24))
+const pageSize=50
+const pageCount = computed(()=>Math.ceil(matches.value.length/pageSize))
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
 const queryInput=ref<HTMLInputElement>()
@@ -172,7 +173,7 @@ function readFile() {
     </button>
   </div>
   <div class="cards" id="cards" ref="cards">
-    <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
+    <button v-for="o in matches.slice(f.page*pageSize,(f.page+1)*pageSize)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
       :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="r.team.includes(o.id) && selectPosition(r.team.indexOf(o.id))" @dblclick.prevent="add(o.id)">
       <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></div>

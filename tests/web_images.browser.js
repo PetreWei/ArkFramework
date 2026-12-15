@@ -27,7 +27,7 @@ async page => {
     resume()
     await page.waitForFunction(() => {
       const images = [...document.querySelectorAll("#cards .card .photo > img")]
-      return images.length === 24 && images.every(img => img.complete && img.naturalWidth > 0)
+      return images.length === 50 && images.every(img => img.complete && img.naturalWidth > 0)
     }, null, {timeout:15000})
     if (paths.some(id => skipped.includes(id))) throw Error("Fetched a discarded page")
     const count = paths.length
@@ -36,7 +36,7 @@ async page => {
     await page.locator("#query").clear()
     await page.locator("#next").click()
     await page.locator("#next").click()
-    await page.waitForFunction(() => [...document.querySelectorAll("#cards .card .photo > img")].filter(i => i.naturalWidth).length === 24)
+    await page.waitForFunction(() => [...document.querySelectorAll("#cards .card .photo > img")].filter(i => i.naturalWidth).length === 50)
     if (paths.slice(count).some(id => paths.slice(0,count).includes(id) && !paths.slice(0,blocked).includes(id)))
       throw Error("Unnecessary portrait reload")
     return {blocked, throughPageThree:count, skipped:skipped.length}
