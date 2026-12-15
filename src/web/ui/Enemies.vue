@@ -23,7 +23,7 @@ function choose(index:number) {
         <span>{{ t("防御","DEF") }}</span><span>{{ t("数量","Qty") }}</span>
       </div>
       <p v-if="!data.enemies.length">{{ t("无敌人数据","No enemy data") }}</p>
-      <button v-for="(e,i) in data.enemies" :key="i" class="line" :class="{on:i===ui.filter}"
+      <button v-for="(e,i) in data.enemies" :key="e.id" class="line" :class="{on:i===ui.filter}"
         :aria-pressed="i===ui.filter" @click="choose(i)"
         :title="e.id+' · RES '+e.resist+' · '+t('分支','Branch')+' '+e.branchCount">
         <span class="flex"><img v-enemy="e.id" alt=""><span>{{ e.name || e.id }}

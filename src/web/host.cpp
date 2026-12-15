@@ -101,8 +101,12 @@ struct Data {
     }
 };
 
-void cached(const Request& req, Response& res, const std::string& body, const char* mime) {
-    auto tag = "\"" + std::to_string(std::hash<std::string>{}(body)) + "\"";
+std::string entity_tag(const std::string& body) {
+    return "\"" + std::to_string(std::hash<std::string>{}(body)) + "\"";
+}
+
+void respond_cached(const Request& req, Response& res, const std::string& body, const char* mime,
+                    const std::string& tag) {
     res.set_header("Cache-Control", "private, no-cache");
     res.set_header("ETag", tag);
     if (req.get_header_value("If-None-Match") == tag) {
@@ -112,7 +116,18 @@ void cached(const Request& req, Response& res, const std::string& body, const ch
     }
 }
 
+void cached(const Request& req, Response& res, const std::string& body, const char* mime) {
+    respond_cached(req, res, body, mime, entity_tag(body));
+}
+
 constexpr auto json = "application/json; charset=utf-8";
+
+// Only use for immutable data owned by Data, which outlives the server.
+auto static_json(const std::string& body) {
+    return [&body, tag = entity_tag(body)](const Request& req, Response& res) {
+        respond_cached(req, res, body, json, tag);
+    };
+}
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
@@ -189,15 +204,16 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         res.set_header("Cache-Control", "no-store");
         res.set_content(html, "text/html; charset=utf-8");
     });
-    server.Get("/api/v1/catalog", [&](const Request& req, Response& res) {
-        if (!data.provider) {
-            if (data.offline.metadata().empty()) res.status = 404;
-            else cached(req, res, data.offline.metadata(), json);
-            return;
-        }
-        try { cached(req, res, data.provider->metadata(), json); }
-        catch (...) { res.status = 500; }
-    });
+    if (data.provider) {
+        server.Get("/api/v1/catalog", [&](const Request& req, Response& res) {
+            try { cached(req, res, data.provider->metadata(), json); }
+            catch (...) { res.status = 500; }
+        });
+    } else if (!data.offline.metadata().empty()) {
+        server.Get("/api/v1/catalog", static_json(data.offline.metadata()));
+    } else {
+        server.Get("/api/v1/catalog", [](const Request&, Response& res) { res.status = 404; });
+    }
     bind_provider_routes(server, data.provider.get(), origin);
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
@@ -228,10 +244,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         res.set_header("Cache-Control", "no-store");
         res.set_content(data.status, json);
     });
-    server.Get("/api/v1/stages",
-               [&](const Request& r, Response& s) { cached(r, s, data.stages, json); });
-    server.Get("/api/v1/operators",
-               [&](const Request& r, Response& s) { cached(r, s, data.operators, json); });
+    server.Get("/api/v1/stages", static_json(data.stages));
+    server.Get("/api/v1/operators", static_json(data.operators));
     server.Get(R"(/api/v1/stages/([A-Za-z0-9_#-]+))", [&](const Request& r, Response& s) {
         auto a = data.catalog.service();
         ArkResourceEntryV1 e{};

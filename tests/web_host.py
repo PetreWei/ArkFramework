@@ -193,6 +193,21 @@ def run(exe, root, real, offline=False):
             assert first["total"] == 11 and first["enemies"][0]["hp"] != "--"
             assert rock["total"] == 41 and len(rock["routes"]) == 27
             assert len(rock["cells"]) == 7 and len(rock["cells"][0]) == 11
+        if real:
+            for path in ("stages", "operators", "catalog"):
+                if path == "catalog" and not status["catalog"]:
+                    continue
+                endpoint = "/api/v1/" + path
+                body, head = request(endpoint)
+                conditional = {**auth, "If-None-Match": head["ETag"]}
+                samples = []
+                for _ in range(60):
+                    start_read = time.perf_counter()
+                    response, meta = request(endpoint, 304, conditional)
+                    samples.append(1000 * (time.perf_counter() - start_read))
+                    assert not response and meta["ETag"] == head["ETag"]
+                print(path, len(body), "bytes, 304 p50 %.2f ms p95 %.2f ms" %
+                      (statistics.median(samples), sorted(samples)[56]))
         streams = []
         for _ in range(2):
             c = http.client.HTTPConnection(url.hostname, url.port, timeout=6)

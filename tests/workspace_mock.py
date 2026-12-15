@@ -123,19 +123,33 @@ def check(exe, root):
         assert call("battle", dict(action="sync", instance="fixture", stage=squad["stage"],
                                    members=[member["id"]]))["error"] == "unconfirmed"
         assert call("battle")["ready"] and seen == ["status", "sync", "status"]
+        # A stale, incomplete reply from an earlier writer must not break future status reads.
+        for bad in ({"id": 1}, {"error": None}, {"tick": "invalid"}, {"owned": None}):
+            before = len(seen)
+            (root / "web-editor-reply.json").write_text(json.dumps({"id": "old", "tick": 0, **bad}))
+            assert call("battle")["ready"] and seen[before:] == ["status"]
         for _ in range(25):
             assert call("battle")["ready"]
         if "--soak" in sys.argv:
             from web_host import usage
             samples = [usage(proc)[0]]
+            timings = {"battle": [], "training": []}
             started = time.monotonic()
             for batch in range(10):
                 for i in range(100):
+                    before = time.perf_counter()
                     assert call("battle")["ready"]
+                    timings["battle"].append((time.perf_counter() - before) * 1000)
                     if i % 20 == 0:
+                        before = time.perf_counter()
                         assert call("training")["slots"][0] is None
+                        timings["training"].append((time.perf_counter() - before) * 1000)
                 samples.append(usage(proc)[0])
-            print("1000 polls, 50 catalog reads, %.2f seconds, working set MiB" %
+            from statistics import median, quantiles
+            for key, times in timings.items():
+                print(key, "p50 %.2f ms, p95 %.2f ms, max %.2f ms" %
+                      (median(times), quantiles(times, n=100, method="inclusive")[94], max(times)))
+            print("1000 polls, 50 training reads, %.2f seconds, working set MiB" %
                   (time.monotonic()-started), [round(n, 2) for n in samples])
         assert not list(root.rglob("*.lock"))
         # Reopening a new service must not import old files again.

@@ -23,7 +23,7 @@ Web 操作与传输分开。系统状态沿用共享内存，实时业务请求�
 
 ## 回归检查
 
-运行 cmake --preset browser、cmake --build --preset browser 和 ctest --preset browser。独立目录夹具验证真实 Windows 目录联接、配置冲突和旧命令隔离。完整构建在相邻关卡数据可用时还运行 workspace_mock。该测试只创建临时运行目录，用模拟响应验证并发保存、损坏文件、响应丢失、请求计数和重连，不加载游戏或 DLL。可运行 `python tests/workspace_mock.py build/web-only/web_host_tests.exe build/web-only --soak`，额外执行 1,000 次状态轮询和 50 次目录读取，记录工作集变化。
+运行 cmake --preset browser、cmake --build --preset browser 和 ctest --preset browser。独立目录夹具验证真实 Windows 目录联接、配置冲突和旧命令隔离。完整构建在相邻关卡数据可用时还运行 workspace_mock。该测试只创建临时运行目录，用模拟响应验证并发保存、损坏文件、响应丢失、请求计数和重连，不加载游戏或 DLL。可运行 `python tests/workspace_mock.py build/web-only/web_host_tests.exe build/web-only --soak`，额外执行 1,000 次状态轮询和 50 次兼容练度接口读取，记录延迟分位数和工作集变化。
 
 ## 8.7 启动与状态恢复
 
@@ -36,6 +36,12 @@ stores.ts 创建四个独立的 Pinia store。关卡选择仅访问目录和会�
 startup.ts 并行读取可用的目录和编队槽。筛选信息只允许补充分类、分区、名称、难度和预设标记。练度格式不合法时保留基础索引。单独的编队槽读取失败不影响练度。资料、槽位或草稿请求返回 401 或 403 时中止启动并提示会话过期。恢复原生编队前先检查已有选关和草稿，忽略缺少有效关卡的快照。
 
 tests/web_startup.browser.js 在隔离的中文预览中模拟目录不可用和会话失效。tests/web_tabs.browser.js 检查每个关卡最多请求一次，并验证第三个标签页能从轮询恢复到事件流。
+
+## 8.7 图片与目录缓存
+
+每个标签页最多并行请求两张图片。相同路径共享请求。翻页后跳过已脱离页面的排队目标。缓存按最近使用顺序淘汰，最多保留 110 张或 16 MiB 的 Blob，先达到任一上限就释放最久未使用的对象 URL。这是压缩图片缓存的预算，浏览器解码、绘制和仍在显示的图片另占内存。
+
+关卡列表、干员列表和离线目录在服务启动时生成 ETag。其余动态响应仍按内容计算。用真实目录运行 tests/web_host.py 可测量条件请求的 p50 和 p95。tests/web_images.browser.js 需要含立绘的独立中文预览，测试快速翻页时跳过请求和再次访问时复用缓存。
 
 ## 8.7 离线目录
 

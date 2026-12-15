@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
+import {resolveObjectURL} from "node:buffer"
 import {visiblePoll} from "../src/web/ui/polling.ts"
+import {imageCache} from "../src/web/ui/imageCache.ts"
 import {stageCache} from "../src/web/ui/stageCache.ts"
 
 import {parseIndex, apiVersion, workspaceVersion} from "../src/web/ui/contract.ts"
@@ -73,3 +75,64 @@ visible(true)
 assert.equal(timers.size,0)
 assert.equal(reads,2)
 console.log("Stage coalescing, LRU, retry, visibility and teardown passed")
+
+// Model fast navigation with unresolved requests and recycled DOM nodes.
+const image = () => ({isConnected:true,hidden:false,src:""})
+const pending = new Map()
+const requested = []
+const show = imageCache(path => new Promise((resolve,reject) => {
+  requested.push(path)
+  pending.set(path,{resolve,reject})
+}), 6, 3)
+const deliver = async (path,size=2) => {
+  const reply = pending.get(path)
+  assert.ok(reply,path)
+  pending.delete(path)
+  if (size) reply.resolve(new Blob(["x".repeat(size)]))
+  else reply.reject(Error("missing"))
+  await Promise.resolve()
+}
+const a=image(), b=image(), copy=image(), gone=image(), c=image()
+show(a,"a")
+show(copy,"a")
+show(b,"b")
+show(gone,"unused")
+gone.isConnected=false
+show(c,"c")
+assert.deepEqual(requested,["avatars/a","avatars/b"])
+await deliver("avatars/a")
+assert.ok(a.src && a.src === copy.src)
+assert.deepEqual(requested,["avatars/a","avatars/b","avatars/c"])
+await deliver("avatars/b")
+await deliver("avatars/c")
+show(copy,"a")
+const d=image()
+show(d,"d")
+await deliver("avatars/d",3)
+assert.equal(resolveObjectURL(b.src),undefined)
+assert.equal(resolveObjectURL(c.src),undefined)
+assert.equal(resolveObjectURL(a.src).size,2)
+const changing=image()
+show(changing,"char_old",true)
+show(changing,"char_new",true)
+await deliver("images/char_old",0)
+assert.ok(!requested.includes("avatars/char_old"))
+await deliver("images/char_new",0)
+await deliver("avatars/char_new")
+assert.ok(changing.src && !changing.hidden)
+show(changing,"missing")
+await deliver("avatars/missing",0)
+assert.ok(changing.hidden)
+show(changing,"missing")
+await deliver("avatars/missing")
+assert.ok(!changing.hidden)
+const bounded = imageCache(async () => new Blob(["a"]), 32, 1)
+const firstIcon = image()
+bounded(firstIcon,"one")
+await Promise.resolve()
+const secondIcon = image()
+bounded(secondIcon,"two")
+await Promise.resolve()
+assert.equal(resolveObjectURL(firstIcon.src),undefined)
+assert.equal(resolveObjectURL(secondIcon.src).size,1)
+console.log("Image request limit, coalescing, byte budget, stale views and fallback passed")
