@@ -43,12 +43,11 @@ function change(e:Event) {
       <label>{{ t("潜能","Potential") }}
         <select id="edit-potential" :value="m.potential"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>
       </label>
-      <div v-if="op.skills.length || op.modules.length" class="equipmentRow">
-        <label v-if="op.skills.length">{{ t("技能","Skill") }}
+      <div v-if="limits.cap || op.modules.length" class="equipmentRow">
+        <label v-if="limits.cap">{{ t("技能","Skill") }}
           <span class="equipment"><SkillBadge :id="m.id"/>
             <select id="edit-skill" :title='m.skill ? equipmentLabel("S"+m.skill,skill?.name) : ""' :value="m.skill">
-              <option value="0">{{ t("无","None") }}</option>
-              <option v-for="(s,i) in op.skills" :key="i" :value="i+1" :disabled="!!gate(s)">{{ equipmentLabel("S"+(i+1),s.name) }}{{ gate(s) }}</option>
+                <option v-for="(s,i) in op.skills" :key="i" :value="i+1" :disabled="!!gate(s)">{{ equipmentLabel("S"+(i+1),s.name) }}{{ gate(s) }}</option>
             </select>
           </span>
         </label>

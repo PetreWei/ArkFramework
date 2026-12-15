@@ -24,13 +24,18 @@ export function matchMeta(op:Training, filters:{branch:string;position:string;fa
 }
 
 export const unlocked = (m:Member, [e, l]:[number,number]) => m.elite > e || (m.elite === e && m.level >= l);
+export function lastUnlockedSkill(m:Member) {
+  const skills=catalog.training[m.id].skills
+  for(let i=skills.length-1;i>=0;--i) {
+    if(unlocked(m,skills[i].gate)) return i+1
+  }
+  return 0
+}
 export function defaults(id:string) {
   const op=catalog.training[id]
   const elite=op.levels.length-1
   const m:Member={id,elite,level:op.levels[elite],potential:6,skill:0,skillLevel:1,module:"",moduleLevel:0}
-  for(let index=op.skills.length-1;index>=0;--index) {
-    if(unlocked(m,op.skills[index].gate)){m.skill=index+1;break}
-  }
+  m.skill=lastUnlockedSkill(m)
   m.module=op.modules.find(mod=>mod.max>0 && unlocked(m,mod.gate))?.id ?? ""
   const {cap,max}=limits(m)
   return {...m,skillLevel:cap||1,moduleLevel:max}
@@ -89,7 +94,9 @@ export function checked(rows:Member[]|null|undefined, ids:string[]):Record<strin
       const { cap, max } = limits(m);
       if (!inRange(m.skillLevel, 1, m.skill ? cap : 1) || !inRange(m.moduleLevel, m.module ? 1 : 0, max))
         throw Error();
-      const {id,elite,level,potential,skill,skillLevel,module,moduleLevel} = m;
+      // Older squads allowed an empty slot even when a skill was unlocked.
+      const {id,elite,level,potential,skillLevel,module,moduleLevel} = m;
+      const skill = m.skill || lastUnlockedSkill(m);
       return [id, {id,elite,level,potential,skill,skillLevel,module,moduleLevel}];
     }),
   );

@@ -6,7 +6,7 @@ import {t, roles} from "./i18n"
 import {saveSlot} from "./api"
 import {image} from "./images"
 import {save, snapshot, restore} from "./training"
-import {defaults, limits, matchMeta, unlocked, lookup, valid, base, checked, promote} from "./rules"
+import {defaults, limits, lastUnlockedSkill, matchMeta, unlocked, lookup, valid, base, checked, promote} from "./rules"
 import type {Member} from "./roster"
 
 export function updateBuild(key:keyof Member, value:string) {
@@ -15,8 +15,9 @@ export function updateBuild(key:keyof Member, value:string) {
   if(key === "module") m.module = value;
   else m[key] = Number(value);
   if (key === "elite") m.level = catalog.training[squad.editing].levels[m.elite];
+  const selected = catalog.training[m.id].skills[m.skill-1];
+  if (!selected || !unlocked(m, selected.gate)) m.skill = lastUnlockedSkill(m);
   const {cap, max} = limits(m);
-  if (!cap) m.skill = 0;
   m.skillLevel = Math.min(m.skillLevel, cap || 1);
   if (!max) m.module = "";
   m.moduleLevel = max ? Math.max(1, Math.min(max, m.moduleLevel)) : 0;
