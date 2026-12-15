@@ -12,11 +12,13 @@ async page=>{
   await el("#search").press("Enter")
   await page.waitForFunction(()=>document.querySelector(".pick")?.innerText.includes("Lingering Shangshu Trails"))
   if(await el(".pick b").innerText()!=="Yan"||await el("#area option:checked").innerText()!=="Yan")throw Error("Annihilation label")
-  for(const header of [".foldTeam","#showEnemies",".fold.time"]){
-    await el(header).click()
-    if(await el(header).getAttribute("aria-expanded")!=="false")throw Error("Fold "+header)
-    await el(header).click()
-  }
+  await el("#tab-squad").click()
+  await el("#tab-squad").press("ArrowRight")
+  await el("#panel-enemies").waitFor()
+  await el("#tab-enemies").press("End")
+  await el("#panel-timeline").waitFor()
+  await el("#tab-timeline").press("Home")
+  await el("#panel-squad").waitFor()
   const results=[]
   for(const tab of ["stage","team"]){
     await el("#"+tab+"Tab").click()
@@ -24,6 +26,21 @@ async page=>{
     await page.waitForFunction(()=>[...document.querySelectorAll(".skillBadge img,.spawnIcon img,#cards .photo>img")].every(i=>i.naturalWidth))
     for(const [width,height] of [[1280,720],[1440,900],[1920,1080]]){
       await page.setViewportSize({width,height})
+      if(tab==="stage"){
+        for(const pane of ["enemies","timeline","squad"]){
+          await el("#tab-"+pane).click()
+          const panel=el("#panel-"+pane)
+          if(await el(".intelPanel [role=tabpanel]:visible").count()!==1)throw Error("Overlapping panels")
+          const space=(await el(".intelPanel").boundingBox()).height-(await el(".paneTabs").boundingBox()).height
+          if((await panel.boundingBox()).height<space-3)throw Error("Short panel "+pane)
+          if(width===1440)await page.screenshot({path:"build/stage-"+pane+".png"})
+        }
+        const overlap=await el(".faces .member").evaluateAll(cards=>cards.some(card=>{
+          const badge=card.querySelector(".skillBadge")
+          return badge && badge.getBoundingClientRect().top<card.querySelector(".portrait").getBoundingClientRect().bottom
+        }))
+        if(overlap)throw Error("Skill icon covers portrait")
+      }
       const box=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight,...[...document.querySelectorAll("#cards,#events,#enemies .table")].map(e=>[e.clientHeight,e.scrollHeight])])
       if(box[0]>width||box[1]>height+2)throw Error(JSON.stringify({tab,width,height,box}))
       if(tab==="team" && await el("#cards .card").evaluateAll(cards=>cards.some(card=>card.scrollHeight>card.clientHeight+1)))throw Error("Clipped operator name")
@@ -41,5 +58,19 @@ async page=>{
     return icon?.naturalWidth>0 && icon.src!==old
   },original)
   await el("#edit-skill").selectOption(before)
+  for(const card of await el('#cards .card').all()){
+    if(await el("#slots .filled").count()===12)break
+    if(await card.getAttribute("aria-pressed")==="false")await card.click()
+  }
+  await el("#stageTab").click()
+  await page.waitForFunction(()=>document.querySelectorAll(".faces .member").length===12 &&
+    [...document.querySelectorAll(".faces .portrait")].every(img=>img.naturalWidth))
+  for(const width of [390,1280,1920]){
+    await page.setViewportSize({width,height:width===1920?1080:720})
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth ||
+      [...document.querySelectorAll(".faces .member")].some(card=>card.scrollWidth>card.clientWidth+1))
+    if(overflow)throw Error("Full squad overflow at "+width)
+  }
+  await page.screenshot({path:"build/stage-full.png"})
   return results
 }

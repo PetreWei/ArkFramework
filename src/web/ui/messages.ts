@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "时间轴":["時間軸","タイムライン","타임라인"],
   "内部编号":["內部編號","内部ID","내부 ID"],
   "新槽位":["新欄位","新規枠","새 슬롯"],
   "无法载入此编队":["無法載入此編隊", "編成を読み込めません", "편성을 불러올 수 없습니다"],
