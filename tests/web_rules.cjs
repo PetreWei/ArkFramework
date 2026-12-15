@@ -13,7 +13,23 @@ const ts = require("../src/web/ui/node_modules/typescript");
 const model = fs.readFileSync(path.join(__dirname,"../src/web/ui/workspace.ts"),"utf8");
 context.exports = {};
 run(ts.transpile(model,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}));
-const workspace = context.exports.initialWorkspace();
+const stores = Object.values(context.exports).map(create => create());
+const workspace = Object.assign({}, ...stores);
+assert.equal(Object.keys(workspace).length, stores.flatMap(Object.keys).length, "Duplicate store keys");
+// The VM below merges controllers, so check real module dependencies separately.
+const visited = new Set();
+function visit(name, stack = []) {
+  assert.ok(!stack.includes(name), "Controller cycle: " + [...stack, name].join(" -> "));
+  if (visited.has(name)) return;
+  visited.add(name);
+  const file = path.join(__dirname, "../src/web/ui", name + ".ts");
+  const source = ts.transpile(fs.readFileSync(file,"utf8"), {module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022});
+  for (const dep of ts.preProcessFile(source).importedFiles) {
+    if (dep.fileName.startsWith("./") && !dep.fileName.endsWith(".vue"))
+      visit(dep.fileName.slice(2), [...stack,name]);
+  }
+}
+visit("workbench");
 context.ArkUI = {workspace};
 for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
@@ -37,7 +53,7 @@ async function test() {
       modules:[{id:"x", code:"CHG-X", gate:[2,60], max:3}]
     }, b:{levels:[30], skills:[], modules:[]} };
     team = ["a","b"];
-    presets = [null];
+    catalogReady = true; presets = [null];
     builds = checked(team.map(id => promote(defaults(id),true)), team);
     live = {instance:"first",connected:true,ready:true,training:[]};
   `);
@@ -93,8 +109,10 @@ async function test() {
   const launch = run('sendBattle("start")');
   await run('sendBattle("start")');
   assert.equal(sent,1);
+  assert.equal(context.exports.sessionState().uncertain,true);
   resolveStart({connected:true,instance:"new",queued:true});
   await launch;
+  assert.equal(context.exports.sessionState().uncertain,false);
   resolvePoll({connected:false});
   await poll;
   assert.ok(run("canReturn(live) && launchBlock()"));
@@ -109,6 +127,24 @@ async function test() {
   await run("pollBattle()");
   assert.ok(run("live.ready && !live.suspended && !live.damage"));
   assert.ok(!run("canReturn({connected:true,owned:true,phase:3})"));
+  assert.equal(run("runtimePhase({connected:true,queued:true,phase:3})"), "returning");
+  assert.equal(run("runtimePhase({connected:true,ready:true,phase:1})"), "starting");
+  assert.equal(run("runtimePhase({connected:true,suspended:true,owned:true})"), "suspended");
+  run("live.training=[]");
+  context.postBattle = async () => { sent++; return {error:"unconfirmed"}; };
+  await run('sendBattle("start")');
+  assert.ok(run('uncertain && sessionStorage.unconfirmed === "1"'));
+  await run("pollBattle()");
+  assert.ok(run("live.ready && uncertain && launchBlock()"));
+  await run('sendBattle("start")');
+  run("live.owned=true; live.phase=2");
+  await run('sendBattle("end")');
+  assert.equal(sent,2);
+  run("live.suspended=true; acknowledge()");
+  assert.ok(run("uncertain"));
+  run("live.suspended=false; acknowledge()");
+  assert.ok(run("!uncertain && !sessionStorage.unconfirmed"));
+  assert.equal(sent,2);
 
   context.ArkUI.analysisPage = (view) => { context.analysis = view; };
   run('d = {total:11}; mode="live"; live={connected:true,damage:{battle:1,stage:"stage"}}; analysisPage()');
@@ -120,13 +156,18 @@ async function test() {
   run(`info = {details:true}; mode = "stage"; presets = [null];
     applyDraft({version:1, stage:"stage", team:["a"], training:[defaults("a")],
       mode:"team", panel:true, starred:["stage","gone"], recent:["gone","stage","stage"]})`);
+  run('presets=[]; applyDraft({version:1,stage:"stage",team:["a"],training:[defaults("a")],mode:"team",panel:true,starred:["stage"],recent:["stage"]})');
+  assert.equal(run("builds.a.id"),"a");
+  run("presets=[null]");
   assert.equal(run("team.join() + ':' + mode + ':' + sessionStorage.stage"), "a:team:stage");
   assert.ok(run("squadPanel && starred.size===1 && starred.has('stage') && recentStages.join()==='stage'"));
+  run('sessionStorage.page="history"; sessionStorage.panel="false"; restoreNavigation("team",true)');
+  assert.ok(run('mode==="history" && !squadPanel'));
   assert.throws(() => run('applyDraft({version:1, team:["a","a"], starred:[], recent:[]})'));
   assert.throws(() => run('applyDraft({version:1, team:["a"], training:[{}], starred:[], recent:[]})'));
   assert.equal(run("team.join()"), "a");
   context.confirm = () => true;
-  context.postBattle = async request => {
+  context.saveSlot = async request => {
     assert.equal(request.expected, null);
     return {error:"slot-conflict",slots:[{stage:"other",members:[]}]};
   };

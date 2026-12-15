@@ -4,6 +4,7 @@ import http.client
 import json
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -44,7 +45,7 @@ def check(exe, root):
         url = urlsplit(proc.stdout.readline().strip())
         assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
 
-        def call(endpoint, data=None):
+        def call(endpoint, data=None, expect=200):
             c = http.client.HTTPConnection(url.hostname, url.port, timeout=8)
             try:
                 c.request("GET" if data is None else "POST", "/api/v1/" + endpoint,
@@ -52,18 +53,52 @@ def check(exe, root):
                           {"Authorization": "Bearer " + url.fragment,
                            "Origin": "http://" + url.netloc, "Content-Type": "application/json"})
                 r = c.getresponse()
+                if expect != 200:
+                    assert r.status == expect, (endpoint, r.status)
+                    return r.read()
                 assert r.status in (200, 204), (endpoint, r.status)
                 return json.loads(r.read() or b"null")
             finally:
                 c.close()
 
         status = call("status")
-        assert status["details"] and status["workspaceVersion"] == 2
+        assert status["details"] and status["workspaceVersion"] == 4
+        assert call("history") == []
+        history = root / "trial-history"
+        history.mkdir()
+        for i in range(52):
+            row = dict(time=i, rows=[], series=[], squad=dict(members=[]))
+            (history / f"{1700000000000+i}.json").write_text(json.dumps(row))
+        (history / "1700000000099.json").write_text("not json")
+        (history / "1700000000098.json").write_text('{"rows":[],"squad":{"members":[]},"series":[],"time":"bad"}')
+        assert [r["time"] for r in call("history")] == list(range(51, 1, -1))
+        assert seen == [], "Catalog and history must not poll the runtime"
         member = dict(id="char_286_cast3", elite=0, level=30, potential=6, skill=0,
                       skillLevel=1, module="", moduleLevel=0)
         squad = dict(stage="main_00-01", label="0-1", members=[member])
+        database = root / "workspace.db"
+        catalog = call("catalog")
+        assert "slots" not in catalog and "filters" in catalog and not database.exists()
+        old = root / "config/web-squad-2.json"
+        old.write_text(json.dumps(squad), encoding="utf8")
+        broken = root / "config/web-squad-3.json"
+        broken.write_bytes(b"not json")
+        oversized = root / "config/web-squad-5.json"
+        oversized.write_bytes(b"x" * 16385)
+        call("squads", expect=500)
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (0,)
+            assert not con.execute("select name from sqlite_master").fetchall()
+        con.close()
+        oversized.unlink()
+        assert call("squads") == [None, squad, None, None, None]
+        assert database.is_file()
+        assert call("squads", dict(slot=3, expected=None, squad=squad))["error"] == "slot-corrupt"
+        assert broken.read_bytes() == b"not json"
+        assert not (root / "config/web-squad-1.json").exists()
+
         def save(label):
-            return call("battle", dict(action="saveSlot", slot=1, expected=None,
+            return call("squads", dict(slot=1, expected=None,
                                       squad=dict(squad, label=label)))
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(save, ["A", "B"]))
@@ -71,10 +106,19 @@ def check(exe, root):
         loser, = [r for r in results if isinstance(r, dict)]
         assert loser == {"error": "slot-conflict", "slots": winner}
         assert call("training")["slots"] == winner
-        file = root / "config/web-squad-1.json"
-        file.write_bytes(b"not json")
+        assert call("squads") == winner and winner[1] == squad
+        assert json.loads(old.read_text()) == squad
+        assert not (root / "config/web-squad-1.json").exists()
+        assert call("battle", dict(action="saveSlot", slot=1, expected=None, squad=squad))["error"] == "slot-conflict"
+        assert seen == []
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma integrity_check").fetchone() == ("ok",)
+            assert con.execute("pragma user_version").fetchone() == (1,)
+            con.execute("update squads set body='broken' where slot=1")
+        con.close()
         assert save("C")["error"] == "slot-corrupt"
-        assert file.read_bytes() == b"not json"
+        assert call("squads")[0] is None
+        assert call("catalog") == catalog
         assert call("battle")["instance"] == "fixture"
         assert call("battle", dict(action="sync", instance="fixture", stage=squad["stage"],
                                    members=[member["id"]]))["error"] == "unconfirmed"
@@ -94,6 +138,24 @@ def check(exe, root):
             print("1000 polls, 50 catalog reads, %.2f seconds, working set MiB" %
                   (time.monotonic()-started), [round(n, 2) for n in samples])
         assert not list(root.rglob("*.lock"))
+        # Reopening a new service must not import old files again.
+        call("stop", {})
+        assert proc.wait(timeout=6) == 0
+        proc.stdout.close()
+        old.write_text(json.dumps(dict(squad, label="legacy change")), encoding="utf8")
+        proc = subprocess.Popen([exe, root, "180"], stdout=subprocess.PIPE, text=True)
+        url = urlsplit(proc.stdout.readline().strip())
+        assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
+        assert call("squads")[1] == squad
+        assert call("catalog") == catalog
+        with sqlite3.connect(database) as con:
+            con.execute("pragma user_version=99")
+        con.close()
+        call("squads", expect=500)
+        assert call("catalog") == catalog
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (99,)
+        con.close()
         call("stop", {})
         assert proc.wait(timeout=6) == 0
     finally:
@@ -107,4 +169,7 @@ def check(exe, root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path(sys.argv[2]).resolve()) as temp:
-        check(sys.argv[1], Path(temp))
+        # One extra directory is common after extracting a versioned ZIP.
+        nested = Path(temp) / "unpacked 8.x"
+        nested.mkdir()
+        check(sys.argv[1], nested)

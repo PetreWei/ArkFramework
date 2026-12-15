@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue"
+import {visiblePoll} from "./polling"
+import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
 
 const {state,api} = defineProps<{state:Snapshot;api:Bridge}>()
@@ -8,7 +10,8 @@ const version = document.title.split(" · ").pop()
 const data = ref<Settings>()
 const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
 const pending = ref(false), error = ref(""), feedback = ref("")
-let timer = 0, reading = false
+let stopPoll:(()=>void)|undefined
+let reading = false
 
 async function refresh() {
   if (reading || document.hidden) return
@@ -22,8 +25,8 @@ async function refresh() {
     error.value = t("无法读取系统状态","System unavailable")
   } finally { reading = false }
 }
-onMounted(() => { refresh(); timer = window.setInterval(refresh,1500) })
-onUnmounted(() => clearInterval(timer))
+onMounted(() => { void refresh(); stopPoll = visiblePoll(refresh, () => 1500) })
+onUnmounted(() => stopPoll?.())
 
 const lines = computed(() => raw.value.split(/\r?\n/).filter(line => line &&
   (!severity.value || line.includes("]["+severity.value+"] ")) &&
@@ -60,10 +63,10 @@ async function change(body:string) {
     feedback.value = t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
   } catch (error) {
-    const code = error instanceof Error ? error.message : ""
-    feedback.value = code === "409" ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
-      : code === "503" ? t("原生核心未连接","Core unavailable")
-      : code === "504" ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
+    const code = error instanceof HttpError ? error.status : 0
+    feedback.value = code === 409 ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
+      : code === 503 ? t("原生核心未连接","Core unavailable")
+      : code === 504 ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
       : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
   }
   finally { pending.value = false; await refresh() }

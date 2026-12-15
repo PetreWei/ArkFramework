@@ -91,6 +91,10 @@ def run(exe, root, real):
             assert (root/"config/web-draft.json").read_text() == body
             assert not list(root.rglob("web-draft-*.tmp"))
         battle = "/api/v1/battle"
+        request("/api/v1/catalog", 401, {})
+        request("/api/v1/catalog", 405, auth, "POST")
+        request("/api/v1/squads", 401, {})
+        request("/api/v1/squads", 401, {}, "POST")
         request("/api/v1/history", 401, {})
         request("/api/v1/history", 405, auth, "POST")
         request("/api/v1/training", 401, {})
@@ -100,9 +104,12 @@ def run(exe, root, real):
         request(battle, 403, dict(auth, Origin="https://example.org"), "POST")
         request(battle, 403, dict(auth, **{"Sec-Fetch-Site": "cross-site"}))
         if status["details"]:
+            request("/api/v1/squads", 403, auth, "POST")
             request(battle, 403, auth, "POST")
             request(battle, 403, dict(auth, Origin="http://" + url.netloc), "POST")
         else:
+            request("/api/v1/catalog", 404)
+            request("/api/v1/squads", 404)
             request(battle, 404)
             request("/api/v1/training", 404)
             request("/api/v1/history", 404)
@@ -128,7 +135,10 @@ def run(exe, root, real):
         png, h = request("/api/v1/avatars/" + avatar)
         assert h["Content-Type"] == "image/png" and png.startswith(b"\x89PNG")
         if real and status["details"]:
+            body, meta = request("/api/v1/catalog")
+            request("/api/v1/catalog", 304, dict(auth, **{"If-None-Match":meta["ETag"]}))
             training = read("training")
+            assert training == dict(json.loads(body), slots=read("squads"))
             assert len(training["slots"]) == 5
             filters = training["filters"]
             assert filters["main_00-01"]["zone"] == "main_0"
@@ -173,9 +183,12 @@ def run(exe, root, real):
             assert json.loads(r.readline()[6:]) == status
             streams.append((c,r))
         request("/api/v1/events", 429)
+        request("/api/v1/events?fallback=1", 401, {})
+        assert read("events?fallback=1") == {"changed": False}
         if not real:
             with (root / "data/resource-index.tsv").open("ab") as file:
                 file.write(b"\n")
+            assert read("events?fallback=1") == {"changed": True}
             reader = streams[0][1]
             assert reader.readline().strip() == b""
             assert reader.readline().strip() == b"event: index-changed"

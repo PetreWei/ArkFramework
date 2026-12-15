@@ -15,6 +15,8 @@ const tabs = computed(() => [
   ["system",t("系统","System")],
 ])
 const status = computed(() => ({
+  expired:t("会话已过期，请从 EXE 重新打开","Session expired · Reopen from EXE"),
+  incompatible:t("版本不兼容，请更新工作台","Incompatible workspace version"),
   online:t("本地在线","Local online"), loading:t("正在连接","Connecting"),
   off:t("服务已断开","Disconnected"), changed:t("索引已更新，请重启服务","Index changed · Restart"),
 }[state.connection]))
@@ -35,10 +37,18 @@ const status = computed(() => ({
   </div></header>
   <div v-if="state.runtimeIssue" class="wrap draft-warning" role="alert">
     {{ state.runtimeIssue === "unconfirmed"
-      ? t("上次操作结果未知，正在重新查询。请勿重复操作。","Checking the last request. Do not repeat it.")
+      ? t("上次操作结果未知。请先核对游戏状态，工作台不会自动重试。","Last result unknown. Check the game state. No automatic retry.")
       : state.runtimeIssue === "transition-timeout"
       ? t("场景切换超过 30 秒。请检查系统日志，工作台不会自动重试。","Transition over 30 seconds. Check System logs. No automatic retry.")
       : t("上次启动失败，请查看系统日志。","Last launch failed. Check System logs.") }}
+    <button v-if="state.runtimeIssue==='unconfirmed'" :disabled="!state.connected || state.suspended || !state.instance"
+            @click="api.acknowledge">{{ t("已核对，解除锁定","Reviewed · Unlock") }}</button>
+  </div>
+  <div v-if="state.catalogIssue" class="wrap draft-warning" role="alert">
+    {{ t("无法加载练度资料，请检查本地资料目录。","Could not load training data. Check the local catalog.") }}
+  </div>
+  <div v-if="state.storageIssue" class="wrap draft-warning" role="alert">
+    {{ t("无法读取 workspace.db，编队槽已停用。请检查文件权限和数据库版本。","Cannot read workspace.db. Squad slots disabled. Check permissions and database version.") }}
   </div>
   <div v-if="state.draftIssue" class="wrap draft-warning" role="alert">
     {{ state.draftIssue === "conflict"

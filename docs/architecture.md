@@ -1,25 +1,44 @@
-# 工作台 8.3
+# 工作台 8.6
 
 ## 运行边界
 
-浏览器通过回环 HTTP 与单实例 EXE 通信。前端状态由 Vue 3、Pinia 和 TypeScript 管理。Vite 从 ui/workbench.ts 加载类型化的页面控制器，所有页面通过 ws 访问同一个 store。组件只接收用于展示的数据和操作。大目录以浅响应方式保存。基础版在没有可选提供程序时仍可浏览目录。
+浏览器通过回环 HTTP 与单实例 EXE 通信。前端状态由 Vue 3、Pinia 和 TypeScript 管理。Vite 从 ui/workbench.ts 加载类型化的页面控制器，catalog、squad、session、preferences 四个 Pinia store 分别管理资料、编队、运行会话和界面偏好。控制器通过共享引用访问这些 store，工作台入口监听状态并刷新对应视图。控制器不能反向导入入口。组件只接收用于展示的数据和操作。大目录以浅响应方式保存。基础版在没有可选提供程序时仍可浏览目录。
 
 | 数据 | 所有者 | 持久化与冲突行为 |
 |---|---|---|
 | 正在编辑的关卡与队伍 | 当前标签页的 workspace | 服务端草稿使用 ETag。过期写入返回 412 并暂停自动保存 |
-| 已保存编队 | 编队仓储 | 每槽比较 expected 快照，独占写锁和同目录原子替换 |
+| 当前页面与地图侧栏 | 当前标签页 | sessionStorage，仅在首次读取旧草稿时兼容其中的导航字段 |
+| 已保存编队 | 编队仓储 | workspace.db 的 squads 表。在 BEGIN IMMEDIATE 事务内比较 expected 快照并提交 |
 | 偏好设置 | System | workspace.ini |
 | 实时状态 | 原生会话 | 浏览器只显示快照，重连不重放操作 |
 | 战斗记录 | 历史仓储 | 保留本地记录，读取最近 50 项 |
 
 ## 接口与部署
 
-工作台接口见 include/ark/workspace.h。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
+工作台接口见 include/ark/workspace.h。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。8.5 和 8.6 使用合约版本 4。metadata 和 detail 读取独立的 WebCatalog。slots 与 saveSquad 操作编队仓储，history 读取历史文件，status 和 edit 访问会话。training 与旧 saveSlot 请求用于兼容既有客户端。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
 
-Web 操作与传输分开。系统状态沿用共享内存，实时业务请求由提供程序适配。只缓存查询。操作响应丢失时显示结果未确认，刷新状态，禁止自动重发。事件流仅重连读取，不重新执行应用初始化。场景等待超过 30 秒时显示诊断，保留活动会话。回到已确认的空闲主页后才允许恢复编辑。
+Web 操作与传输分开。系统状态沿用共享内存，实时业务请求由提供程序适配。只缓存查询。发送操作前在当前标签页记录未确认标记，不保存操作内容。若响应丢失或发送过程中刷新，自动查询只更新状态，不解除操作锁。连接恢复并取得实例标识后，用户核对状态并手动解锁。解锁不发送操作。事件流仅重连读取，不重新执行应用初始化。场景等待超过 30 秒时显示诊断，保留活动会话。回到已确认的空闲主页后才允许恢复编辑。
 
 旧开发目录的迁移仅在有本地迁移标记时执行。新版 EXE 在没有旧服务、加载器和游戏时检查 runtime 是否确实指向 package/ArkFramework-Web/runtime。复制时跳过缓存和临时通信文件，逐文件校验，保留旧目录和备份链接。目标已有不同内容或存在未知链接时停止。普通发行包不携带迁移标记。
 
 ## 回归检查
 
 运行 cmake --preset browser、cmake --build --preset browser 和 ctest --preset browser。独立目录夹具验证真实 Windows 目录联接、配置冲突和旧命令隔离。完整构建在相邻关卡数据可用时还运行 workspace_mock。该测试只创建临时运行目录，用模拟响应验证并发保存、损坏文件、响应丢失、请求计数和重连，不加载游戏或 DLL。可运行 `python tests/workspace_mock.py build/web-only/web_host_tests.exe build/web-only --soak`，额外执行 1,000 次状态轮询和 50 次目录读取，记录工作集变化。
+
+## 8.6 通信与缓存
+
+Web Host 的五个工作线程中最多两个处理 SSE。GET /api/v1/events?fallback=1 在没有空闲流时返回禁止缓存的 JSON 心跳，包含 changed 标记。客户端五秒后重新协商。旧客户端使用 /api/v1/events，超限仍返回 429。流超过十五秒无完整帧时客户端取消读取，重连退避上限为八秒。401 或 403 结束本次监听。
+
+可见页面使用单个定时器，在请求结束后安排下一次查询。切回页面时刷新，隐藏时清除计时器。事件流保持服务连接。关卡详情按 id 在页内合并并发读取，最多缓存八项，每项不超过 512 Ki 个 UTF-16 码元，失败响应不缓存。编队槽、历史和会话快照不进入此缓存。
+
+## 8.5 存储边界
+
+配套提供程序从系统目录加载 winsqlite3.dll，无需安装数据库服务。首次读取槽位时，在同一个事务内导入五个旧文件并设置 application_id 与 user_version。迁移中断将回滚。后续只读写数据库，旧文件保留供降级。损坏的 JSON 槽位会被标记为不可覆盖，超限文件或 I/O 错误使整个导入失败。无法打开数据库仅停用槽位，目录与练度不依赖数据库。
+
+GET /api/v1/catalog 按 ETag 缓存资料，GET /api/v1/squads 禁止缓存。历史仓储读取 trial-history，跳过损坏记录，按文件名取最新 50 条有效记录，不复制到数据库。基础版不链接配套提供程序。
+
+## 回归与回滚
+
+在隔离的中文测试宿主中，准备第 1 槽风笛编队及相同草稿，并留空第 2 槽。以 0-1 为初始关卡，只保留一个标签页。先运行 tests/web_tabs.browser.js 验证三标签页连接和重复选关，再运行 tests/web_storage.browser.js 验证迁移、刷新和存储故障。再依次运行 tests/web_analysis.browser.js、tests/web_draft.browser.js 和 tests/web_session.browser.js。再切回关卡页运行 tests/web_intel.browser.js。前两项共用测试编队，第三项模拟同步请求未确认。请勿使用日常工作台目录作为测试目录。
+
+8.3.0 的主仓库和可选提供程序仓库分别保留本地标签 `rollback/web-8.3.0`。回滚构建时使用同一版本的两份源码。草稿保持版本 1，8.4 不再写入 mode 与 panel，旧版缺少这两个字段时使用默认界面。回滚到 8.3 时旧版只读取旧 JSON，不会读取 8.5 起写入的 SQLite 槽位。请在新版先导出要带回的编队。此次调整不改变原生插件 ABI。

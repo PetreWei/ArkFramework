@@ -172,7 +172,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" ||
             req.path == "/api/v1/battle" || req.path == "/api/v1/system" ||
-            req.path == "/api/v1/draft"))) {
+            req.path == "/api/v1/squads" || req.path == "/api/v1/draft"))) {
             res.status = 405;
             return R::Handled;
         }
@@ -185,27 +185,46 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         res.set_header("Cache-Control", "no-store");
         res.set_content(html, "text/html; charset=utf-8");
     });
-    auto battle = [&](const Request& req, Response& res) {
-        res.set_header("Cache-Control", "no-store");
-        if (!data.provider) { res.status = 404; return; }
-        bool write = req.method == "POST";
-        if (write && (req.get_header_value("Origin") != origin ||
-                      req.get_header_value("Content-Type") != "application/json")) {
-            res.status = 403;
-            return;
-        }
-        try {
-            const char* operation = write ? "edit" : req.path == "/api/v1/training" ? "training" :
-                                    req.path == "/api/v1/history" ? "history" : "status";
-            auto body = data.provider->battle(operation, req.body);
-            if (body.empty()) res.status = 404;
-            else res.set_content(body, json);
-        } catch (...) { res.status = 400; }
+    // Bind read operations explicitly. Only the write route accepts a body.
+    auto query = [&](std::string (StageProvider::*read)()) {
+        return [&, read](const Request&, Response& res) {
+            res.set_header("Cache-Control", "no-store");
+            if (!data.provider) { res.status = 404; return; }
+            try {
+                auto body = (data.provider.get()->*read)();
+                if (body.empty()) res.status = 404;
+                else res.set_content(body, json);
+            } catch (...) { res.status = 500; }
+        };
     };
-    server.Get("/api/v1/history", battle);
-    server.Get("/api/v1/training", battle);
-    server.Get("/api/v1/battle", battle);
-    server.Post("/api/v1/battle", battle);
+    server.Get("/api/v1/catalog", [&](const Request& req, Response& res) {
+        if (!data.provider) { res.status = 404; return; }
+        try { cached(req, res, data.provider->metadata(), json); }
+        catch (...) { res.status = 500; }
+    });
+    server.Get("/api/v1/squads", query(&StageProvider::slots));
+    server.Get("/api/v1/history", query(&StageProvider::history));
+    server.Get("/api/v1/training", query(&StageProvider::training));
+    server.Get("/api/v1/battle", query(&StageProvider::status));
+    auto write = [&](std::string (StageProvider::*save)(const std::string&)) {
+        return [&, save](const Request& req, Response& res) {
+            res.set_header("Cache-Control", "no-store");
+            if (!data.provider) { res.status = 404; return; }
+            if (req.get_header_value("Origin") != origin ||
+                req.get_header_value("Content-Type") != "application/json") {
+                res.status = 403;
+                return;
+            }
+            try {
+                auto body = (data.provider.get()->*save)(req.body);
+                if (body.empty()) res.status = 400;
+                else res.set_content(body, json);
+            } catch (...) { res.status = 400; }
+        };
+    };
+    server.Post("/api/v1/battle", write(&StageProvider::edit));
+    server.Post("/api/v1/squads", write(&StageProvider::saveSquad));
+
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
@@ -296,13 +315,23 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         cached(r, s, body, "image/png");
     });
-    server.Get("/api/v1/events", [&](const Request&, Response& res) {
+    const auto indexChanged = [&] {
+        std::error_code error;
+        return std::filesystem::last_write_time(index, error) != stamp;
+    };
+    server.Get("/api/v1/events", [&](const Request& req, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        // Leave three workers for short requests. New clients can accept a single
+        // heartbeat instead of treating limited stream capacity as a disconnect.
         if (streams.fetch_add(1) >= 2) {
             --streams;
-            res.status = 429;
+            if (req.get_param_value("fallback") == "1") {
+                res.set_content(indexChanged() ? R"({"changed":true})" : R"({"changed":false})", json);
+            } else {
+                res.status = 429;
+            }
             return;
         }
-        res.set_header("Cache-Control", "no-store");
         res.set_chunked_content_provider(
             "text/event-stream",
             [&, changed = false](size_t offset, DataSink& sink) mutable {
@@ -320,8 +349,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 }
                 auto msg = offset ? std::string(": heartbeat\n\n")
                                   : "event: status\ndata: " + data.status + "\n\n";
-                std::error_code error;
-                if (offset && !changed && std::filesystem::last_write_time(index, error) != stamp) {
+                if (offset && !changed && indexChanged()) {
                     changed = true;
                     msg = "event: index-changed\ndata: {}\n\n";
                 }

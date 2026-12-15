@@ -1,36 +1,15 @@
 import {workspace as ws} from "./main"
 import * as ArkUI from "./main"
 import {kind, t, categories} from "./i18n"
-import {json} from "./api"
+import {load} from "./selection"
 import {saveDraft} from "./draft"
-import {render, stagePath} from "./workbench"
 import {roster} from "./squads"
 import {neighbours} from "./rules"
 import type {Stage} from "./stages"
 
-export async function load(e:Stage, initial = false) {
-  ws.current = e;
-  ws.followStage = true;
-  ws.category = e.category || "";
-  ws.zone = e.zone || "";
-  ws.keywords = "";
-  if (ws.variant && kind(e) !== ws.variant) ws.variant = "";
-  if (ws.restriction && e.preset !== (ws.restriction === "preset")) ws.restriction = "";
-  if (ws.scope === "star" && !ws.starred.has(e.id)) ws.scope = "";
-  sessionStorage.stage = e.id;
-  if (!initial) saveDraft();
-  const v = ++ws.serial;
-  ws.d = null;
-  render();
-  try {
-    const next = ws.info?.details ? await json("stages/" + encodeURIComponent(e.id)) : false;
-    if (ws.serial !== v) return;
-    ws.d = next;
-  } catch {
-    if (ws.serial !== v) return;
-    ws.d = false;
-  }
-  if (ws.mode === "stage") render();
+export function stagePath(s:Stage) {
+  const name = categories[s.category] ? t(...categories[s.category]) : s.category;
+  return s.area ? name + " / " + s.area : name;
 }
 let stageCatalog: {source:Stage[]; english:boolean; catalog:Stage[]; byId:Map<string,Stage>; originals:Map<string,Stage>} | undefined;
 export function stage() {
@@ -41,7 +20,7 @@ export function stage() {
       byId: new Map(catalog.map(s => [s.id, s])), originals: new Map(ws.stages.map(s => [s.id,s])) };
   }
   roster();
-  function panel(value:boolean) { ws.squadPanel = value; saveDraft(); }
+  function panel(value:boolean) { ws.squadPanel = value; sessionStorage.panel = String(value); }
   ArkUI.stage({
     selection: ws.serial, english: ws.en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(ws.current.id)!,
     categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),

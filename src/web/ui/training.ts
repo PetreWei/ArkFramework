@@ -1,9 +1,7 @@
 import {workspace as ws} from "./main"
-import {limits, checked, defaults, promote} from "./rules"
-import {valid, roster} from "./squads"
-import {load} from "./stage"
+import {checked, defaults, valid} from "./rules"
+import {load} from "./selection"
 import {saveDraft} from "./draft"
-import {battleBar} from "./battle"
 import type {Member} from "./roster"
 
 export function snapshot() {
@@ -22,35 +20,10 @@ export function restore(squad:{members:Member[],stage:string}|null) {
   save();
   load(stage);
 }
-export function updateBuild(key:keyof Member, value:string) {
-  const m = { ...(ws.builds[ws.editing] ?? defaults(ws.editing)) };
-  if(key === "id") return;
-  if(key === "module") m.module = value;
-  else m[key] = Number(value);
-  if (key === "elite") m.level = ws.training[ws.editing].levels[m.elite];
-  const {cap, max} = limits(m);
-  if (!cap) m.skill = 0;
-  m.skillLevel = Math.min(m.skillLevel, cap || 1);
-  if (!max) m.module = "";
-  m.moduleLevel = max ? Math.max(1, Math.min(max, m.moduleLevel)) : 0;
-  Object.assign(ws.builds, checked([m], [ws.editing]));
-  save();
-  roster();
-}
-export function applyTraining(action:string, skill:string, mod:string) {
-  const before = ws.team.map(id => ({...(ws.builds[id] ?? defaults(id))}));
-  const next = action === "undo" ? ws.undoTraining : before.map(m =>
-    action === "all" || m.id === ws.editing ? promote(m, action !== "level", skill, mod) : m);
-  Object.assign(ws.builds, checked(next, ws.team));
-  save();
-  if (action !== "undo") ws.undoTraining = before;
-  roster();
-}
 export function save() {
   ws.undoTraining = null;
-  if (ws.presets.length && ws.team.every((id) => ws.training[id]))
+  if (ws.catalogReady && ws.team.every((id) => ws.training[id]))
     sessionStorage.training = JSON.stringify(ws.team.map((id) => ws.builds[id] ?? defaults(id)));
   sessionStorage.squad = JSON.stringify(ws.team);
   saveDraft();
-  battleBar();
 }

@@ -19,8 +19,23 @@ with tempfile.TemporaryDirectory() as temp:
     (old / "resource-index.tsv").write_bytes(b"old")
     (new / "data/resource-index.tsv").write_bytes(b"new")
     command = [sys.argv[1], f"-Dsource={old}", f"-Dtarget={new}", "-P", str(script)]
+    (old / "workspace.db").write_bytes(b"offline fixture")
+    journal = old / "workspace.db-journal"
+    journal.touch()
+    assert run(command, capture_output=True).returncode != 0
+    assert not (new / "workspace.db").exists()
+    journal.unlink()
+    (new / "config").mkdir()
+    late = new / "config/web-squad-2.json"
+    late.write_bytes(b"conflict")
+    assert run(command, capture_output=True).returncode != 0
+    assert late.read_bytes() == b"conflict"
+    assert not (new / "workspace.db").exists()
+    assert not (new / "config/web-squad-1.json").exists()
+    late.unlink()
     for _ in range(2):
         run(command, check=True)
+    assert (new / "workspace.db").read_bytes() == b"offline fixture"
     assert (new / "data/resource-index.tsv").read_bytes() == b"new"
     assert (new / "config/web-squad-2.json").read_bytes() == b"second"
     assert not list(new.rglob("web-editor-request.json"))

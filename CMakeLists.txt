@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(ArkFramework VERSION 8.3.0 LANGUAGES C CXX)
+project(ArkFramework VERSION 8.6.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ArkFramework targets Windows x64")
@@ -168,6 +168,8 @@ if(BUILD_TESTING)
   find_program(ARK_NODE_EXECUTABLE node)
   if(ARK_NODE_EXECUTABLE)
     add_test(NAME web_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_rules.cjs")
+    add_test(NAME web_transport COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_transport.mjs")
     add_test(NAME web_intel COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_intel.mjs")
     add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
@@ -179,6 +181,8 @@ if(BUILD_TESTING)
   target_link_libraries(web_host_tests PRIVATE ark_web)
   find_package(Python3 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
+    add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
     add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")
     add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
     add_executable(runtime_layout_tests tests/runtime_layout.cpp)

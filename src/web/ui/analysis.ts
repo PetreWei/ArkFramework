@@ -1,12 +1,10 @@
 import {workspace as ws, flash} from "./main"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
-import {lookup} from "./squads"
+import {lookup} from "./rules"
 import {image} from "./images"
 import {json} from "./api"
 import {restore} from "./training"
-import {saveDraft} from "./draft"
-import {render} from "./workbench"
 
 export function analysisPage() {
   const history = ws.mode === "history";
@@ -24,8 +22,6 @@ export function analysisPage() {
       try {
         restore(squad);
         ws.mode = "team";
-        saveDraft();
-        render();
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));
       }

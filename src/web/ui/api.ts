@@ -4,25 +4,32 @@ import type {RuntimeSnapshot} from "./workspace"
 type Squad = RecordEntry["squad"]
 type Edit = {action:"sync"|"start"; instance:string; members:string[]; stage:string; training:Member[]}
   | {action:"end"; instance:string}
-  | {action:"saveSlot"; slot:number; expected:Squad|null; squad:Squad}
+type SlotEdit = {slot:number; expected:Squad|null; squad:Squad}
 const token = location.hash.slice(1) || sessionStorage.session;
 history.replaceState(null, "", "/");
 if (token) sessionStorage.session = token;
 export const headers = { Authorization: "Bearer " + token };
+export class HttpError extends Error {
+  constructor(readonly status:number) { super("HTTP " + status); }
+}
 export async function api(path:string, method = "GET") {
   const r = await fetch("/api/v1/" + path, { headers, method, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw Error(String(r.status));
+  if (!r.ok) throw new HttpError(r.status);
   return r;
 }
 type SlotReply = (Squad|null)[] | {error:string; slots?:(Squad|null)[]}
-export function postBattle(payload:Extract<Edit,{action:"saveSlot"}>):Promise<SlotReply>
-export function postBattle(payload:Exclude<Edit,{action:"saveSlot"}>):Promise<RuntimeSnapshot>
-export async function postBattle(payload:Edit):Promise<RuntimeSnapshot | SlotReply> {
-  const r = await fetch("/api/v1/battle", {
+export function saveSlot(payload:SlotEdit):Promise<SlotReply> {
+  return post("squads", payload);
+}
+export function postBattle(payload:Edit):Promise<RuntimeSnapshot> {
+  return post("battle", payload);
+}
+async function post(path:string, payload:Edit|SlotEdit) {
+  const r = await fetch("/api/v1/" + path, {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(payload), signal: AbortSignal.timeout(8000),
   });
-  if (!r.ok) throw Error(String(r.status));
+  if (!r.ok) throw new HttpError(r.status);
   return r.json();
 }
 export async function json(path:string) {
@@ -33,19 +40,39 @@ export async function changeSystem(body:string) {
     method: "POST", headers: { ...headers, "Content-Type": "text/plain" },
     body, signal: AbortSignal.timeout(8500),
   });
-  if (!response.ok) throw Error(String(response.status));
+  if (!response.ok) throw new HttpError(response.status);
 }
 
-// Event streams are read-only. Transient disconnects must not re-run startup or edits.
+// A stream slot is optional. Excess tabs receive a single authenticated
+// heartbeat every five seconds and resume streaming when a slot is available.
 export async function watchService(update:(state:string)=>void) {
   let failures = 0
   let changed = false
-  for (;;) {
+  const report = (dirty:boolean) => {
+    failures = 0
+    changed ||= dirty
+    update(changed ? "changed" : "online")
+  }
+  while (sessionStorage.session) {
+    const controller = new AbortController()
+    const expire = () => controller.abort()
+    let timer = setTimeout(expire, 15000)
     try {
-      const stream = await fetch("/api/v1/events", {headers})
-      if (stream.status===401 || stream.status===403) return
-      if (!stream.ok || !stream.body) throw Error()
-      const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
+      const response = await fetch("/api/v1/events?fallback=1", {headers, signal:controller.signal})
+      if (response.status === 401 || response.status === 403) {
+        update("expired")
+        return
+      }
+      if (!response.ok || !response.body) throw new HttpError(response.status)
+      if (response.headers.get("Content-Type")?.startsWith("application/json")) {
+        const heartbeat = await response.json()
+        if (typeof heartbeat.changed !== "boolean") throw Error("Invalid heartbeat")
+        report(heartbeat.changed)
+        clearTimeout(timer)
+        await new Promise(resolve => setTimeout(resolve, 5000))
+        continue
+      }
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
       let pending = ""
       try {
         for (;;) {
@@ -54,14 +81,20 @@ export async function watchService(update:(state:string)=>void) {
           pending += part.value
           const frames = pending.split("\n\n")
           pending = frames.pop() ?? ""
-          if (frames.some(f => f.startsWith("event: index-changed"))) changed = true
-          failures = 0
-          update(changed ? "changed" : "online")
+          if (!frames.length) continue
+          clearTimeout(timer)
+          timer = setTimeout(expire, 15000)
+          report(frames.some(f => f.startsWith("event: index-changed")))
         }
       } finally { reader.releaseLock() }
-    } catch { /* bounded reconnect backoff below */ }
+    } catch { /* transient disconnect, retry reads only */ }
+    finally {
+      clearTimeout(timer)
+      controller.abort()
+    }
     update("off")
-    if (!sessionStorage.session || ++failures > 8) return
+    if (!sessionStorage.session) return
+    failures = Math.min(5, failures + 1)
     await new Promise(resolve => setTimeout(resolve, Math.min(8000, 400 * 2 ** failures)))
   }
 }

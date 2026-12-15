@@ -1,6 +1,6 @@
 import {workspace as ws} from "./main"
 import {t, kind} from "./i18n"
-import type {Member, Training} from "./roster"
+import type {Member, Training, Operator} from "./roster"
 import type {Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
 
@@ -90,21 +90,53 @@ export function checked(rows:Member[]|null|undefined, ids:string[]):Record<strin
   );
 }
 
+// Resolve inconsistent flags conservatively. A stale ready flag must never
+// enable commands during a transition or a suspended connection.
+export function runtimePhase(status:RuntimeSnapshot|null) {
+  if (status?.suspended) return "suspended";
+  if (!status?.connected) return "offline";
+  if (status.phase === 3) return "returning";
+  if (status.queued) return "queued";
+  if (status.phase === 1) return "starting";
+  if (status.phase === 2) return "active";
+  if (status.owned) return "busy";
+  if (status.phase === 4 && !status.ready) return "failed";
+  return status.ready && status.instance ? "ready" : "waiting";
+}
+
 export function canReturn(status:RuntimeSnapshot|null) {
-  return status?.connected && !status.suspended && (status.queued || (status.owned && [1, 2].includes(status.phase ?? -1)));
+  const phase = runtimePhase(status);
+  return phase === "queued" || (!!status?.owned && (phase === "starting" || phase === "active"));
 }
 
 export function launchBlock() {
-  if (ws.uncertain) return t("正在确认上次操作，请勿重复发送", "Checking previous request");
+  if (ws.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
   if (ws.sending) return t("请求处理中", "Request pending");
-  if (ws.live?.suspended) return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
-  if (!ws.live?.connected || !ws.live.instance) return t("等待插件连接", "Connecting to plugin");
-  if (ws.live.queued || ws.live.owned) return t("本地战斗进行中", "Battle in progress");
-  if (!ws.live.ready) return t("请先返回游戏主页", "Return to the game home screen");
+  switch (runtimePhase(ws.live)) {
+    case "offline": return t("等待插件连接", "Connecting to plugin");
+    case "suspended": return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
+    case "failed":
+    case "waiting": return t("请先返回游戏主页", "Return to the game home screen");
+    case "ready": break;
+    default: return t("本地战斗进行中", "Battle in progress");
+  }
   if (!ws.current) return t("请选择关卡", "Select a stage");
   if (ws.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
   if (!ws.team.length) return t("请先添加干员", "Add an operator");
-  if (!ws.presets.length || !ws.live.training || !ws.team.every(id => ws.training[id]))
+  if (!ws.catalogReady || !ws.live?.training || !ws.team.every(id => ws.training[id]))
     return t("练度数据不可用", "Training data unavailable");
   return "";
+}
+
+export function valid(ids:unknown): ids is string[] {
+  return (
+    Array.isArray(ids) &&
+    ids.length <= 12 &&
+    ids.every(lookup) &&
+    new Set(ids.map((x) => base(lookup(x)!))).size === ids.length
+  );
+}
+export const lookup = (id:string) => ws.ops.find((o) => o.id === id);
+export function base(o:Operator) {
+  return o.code === "R001" ? "amiya" : o.id;
 }

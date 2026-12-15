@@ -1,15 +1,19 @@
 import {workspace as ws, flash} from "./main"
 import {api, headers} from "./api"
 import {t} from "./i18n"
-import {valid, lookup} from "./squads"
+import {valid, lookup} from "./rules"
 import {defaults, checked} from "./rules"
-import {status} from "./workbench"
 import type {Member, Training} from "./roster"
 
 // Only browser editing state is persisted. Never include tokens or live commands.
 export let draftTag:string|null=null, pendingDraft:string|null=null, draftWriter:Promise<void>|null=null;
-const draftModes = ["stage", "team", "live", "history", "system"];
-export function applyDraft(data:{version:number; team:string[]; starred:string[]; recent:string[]; training?:Member[]; stage:string; mode:string; panel:boolean}) {
+export function restoreNavigation(mode?:string, panel?:boolean) {
+  const page = sessionStorage.page ?? mode;
+  if (["stage","team","system"].includes(page) || (ws.info?.details && ["live","history"].includes(page)))
+    ws.mode = page;
+  ws.squadPanel = sessionStorage.panel === undefined ? panel === true : sessionStorage.panel === "true";
+}
+export function applyDraft(data:{version:number; team:string[]; starred:string[]; recent:string[]; training?:Member[]; stage:string; mode?:string; panel?:boolean}) {
   if (data?.version !== 1 || !Array.isArray(data.starred) || !Array.isArray(data.recent) ||
       !Array.isArray(data.team)) throw Error("Invalid draft");
   const catalog = new Set(ws.stages.map(s => s.id));
@@ -17,7 +21,7 @@ export function applyDraft(data:{version:number; team:string[]; starred:string[]
   if (!valid(available)) throw Error("Invalid squad");
   let restored:Record<string,Member> = {};
   if (data.training && available.length === data.team.length) {
-    if (!ws.presets.length && available.length) throw Error("Training unavailable");
+    if (!ws.catalogReady && available.length) throw Error("Training unavailable");
     restored = checked(data.training, available);
   }
   ws.team = available;
@@ -33,11 +37,10 @@ export function applyDraft(data:{version:number; team:string[]; starred:string[]
   sessionStorage.removeItem("training");
   if (data.training && available.length === data.team.length)
     sessionStorage.training = JSON.stringify(ws.team.map(id => ws.builds[id]));
-  if (draftModes.includes(data.mode) && (ws.info?.details || !["live", "history"].includes(data.mode)))
-    ws.mode = data.mode;
-  ws.squadPanel = data.panel === true;
+  restoreNavigation(data.mode, data.panel);
 }
 export async function readDraft() {
+  restoreNavigation();
   try {
     const response = await api("draft");
     const data = await response.json();
@@ -51,9 +54,9 @@ export function saveDraft() {
   if (!draftTag || !ws.ready || !ws.current || ws.draftIssue === "conflict") return;
   // Combine synchronous changes such as restoring a squad and switching its stage.
   pendingDraft = JSON.stringify({
-    version:1, stage:ws.current.id, team: ws.team, mode: ws.mode, panel:ws.squadPanel,
+    version:1, stage:ws.current.id, team: ws.team,
     starred:[...ws.starred], recent:ws.recentStages,
-    training:ws.presets.length && ws.team.every(id => ws.training[id])
+    training:ws.catalogReady && ws.team.every(id => ws.training[id])
       ? ws.team.map(id => ws.builds[id] ?? defaults(id)) : null,
   });
   if (!draftWriter) draftWriter = Promise.resolve().then(writeDraft);
@@ -79,6 +82,5 @@ export async function writeDraft() {
     ws.draftIssue = "write";
   } finally {
     draftWriter = null;
-    status();
   }
 }

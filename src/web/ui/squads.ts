@@ -1,24 +1,37 @@
 import {workspace as ws, flash} from "./main"
 import * as ArkUI from "./main"
 import {t, roles} from "./i18n"
-import {postBattle} from "./api"
+import {saveSlot} from "./api"
 import {image} from "./images"
-import {save, snapshot, restore, updateBuild, applyTraining} from "./training"
-import {defaults, limits, matchMeta, unlocked} from "./rules"
-import type {Operator} from "./roster"
+import {save, snapshot, restore} from "./training"
+import {defaults, limits, matchMeta, unlocked, lookup, valid, base, checked, promote} from "./rules"
+import type {Member} from "./roster"
 
-export function valid(ids:unknown): ids is string[] {
-  return (
-    Array.isArray(ids) &&
-    ids.length <= 12 &&
-    ids.every(lookup) &&
-    new Set(ids.map((x) => base(lookup(x)!))).size === ids.length
-  );
+export function updateBuild(key:keyof Member, value:string) {
+  const m = { ...(ws.builds[ws.editing] ?? defaults(ws.editing)) };
+  if(key === "id") return;
+  if(key === "module") m.module = value;
+  else m[key] = Number(value);
+  if (key === "elite") m.level = ws.training[ws.editing].levels[m.elite];
+  const {cap, max} = limits(m);
+  if (!cap) m.skill = 0;
+  m.skillLevel = Math.min(m.skillLevel, cap || 1);
+  if (!max) m.module = "";
+  m.moduleLevel = max ? Math.max(1, Math.min(max, m.moduleLevel)) : 0;
+  Object.assign(ws.builds, checked([m], [ws.editing]));
+  save();
+  roster();
 }
-export const lookup = (id:string) => ws.ops.find((o) => o.id === id);
-export function base(o:Operator) {
-  return o.code === "R001" ? "amiya" : o.id;
+export function applyTraining(action:string, skill:string, mod:string) {
+  const before = ws.team.map(id => ({...(ws.builds[id] ?? defaults(id))}));
+  const next = action === "undo" ? ws.undoTraining : before.map(m =>
+    action === "all" || m.id === ws.editing ? promote(m, action !== "level", skill, mod) : m);
+  Object.assign(ws.builds, checked(next, ws.team));
+  save();
+  if (action !== "undo") ws.undoTraining = before;
+  roster();
 }
+
 export function move(id:string, to:number) {
   if (!lookup(id)) return;
   const old = ws.team.indexOf(id);
@@ -26,15 +39,17 @@ export function move(id:string, to:number) {
     if (ws.team.some((x) => base(lookup(x)!) === base(lookup(id)!)))
       return flash(t("同一干员的不同形态无法同时入队", "An alternate form is already assigned"));
     if (ws.team.length >= 12) return flash(t("编队已满", "Squad full"));
-  } else ws.team.splice(old, 1);
-  ws.team.splice(to, 0, id);
+  }
+  const next = ws.team.filter(member => member !== id);
+  next.splice(to, 0, id);
+  ws.team = next;
   ws.editing = id;
   ws.chosen = -1;
   save();
   roster();
 }
 export function removeMember(i:number) {
-  ws.team.splice(i, 1);
+  ws.team = ws.team.filter((_, index) => index !== i);
   ws.chosen = -1;
   save();
   roster();
@@ -52,7 +67,7 @@ export async function storeTeam() {
   ws.savingSlot = true;
   roster();
   try {
-    const saved = await postBattle({action:"saveSlot", slot:ws.slotIndex + 1,
+    const saved = await saveSlot({slot:ws.slotIndex + 1,
       expected:ws.presets[ws.slotIndex] ?? null, squad:snapshot()});
     if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
       ws.presets = saved.slots;
@@ -80,7 +95,7 @@ export function recallTeam() {
 }
 export function exportTeam() {
   const a = document.createElement("a");
-  const data = ws.presets.length && ws.current ? {version:2, ...snapshot()} : {version:1, operators:ws.team};
+  const data = ws.catalogReady && ws.current ? {version:2, ...snapshot()} : {version:1, operators:ws.team};
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:"application/json"}));
   a.download = "ark-squad.json";
   a.click();

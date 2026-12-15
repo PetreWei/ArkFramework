@@ -19,16 +19,31 @@ export interface RuntimeSnapshot {
   notice?: string
   error?: string
 }
-export function initialWorkspace() {
+export function catalogState() {
   return {
-    en: sessionStorage.lang==="en", mode:"stage", stages:[] as Stage[], ops:[] as Operator[],
-    team:[] as string[], current:undefined as Stage|undefined, d:null as Intel|null|false,
-    info:undefined as {details:boolean; workspaceVersion:number}|undefined, ready:false, connection:"loading", serial:0,
-    category:"", squadPanel:false, zone:"", variant:"", restriction:"", scope:"", keywords:"",
-    starred:new Set<string>(), recentStages:[] as string[], followStage:true, chosen:-1,
-    training:{} as Record<string,Training>, presets:[] as (RecordEntry["squad"]|null)[],
-    builds:{} as Record<string,Member>, slotIndex:0, editing:"", undoTraining:null as Member[]|null,
-    live:null as RuntimeSnapshot|null, sending:false, reading:false, requestGeneration:0,
-    savingSlot:false, draftIssue:"", uncertain:false
+    catalogReady:false, stages:[] as Stage[], ops:[] as Operator[], training:{} as Record<string,Training>,
+    current:undefined as Stage|undefined, d:null as Intel|null|false, serial:0,
+    category:"", zone:"", variant:"", restriction:"", scope:"", keywords:"",
+    starred:new Set<string>(), recentStages:[] as string[], followStage:true,
   }
+}
+
+export function squadState() {
+  return {
+    team:[] as string[], chosen:-1, editing:"", builds:{} as Record<string,Member>,
+    presets:[] as (RecordEntry["squad"]|null)[], slotIndex:0, savingSlot:false, storageIssue:false,
+    undoTraining:null as Member[]|null, draftIssue:"",
+  }
+}
+
+export function sessionState() {
+  return {
+    info:undefined as {details:boolean; workspaceVersion:number}|undefined,
+    ready:false, connection:"loading", live:null as RuntimeSnapshot|null,
+    sending:false, reading:false, requestGeneration:0, uncertain:sessionStorage.unconfirmed === "1",
+  }
+}
+
+export function preferencesState() {
+  return {en: sessionStorage.lang==="en", mode:"stage", squadPanel:false}
 }
