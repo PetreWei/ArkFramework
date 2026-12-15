@@ -12,7 +12,7 @@ export interface Meter {
   ended?: boolean
   partial?: boolean
   recent?: number
-  hud?: {dp?:number; life?:number; slots?:number; remaining?:number; enemyTotal?:number; estimatedKills?:number; estimatedLeaks?:number}
+  hud?: {dp?:number; life?:number; slots?:number; remaining?:number; enemyTotal?:number; countedKills?:number; countedLeaks?:number; estimatedKills?:number; estimatedLeaks?:number}
   series?: [number,number][]
   rows: Hit[]
 }
@@ -52,6 +52,10 @@ export function enemyStats(m:Meter, liveTotal?:number) {
   const count = enemyTotal ?? liveTotal
   const done = m.partial ? null : progress(count,remaining)
   const valid = (v:unknown):v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0
+  const {countedKills, countedLeaks} = m.hud ?? {}
+  if (done && valid(enemyTotal) && valid(remaining) && valid(countedKills) && valid(countedLeaks)
+    && countedKills + countedLeaks + remaining === enemyTotal)
+    return {done, estimate:null, measured:{kills:countedKills, leaks:countedLeaks}}
   const estimate = !m.partial && valid(kills) && valid(leaks) && valid(remaining) &&
     (count == null || (done && kills + leaks + remaining === count))
     ? {kills, leaks} : null

@@ -77,15 +77,29 @@ def check(exe, root):
         (history / "1700000000098.json").write_text('{"rows":[],"squad":{"members":[]},"series":[],"time":"bad"}')
         assert [r["time"] for r in call("history")] == list(range(51, 1, -1))
         trial = history / "1700000000051.json"
-        def replay(life, remaining, partial=False):
+        def replay(life, remaining, partial=False, **fields):
             raw = json.dumps(dict(time=51, stage="main_00-01", rows=[], series=[], squad=dict(members=[]),
                                   partial=partial, hud=dict(kills=0, life=life, remaining=remaining,
-                                                           estimatedKills=99, estimatedLeaks=99, enemyTotal=99)))
+                                                           estimatedKills=99, estimatedLeaks=99, enemyTotal=99, **fields)))
             trial.write_text(raw)
             hud = call("history")[0]["hud"]
             assert trial.read_text() == raw
             assert hud["loggerKills"] == 0 and "kills" not in hud
             return hud
+
+        for killed, missed in [(11, 0), (0, 0), (3, 2)]:
+            exact = replay(None, 11 - killed - missed, schedulerTotal=11, schedulerKills=42,
+                           validKills=killed, validLeaks=missed)
+            assert (exact["countedKills"], exact["countedLeaks"]) == (killed, missed)
+            assert exact["enemyTotal"] == 11 and "estimatedKills" not in exact
+        for bad in (replay(20, 0, True, schedulerTotal=11, validKills=11, validLeaks=0),
+                    replay(20, 0, schedulerTotal=11, validKills=0, validLeaks=0),
+                    replay(20, 0, schedulerTotal=12, validKills=11),
+                    replay(None, 0, schedulerTotal=11, validKills=-1, validLeaks=12),
+                    replay(None, 0, schedulerTotal=11, validKills=2**64-1, validLeaks=12),
+                    replay(None, 0, countedKills=11, countedLeaks=0)):
+            assert not {"countedKills", "countedLeaks", "estimatedKills", "estimatedLeaks"}.intersection(bad)
+        assert replay(20, 0, schedulerTotal=11, validKills=11)["estimatedKills"] == 11
 
         clear = replay(20, 0)
         assert clear["enemyTotal"] == clear["estimatedKills"] == 11 and clear["estimatedLeaks"] == 0

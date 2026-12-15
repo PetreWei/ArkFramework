@@ -10,7 +10,7 @@ const sum=computed(()=>total(m))
 const chart=computed(()=>plot(m))
 const metrics=computed(()=>{
   const hud=m.hud||{}
-  const {done,estimate}=enemyStats(m,view.history ? undefined : view.count)
+  const {done,estimate,measured}=enemyStats(m,view.history ? undefined : view.count)
   return [
     [t("游戏时间","Duration"),num(m.elapsed)+" s"],
     ...view.history?[]:[
@@ -22,7 +22,10 @@ const metrics=computed(()=>{
     ...(done || (hud.remaining != null && hud.remaining >= 0) ? [
       [done?t("敌方进度 · 含漏怪","Progress incl. leaks"):t("剩余敌人","Enemies left"),done||num(hud.remaining)]
     ] : []),
-    ...(estimate ? [
+    ...(measured ? [
+      [t("有效击杀","Valid kills"),num(measured.kills)],
+      [t("有效漏怪","Valid leaks"),num(measured.leaks)]
+    ] : estimate ? [
       [t("击杀 · 估算","Kills · est."),num(estimate.kills)],
       [t("漏怪 · 估算","Leaks · est."),num(estimate.leaks)]
     ] : []),

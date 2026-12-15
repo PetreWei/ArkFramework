@@ -30,3 +30,9 @@ assert.deepEqual(enemyStats({hud:{remaining:8,loggerKills:0}},11),{done:"3 / 11"
 assert.deepEqual(enemyStats({hud:{remaining:0,kills:0}}),{done:null,estimate:null})
 for (const patch of [{estimatedLeaks:-1},{estimatedKills:12},{estimatedKills:1.5},{remaining:12}])
   assert.equal(enemyStats({hud:{...clear.hud,...patch}}).estimate,null)
+
+const measuredHud = {...clear.hud, countedKills:10, countedLeaks:1}
+assert.deepEqual(enemyStats({hud:measuredHud},41),{done:"11 / 11",estimate:null,measured:{kills:10,leaks:1}})
+assert.equal(enemyStats({hud:measuredHud,partial:true}).measured,undefined)
+for (const patch of [{countedLeaks:undefined},{countedKills:0},{countedKills:12,countedLeaks:-1},{enemyTotal:undefined}])
+  assert.equal(enemyStats({hud:{...measuredHud,...patch}},11).measured,undefined)
