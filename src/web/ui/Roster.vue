@@ -4,10 +4,20 @@ import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byRelease,internalOrder} from "./roster"
+import {roles} from "./i18n"
 import SquadPicker from "./SquadPicker.vue"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
-const order=ref(sessionStorage.operatorOrderV2 || "release")
+const sortOptions=[
+  ["release","实装时间","Release time","↓"],["oldest","实装时间","Release time","↑"],
+  ["name","名称","Name","↑"],["nameDesc","名称","Name","↓"],
+  ["rarity","稀有度","Rarity","↓"],["ascending","稀有度","Rarity","↑"],
+  ["id","内部编号","Internal ID","↑"],["idDesc","内部编号","Internal ID","↓"]
+] as const
+const savedOrder=sessionStorage.operatorOrderV2
+const order=ref(sortOptions.find(([key])=>key===savedOrder)?.[0] ?? "release")
+const classes=Object.keys(roles)
+const compareName=new Intl.Collator("zh").compare
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -35,21 +45,18 @@ const matches = computed(()=>{
   const found=pool.value.filter(o=>(!f.stars || o.rarity===Number(f.stars)) &&
     r.value.matchMeta(r.value.training[o.id],f) &&
     [o.id,o.name,o.code].some(x=>x?.toLowerCase().includes(query)))
-  const compare=collator.value.compare
-  const position=(id:string)=>r.value.team.indexOf(id)+1||Infinity
+  const key=order.value
   return found.sort((a,b)=>{
-    if(order.value==="release" || order.value==="oldest")return byRelease(a.id,b.id,order.value==="oldest")
-    if(order.value==="id")return internalOrder(a.id,b.id)
-    if(order.value==="squad") {
-      const group=position(a.id)-position(b.id)
+    if(key==="release" || key==="oldest")return byRelease(a.id,b.id,key==="oldest")
+    if(key==="id" || key==="idDesc")return internalOrder(a.id,b.id)*(key==="id"?1:-1)
+    // Reversing rarity leaves the class and CN name tie-breakers ascending.
+    if(key==="rarity" || key==="ascending"){
+      const group=(a.rarity-b.rarity)*(key==="rarity"?-1:1)
+        || classes.indexOf(a.category)-classes.indexOf(b.category)
       if(group)return group
     }
-    if(order.value==="class"){
-      const group=compare(r.value.classes[a.category]||a.category,r.value.classes[b.category]||b.category)
-      if(group)return group
-    }
-    if(order.value!=="name" && a.rarity!==b.rarity)return order.value==="ascending"?a.rarity-b.rarity:b.rarity-a.rarity
-    return compare(a.name,b.name)||compare(a.id,b.id)
+    return compareName(a.sortName??a.name,b.sortName??b.name)*(key==="nameDesc"?-1:1)
+      || internalOrder(a.id,b.id)
   })
 })
 const pageCount = computed(()=>Math.ceil(matches.value.length/24))
@@ -132,14 +139,7 @@ function readFile() {
   <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
     <input id="query" ref="queryInput" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
-      <option value="release">{{ t("实装时间","Release date") }} ↓</option>
-      <option value="oldest">{{ t("实装时间","Release date") }} ↑</option>
-      <option value="id">{{ t("内部编号","Internal ID") }}</option>
-      <option value="rarity">{{ t("稀有度降序","Rarity ↓") }}</option>
-      <option value="ascending">{{ t("稀有度升序","Rarity ↑") }}</option>
-      <option value="name">{{ t("名称","Name") }}</option>
-      <option value="class">{{ t("职业","Class") }}</option>
-      <option value="squad">{{ t("已入队优先","In squad first") }}</option>
+      <option v-for="[key,zh,en,arrow] in sortOptions" :key="key" :value="key">{{ t(zh,en) }} {{ arrow }}</option>
     </select>
     <div class="controls">
       <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>

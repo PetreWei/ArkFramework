@@ -36,8 +36,20 @@ async page=>{
     if(actual!==value)throw Error(key+" "+actual+" != "+value)
   }
   await el("#query").clear()
-  await el("#operatorSort").selectOption("squad")
-  if(await el("#cards .card").first().getAttribute("data-id")!== "char_222_bpipe")throw Error("Squad sort")
+  const options=await el("#operatorSort option").evaluateAll(xs=>xs.map(x=>x.value))
+  if(options.join()!=="release,oldest,name,nameDesc,rarity,ascending,id,idDesc")throw Error("Operator sort options")
+  const firstByOrder={}
+  for(const key of options){
+    await el("#operatorSort").selectOption(key)
+    firstByOrder[key]=await firstOp()
+  }
+  if(firstByOrder.name!=="char_009_12fce" || firstByOrder.id!=="char_002_amiya")throw Error("Name or ID order")
+  for(const [a,b] of [["name","nameDesc"],["id","idDesc"]]){
+    if(firstByOrder[a]===firstByOrder[b])throw Error("Direction unchanged: "+a)
+  }
+  await el("#operatorSort").selectOption("rarity")
+  const top=await el("#cards .card").evaluateAll(xs=>xs.slice(0,5).map(x=>x.dataset.id))
+  if(top.join()!=="char_427_vigil,char_362_saga,char_222_bpipe,char_4228_closur,char_1045_svash2")throw Error("Rarity tie-breaks "+top)
   await el("#query").fill("char_002_amiya")
   await el('[data-id="char_002_amiya"]').dblclick()
   for(const id of ["char_112_siege","char_103_angel","char_362_saga","char_290_vigna"]){

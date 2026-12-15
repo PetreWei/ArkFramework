@@ -1,6 +1,6 @@
 import {catalog,preferences} from "./stores"
 import {filters} from "./roster"
-import {languages,t} from "./i18n"
+import {languages,roles,t} from "./i18n"
 import {changeSystem,json} from "./api"
 import {flash} from "./pages"
 import type {Intel} from "./intel"
@@ -50,10 +50,13 @@ export async function localize(code:string,persist=false) {
   if(id)catalog.current=catalog.stages.find(s=>s.id===id)
   catalog.ops=source.ops.map(o=>{
     const name=label("ops",o.id,o.name,o.code||o.id)
-    if(o.rarity<4)return {...o,name}
+    // PRTS distinguishes alternate Amiya forms by their class in the CN name.
+    const sortName=o.code==="R001" && o.id!=="char_002_amiya" && roles[o.category]
+      ? o.name+"("+roles[o.category][0]+")" : o.name
+    if(o.rarity<4)return {...o,name,sortName}
     const badgeId=o.id.replace(/^char_\d+_/,"uniequip_001_")
     const badgeName=local.modules?.[badgeId] || name+t("证章","'s Badge")
-    return {...o,name,badgeName}
+    return {...o,name,sortName,badgeName}
   })
   catalog.training=Object.fromEntries(Object.entries(source.training).map(([id,op])=>[id,{
     ...op,skills:op.skills.map((skill,i)=>({...skill,name:label("skills",id+"/"+(i+1),"","S"+(i+1)),icon:local.icons?.[id+"/"+(i+1)]})),
