@@ -7,7 +7,7 @@ import {saveSlot} from "./api"
 import {image} from "./images"
 import {save, snapshot, restore} from "./training"
 import {defaults, limits, lastUnlockedSkill, matchMeta, unlocked, lookup, valid, base, checked, promote} from "./rules"
-import {byRelease, deploymentCost, type Member} from "./roster"
+import {byRarity, type Member} from "./roster"
 
 export function updateBuild(key:keyof Member, value:string) {
   const m = { ...(squad.builds[squad.editing] ?? defaults(squad.editing)) };
@@ -256,17 +256,7 @@ export function roster() {
     canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     builds:squad.builds,
     sortTeam() {
-      const classes=Object.keys(roles)
-      const keys=new Map(squad.team.map(id=>{
-        const op=lookup(id)!
-        const index=classes.indexOf(op.category)
-        const build=squad.builds[id] ?? (catalog.training[id] ? defaults(id) : undefined)
-        return [id,{rarity:op.rarity,role:index<0?classes.length:index,cost:deploymentCost(id,build)}]
-      }))
-      squad.team=[...squad.team].sort((a,b)=>{
-        const left=keys.get(a)!, right=keys.get(b)!
-        return right.rarity-left.rarity || left.role-right.role || left.cost-right.cost || byRelease(a,b)
-      })
+      squad.team=squad.team.map(id=>lookup(id)!).sort((a,b)=>byRarity(a,b)).map(op=>op.id)
       edited()
       roster()
     },

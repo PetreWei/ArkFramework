@@ -77,16 +77,29 @@ async page=>{
     await el("#query").fill(id)
     await el('[data-id="'+id+'"]').dblclick()
   }
-  const checkOrder=async expected=>{
-    await el("#sortTeam").click()
-    const actual=await el("#edit-id option").evaluateAll(nodes=>nodes.map(n=>n.value.split("_")[2]))
-    if(actual.join()!==expected)throw Error("Squad order "+actual)
+  const order=()=>el("#edit-id option").evaluateAll(nodes=>nodes.map(n=>n.value))
+  const members=await order()
+  await el("#query").clear()
+  const expected=[]
+  for(let i=0;i<pages;i++){
+    const ids=await el("#cards .card").evaluateAll(nodes=>nodes.map(n=>n.dataset.id))
+    expected.push(...ids.filter(id=>members.includes(id)))
+    if(i+1<pages)await el("#next").click()
   }
-  await checkOrder("bpipe,saga,siege,angel,amiya,vigna")
+  if(expected.length!==members.length || expected.join()===members.join())throw Error("Invalid sort fixture")
+  const checkOrder=async()=>{
+    await el("#sortTeam").click()
+    const actual=await order()
+    if(actual.join()!==expected.join())throw Error("Squad differs from Rarity ↓: "+actual)
+  }
+  await checkOrder()
+  await el("#operatorSort").selectOption("ascending")
   await el("#edit-id").selectOption("char_222_bpipe")
   await el("#edit-potential").selectOption("1")
-  await checkOrder("saga,siege,bpipe,angel,amiya,vigna")
+  await checkOrder()
   await el("#edit-elite").selectOption("0")
-  await checkOrder("bpipe,saga,siege,angel,amiya,vigna")
-  return build
+  await el("#lang").selectOption("en")
+  await page.waitForFunction(()=>document.documentElement.lang==="en")
+  await checkOrder()
+  return expected
 }

@@ -1,4 +1,4 @@
-import {baseCosts,moduleCosts} from "./deploymentCosts"
+import {roles} from "./i18n"
 import {releaseOrder} from "./releaseOrder"
 import type {SquadInfo} from "./metrics"
 import { computed, reactive, shallowRef } from "vue"
@@ -70,13 +70,16 @@ export function byRelease(a:string,b:string,oldest=false) {
   return oldest ? right-left : left-right
 }
 
-// Phase costs and the potential ranks that each reduce deployment cost by one.
-export function deploymentCost(id:string, member?:Member) {
-  const data=baseCosts[id]
-  if(!data)return Infinity
-  const [phases,discounts]=data
-  const base=phases[member?.elite ?? phases.length-1] ?? Infinity
-  const reduction=discounts.filter(rank=>rank<=(member?.potential ?? 6)).length
-  const adjustment=member ? moduleCosts[member.module]?.[member.moduleLevel-1] : 0
-  return base-reduction+(adjustment ?? 0)
+const classOrder=Object.keys(roles)
+const compareName=new Intl.Collator("zh").compare
+export function byName(a:Operator,b:Operator,descending=false) {
+  return compareName(a.sortName??a.name,b.sortName??b.name)*(descending?-1:1)
+    || internalOrder(a.id,b.id)
+}
+
+// Reversing rarity leaves the class and CN name tie-breakers ascending.
+export function byRarity(a:Operator,b:Operator,ascending=false) {
+  return (a.rarity-b.rarity)*(ascending?1:-1)
+    || classOrder.indexOf(a.category)-classOrder.indexOf(b.category)
+    || byName(a,b)
 }

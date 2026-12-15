@@ -3,8 +3,7 @@ import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./roster"
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
-import {byRelease,internalOrder} from "./roster"
-import {roles} from "./i18n"
+import {byName,byRarity,byRelease,internalOrder} from "./roster"
 import SquadPicker from "./SquadPicker.vue"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
@@ -16,8 +15,6 @@ const sortOptions=[
 ] as const
 const savedOrder=sessionStorage.operatorOrderV2
 const order=ref(sortOptions.find(([key])=>key===savedOrder)?.[0] ?? "release")
-const classes=Object.keys(roles)
-const compareName=new Intl.Collator("zh").compare
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -49,14 +46,8 @@ const matches = computed(()=>{
   return found.sort((a,b)=>{
     if(key==="release" || key==="oldest")return byRelease(a.id,b.id,key==="oldest")
     if(key==="id" || key==="idDesc")return internalOrder(a.id,b.id)*(key==="id"?1:-1)
-    // Reversing rarity leaves the class and CN name tie-breakers ascending.
-    if(key==="rarity" || key==="ascending"){
-      const group=(a.rarity-b.rarity)*(key==="rarity"?-1:1)
-        || classes.indexOf(a.category)-classes.indexOf(b.category)
-      if(group)return group
-    }
-    return compareName(a.sortName??a.name,b.sortName??b.name)*(key==="nameDesc"?-1:1)
-      || internalOrder(a.id,b.id)
+    if(key==="rarity" || key==="ascending")return byRarity(a,b,key==="ascending")
+    return byName(a,b,key==="nameDesc")
   })
 })
 const pageSize=50
@@ -101,7 +92,7 @@ function readFile() {
     <div class="head teamBar">
       <h2>{{ t("编队","Squad") }}</h2>
       <SquadPicker v-if="r.presets.length"/>
-      <button id="sortTeam" :title="t('排序','Sort')" :aria-label="t('排序','Sort')" :disabled="r.team.length<2" @click="r.sortTeam">
+      <button id="sortTeam" :title="t('稀有度','Rarity')+' ↓'" :aria-label="t('稀有度降序','Rarity descending')" :disabled="r.team.length<2" @click="r.sortTeam">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M3 11h8M3 17h4M17 9v12m-4-4 4 4 4-4"/></svg>
       </button>
       <div class="fileActions">
