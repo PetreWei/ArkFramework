@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import {computed} from "vue"
+import {roster as r,t,preferences as pref,nameOf} from "./roster"
+
+const m = computed(() => r.value.member!)
+const op = computed(() => r.value.training[m.value.id])
+const limits = computed(() => r.value.limits!)
+function gate(item:{gate:[number,number]}) {
+  return r.value.unlocked(m.value,item.gate) ? "" : " · E"+item.gate[0]+" Lv."+item.gate[1]
+}
+function change(e:Event) {
+  const el = e.target as HTMLSelectElement
+  const key = el.id.slice(5) as keyof typeof m.value
+  if (key === "id") r.value.edit(el.value)
+  else r.value.updateBuild(key,el.value)
+}
+function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.module) }
+</script>
+<template>
+  <template v-if="m">
+    <div id="training" @change="change">
+      <label>{{ t("配置干员","Operator") }}
+        <select id="edit-id" :value="m.id" :disabled="r.team.length===1">
+          <option v-for="id in r.team" :value="id" :key="id">{{ nameOf(id) }}</option>
+        </select>
+      </label>
+      <label>{{ t("精英化","Elite") }}
+        <select id="edit-elite" :value="m.elite" :disabled="op.levels.length===1">
+          <option v-for="(_,i) in op.levels" :key="i" :value="i">E{{ i }}</option>
+        </select>
+      </label>
+      <label>{{ t("等级","Level") }}
+        <select id="edit-level" :value="m.level" :disabled="op.levels[m.elite]===1">
+          <option v-for="n in op.levels[m.elite]" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
+      <label>{{ t("潜能","Potential") }}
+        <select id="edit-potential" :value="m.potential"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>
+      </label>
+      <label v-if="op.skills.length">{{ t("技能","Skill") }}
+        <select id="edit-skill" :value="m.skill">
+          <option value="0">{{ t("无","None") }}</option>
+          <option v-for="(s,i) in op.skills" :key="i" :value="i+1" :disabled="!!gate(s)">S{{ i+1 }}{{ gate(s) }}</option>
+        </select>
+      </label>
+      <label v-if="limits.cap">{{ t("技能等级","Skill rank") }}
+        <select id="edit-skillLevel" :value="m.skillLevel" :disabled="limits.cap===1">
+          <option v-for="n in limits.cap" :key="n" :value="n">{{ n>7?t("专精 ","M")+(n-7):n }}</option>
+        </select>
+      </label>
+      <label v-if="op.modules.length">{{ t("模组","Module") }}
+        <select id="edit-module" :value="m.module">
+          <option value="">{{ t("无","None") }}</option>
+          <option v-for="x in op.modules" :key="x.id" :value="x.id" :disabled="!!gate(x)">{{ x.code }} · {{ x.name }}{{ gate(x) }}</option>
+        </select>
+      </label>
+      <label v-if="limits.max">{{ t("模组等级","Module rank") }}
+        <select id="edit-moduleLevel" :value="m.moduleLevel" :disabled="limits.max===1">
+          <option v-for="n in limits.max" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
+    </div>
+    <div id="trainingTools">
+      <button id="maxLevel" @click="apply('level')">{{ t("精英满级","Max level") }}</button>
+      <button id="maxMember" @click="apply('member')">{{ t("满练度","Max build") }}</button>
+      <button id="maxSquad" :disabled="!r.canSave" @click="apply('all')">{{ t("全队满练度","Max squad") }}</button>
+      <button v-if="r.canUndo" id="undoTraining" @click="apply('undo')">{{ t("撤销","Undo") }}</button>
+      <details><summary>{{ t("满练度偏好","Build preferences") }}</summary>
+        <select id="preferredSkill" v-model="pref.skill" :aria-label="t('优先技能','Preferred skill')">
+          <option value="">{{ t("保留技能，默认 S1","Keep skill or S1") }}</option>
+          <option v-for="i in 3" :value="String(i)" :key="i">S{{ i }}</option>
+        </select>
+        <select id="preferredModule" v-model="pref.module" :aria-label="t('优先模组','Preferred module')">
+          <option value="">{{ t("保留模组，优先 X","Keep module or X") }}</option>
+          <option>X</option><option>Y</option><option>Z</option><option value="none">{{ t("不装备","Unequip") }}</option>
+        </select>
+      </details>
+    </div>
+  </template>
+</template>

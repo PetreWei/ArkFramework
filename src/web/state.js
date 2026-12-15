@@ -35,14 +35,7 @@ let records = [],
   recordA = 0,
   recordB = -1;
 
-const opFilters = { branch: "", position: "", factions: "" };
-
-let search = "",
-  profession = "",
-  stars = "",
-  page = 0,
-  dragId = "",
-  chosen = -1;
+let chosen = -1;
 
 let training = {},
   presets = [],

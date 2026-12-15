@@ -45,17 +45,15 @@ function stage() {
     stageCatalog = { source: stages, english: en, catalog,
       byId: new Map(catalog.map(s => [s.id, s])), originals: new Map(stages.map(s => [s.id,s])) };
   }
-  function panel(value) {
-    squadPanel = value;
-    if (value && !$("slots")) roster($("dock"));
-  }
+  roster();
+  function panel(value) { squadPanel = value; }
   ArkUI.stage(app, {
     selection: serial, english: en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(current.id),
     categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),
     adjacent: neighbours(stages, current).map(s => s && stageCatalog.byId.get(s.id)),
     filters: {category,zone,variant,restriction,scope,keywords,followStage},
     change(f) { ({category,zone,variant,restriction,scope,keywords,followStage} = f); },
-    starred, recent: recentStages, squad: squadPanel, count: team.length, details: d, panel,
+    starred, recent: recentStages, squad: squadPanel, details: d, panel,
     mark(id) {
       if (starred.has(id)) starred.delete(id);
       else starred.add(id);
@@ -69,7 +67,6 @@ function stage() {
   });
   stageMounted = true;
   if (!d) return;
-  panel(squadPanel);
   enemies();
   timeline();
   map();

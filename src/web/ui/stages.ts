@@ -29,7 +29,6 @@ export interface StageView {
   starred: Set<string>
   recent: string[]
   squad: boolean
-  count: number
   details: null | false | { waves: number; total: number; branchCount: number; enemies: unknown[] }
   change: (filters: Filters) => void
   select: (id: string) => void

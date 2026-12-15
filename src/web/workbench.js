@@ -78,13 +78,25 @@ function nav() {
   document.documentElement.lang = en ? "en" : "zh-CN";
   status();
 }
+let teamMounted = false;
 function render() {
   nav();
   if (mode !== "stage") leaveStage();
+  if (teamMounted && mode !== "team") {
+    ArkUI.teamPage($("app"), false);
+    teamMounted = false;
+  }
   $("app").hidden = mode === "system";
   if ($("app").hidden) { $("app").replaceChildren(); return; }
   if (!ready) return;
-  if (mode === "team") roster();
+  if (mode === "team") {
+    roster();
+    if (!teamMounted) {
+      $("app").replaceChildren();
+      ArkUI.teamPage($("app"), true);
+      teamMounted = true;
+    }
+  }
   else if (mode === "history") historyPage();
   else if (mode === "live") {
     $("app").innerHTML =

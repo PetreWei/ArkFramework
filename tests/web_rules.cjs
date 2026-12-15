@@ -9,7 +9,7 @@ const context = vm.createContext({
   $: () => null, flash() {}, render() {}, esc: String,
 });
 const run = (code) => vm.runInContext(code, context);
-for (const name of ["state", "i18n", "rules", "training", "battle", "analysis"]) {
+for (const name of ["state", "i18n", "rules", "training", "roster", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web", name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, {filename: file});
 }
@@ -36,6 +36,31 @@ async function test() {
   assert.equal(run('Object.values(builds.b).join()'), "b,0,30,6,0,1,,0");
   assert.equal(run('promote(builds.a,true,"3","none").moduleLevel'), 0);
   assert.throws(() => run('checked([{...builds.a,level:1}],["a"])'));
+  context.ArkUI = {updateRoster(view) { context.view = view; }};
+  context.image = () => {};
+  run('ops = [{id:"a",code:"A"},{id:"b",code:"B"},{id:"c",code:"R001"},{id:"d",code:"R001"}]; roster()');
+  assert.equal(context.view.member.id, "a");
+  assert.equal(run('valid(["c","d"])'), false);
+  assert.equal(run('valid(["a","a"])'), false);
+  context.view.move("a", 1);
+  assert.equal(run('team.join()'), "b,a");
+  assert.equal(context.view.member.moduleLevel, 3);
+  context.view.updateBuild("level","59");
+  assert.equal(context.view.member.module, "");
+  assert.equal(context.view.member.moduleLevel, 0);
+  context.view.applyTraining("member","","X");
+  assert.equal(context.view.member.moduleLevel, 3);
+  assert.ok(context.view.canUndo);
+  context.view.applyTraining("undo","","");
+  assert.equal(context.view.member.level, 59);
+  assert.equal(context.view.canUndo, false);
+  context.view.applyTraining("all","","X");
+  context.view.chooseSlot(1);
+  context.view.chooseSlot(0);
+  assert.equal(run('team.join()'), "a,b");
+  assert.equal(context.view.member.id, "a");
+  assert.equal(context.view.canUndo, false);
+  assert.equal(run("JSON.parse(sessionStorage.training)[0].module"), "x");
   const draft = run('JSON.stringify(snapshot())');
   context.json = async () => ({connected:false});
   await run("pollBattle()");

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue"
+import Roster from "./Roster.vue"
+import { roster } from "./roster"
 import StagePicker from "./StagePicker.vue"
 import type { StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
@@ -54,9 +56,9 @@ function panel(value:boolean) {
       <section id="side">
         <div id="switches">
           <button id="showEnemies" :aria-pressed="!squad" @click="panel(false)">{{ t("敌人情报","Enemies") }} · {{ view.details.enemies.length }}</button>
-          <button id="showSquad" :aria-pressed="squad" @click="panel(true)">{{ t("编队","Squad") }} <span id="badge">{{ view.count }}/12</span></button>
+          <button id="showSquad" :aria-pressed="squad" @click="panel(true)">{{ t("编队","Squad") }} <span id="badge">{{ roster.team.length }}/12</span></button>
         </div>
-        <div id="enemies" :hidden="squad"></div><div id="dock" :hidden="!squad"></div>
+        <div id="enemies" :hidden="squad"></div><div id="dock" v-if="squad"><Roster dock /></div>
       </section>
     </div>
     <section id="timeline"></section>

@@ -1,6 +1,8 @@
 import { createApp, reactive, h, render } from "vue"
 import Shell from "./Shell.vue"
 
+import Roster from "./Roster.vue"
+export {updateRoster} from "./roster"
 import StagePage from "./StagePage.vue"
 import type {StageView} from "./stages"
 
@@ -49,4 +51,8 @@ export function mount(api: Bridge, initial: Snapshot) {
 // Keep the picker mounted while the async stage details arrive.
 export function stage(root: HTMLElement, view: StageView | null) {
   render(view ? h(StagePage, {view, key:view.selection+":"+view.english}) : null, root)
+}
+
+export function teamPage(root: HTMLElement, visible: boolean) {
+  render(visible ? h(Roster) : null, root)
 }
