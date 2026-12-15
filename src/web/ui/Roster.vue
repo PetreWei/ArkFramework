@@ -105,8 +105,8 @@ function readFile() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg>
         </button>
       </div>
-      <button id="clear" :title="t('清空','Clear')" :aria-label="t('清空','Clear')" :disabled="!r.team.length" @click="r.clear">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+      <button id="clear" :title="t('清空当前编队','Clear current squad')" :aria-label="t('清空当前编队','Clear current squad')" :disabled="!r.team.length || r.savingSlot" @click="r.clear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 13 11M9 10l2-2 5 5-2 2zM9 10c-1 4-3 6-7 7 3 3 8 4 13 4l-1-6M8 20l2-3"/></svg>
       </button>
     </div>
     <div class="slots" id="slots">
@@ -189,7 +189,7 @@ function readFile() {
 #export{border-radius:0 5px 5px 0;margin-left:-1px}
 .teamBar button:has(svg){display:grid;place-items:center;width:34px;padding:0}
 .teamBar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#clear:enabled:hover{color:#ff9289;border-color:currentColor}
+#clear:enabled:hover{color:var(--mint);border-color:currentColor}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}

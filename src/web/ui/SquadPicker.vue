@@ -7,6 +7,7 @@ const menu=ref<HTMLElement>()
 const editing=ref(-1)
 const name=ref("")
 const slots=computed(()=>r.value.presets.map((p,i)=>({i,favorite:!!p?.favorite}))
+  .filter(({i})=>r.value.presets[i] || i===r.value.slotIndex)
   .sort((a,b)=>Number(b.favorite)-Number(a.favorite)))
 const title=(i:number)=>i<0 ? t("未保存","Unsaved") : r.value.presets[i]?.name || t("编队 ","Squad ")+(i+1)
 
@@ -44,6 +45,11 @@ async function commit(i:number){
     menu.value?.querySelector<HTMLButtonElement>('[data-slot="'+i+'"]')?.focus()
   }
 }
+async function erase(i:number){
+  if(!await r.value.deleteSlot(i))return
+  await nextTick()
+  menu.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
+}
 async function create(){
   if(await r.value.newSlot())menu.value?.hidePopover()
 }
@@ -77,10 +83,14 @@ function step(event:KeyboardEvent){
             :title="t('重命名编队','Rename squad')" :disabled="r.savingSlot" @click="rename(i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
           </button>
+          <button class="deleteSlot" :title="t('删除编队','Delete squad')+' · '+title(i)"
+            :aria-label="t('删除编队','Delete squad')+' · '+title(i)" :disabled="r.savingSlot || !r.presets[i]" @click="erase(i)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+          </button>
         </template>
       </div>
     </div>
-    <button id="newSlot" :disabled="r.savingSlot||r.presets.length>=256" @click="create">＋ {{ t("新建编队","New squad") }}</button>
+    <button id="newSlot" :disabled="r.savingSlot||slots.length>=256" @click="create">＋ {{ t("新建编队","New squad") }}</button>
   </div>
 </template>
 <style scoped>
@@ -90,11 +100,12 @@ svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #squadChoices{position:fixed;inset:auto;margin:0;padding:5px;background:#161f29;color:white;border:1px solid #405363;border-radius:7px;box-shadow:0 8px 24px #0008}
 #squadChoices:popover-open{display:flex;flex-direction:column}
 .rows{overflow:auto;overscroll-behavior:contain}
-.choice{display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:4px}
+.choice{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;align-items:center;gap:4px}
 .choice button,#newSlot{font-size:13px;border:0;background:transparent;padding:8px;min-height:34px;text-align:left}
 .choice button:first-child{white-space:normal;overflow-wrap:anywhere}
-.choice button:last-child{display:grid;place-items:center;color:var(--soft)}
+.choice button:not(:first-child){display:grid;place-items:center;color:var(--soft)}
 .choice button:hover,.choice button[aria-current=true],#newSlot:hover{background:#243444;color:var(--mint)}
-#squadName{min-width:0;padding:6px;font-size:13px}
+.choice .deleteSlot:enabled:hover,.choice .deleteSlot:focus-visible{color:#ff9289;background:#39242b}
+#squadName{grid-column:span 2;min-width:0;padding:6px;font-size:13px}
 #newSlot{flex:none;color:var(--mint);border-top:1px solid var(--line);margin-top:4px}
 </style>

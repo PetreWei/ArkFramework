@@ -10,7 +10,11 @@ async page => {
     await page.locator('[data-slot="'+i+'"]').click()
     await page.waitForFunction(i=>document.querySelector("#squadSlot").value===String(i),i)
   }
-  await choose(1)
+  await slot.click()
+  await page.locator(".renameSlot").first().click()
+  await page.locator("#squadName").fill("Alpha")
+  await Promise.all([write(),page.locator("#squadName").press("Enter")])
+  await Promise.all([write(),page.locator("#newSlot").click()])
   const level = page.locator("#edit-level")
   await page.locator("#query").fill("char_222_bpipe")
   const [added]=await Promise.all([write(),page.locator('[data-id="char_222_bpipe"]').dblclick()])

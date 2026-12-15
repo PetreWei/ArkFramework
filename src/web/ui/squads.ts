@@ -94,7 +94,7 @@ export function connectSquad() {
   const previous=Number(sessionStorage.squadSlot)
   const matches=(p:Preset|null)=>p ? matchesSquad(p,members) : !members.length
   const index=Number.isInteger(previous) && previous>=0 && previous<squad.presets.length && matches(squad.presets[previous])
-    ? previous : squad.presets.findIndex(matches)
+    ? previous : squad.presets.findIndex(p=>p && matches(p))
   const unused=squad.presets.indexOf(null)
   activate(index>=0 ? index : unused>=0 ? unused : -1)
   squad.unsaved=index<0 && members.length>0
@@ -158,24 +158,49 @@ export async function renameSlot(index:number,name:string) {
   if((old?.name||"")===name)return true
   return writeSlot(index,{...(old??emptySlot()),name})
 }
-export async function newSlot() {
-  if(!catalog.current || squad.presets.length>=256 || !await canSwitch())return false
-  const index=squad.presets.length
-  if(!await writeSlot(index,emptySlot()))return false
+function resetLineup(index:number) {
   activate(index)
   squad.team=[]
   squad.builds={}
   save()
   roster()
+}
+export async function deleteSlot(index:number) {
+  if(squad.savingSlot || !squad.presets[index])return false
+  const active=index===squad.slotIndex
+  if(active && !await canSwitch())return false
+  const name=squad.presets[index]?.name || t("编队 ","Squad ")+(index+1)
+  if(!confirm(t("删除编队","Delete squad")+" · "+name+"?"))return false
+  if(!await writeSlot(index,null))return false
+  if(active){
+    squad.unsaved=false
+    const next=squad.presets.findIndex(p=>p!==null)
+    if(next<0 || !await selectSlot(next))resetLineup(next<0 ? 0 : -1)
+  }
   return true
 }
-async function writeSlot(index:number, next:Preset) {
+export async function newSlot() {
+  if(!catalog.current || !await canSwitch())return false
+  const free=squad.presets.findIndex((p,i)=>!p && i!==squad.slotIndex)
+  const index=free<0 ? squad.presets.length : free
+  if(!await writeSlot(index,emptySlot()))return false
+  resetLineup(index)
+  return true
+}
+async function writeSlot(index:number, next:Preset|null) {
   if (squad.savingSlot || index>=256) return false
   squad.savingSlot = true;
   roster();
   try {
+    const active=squad.slotIndex
+    const baseline=squad.presets[active]
     const saved = await saveSlot({slot:index + 1,
       expected:squad.presets[index] ?? null, squad:next});
+    const slots=Array.isArray(saved) ? saved : saved.slots
+    if(slots && active>=0 && index!==active && JSON.stringify(slots[active]??null)!==JSON.stringify(baseline??null)){
+      conflict=true
+      squad.unsaved=true
+    }
     if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
       squad.presets = saved.slots;
       if(writer || index===squad.slotIndex){conflict=true;squad.unsaved=true}
@@ -245,14 +270,18 @@ export function roster() {
       edited()
       roster()
     },
-    move, removeMember, selectSlot, newSlot, renameSlot, exportTeam, importTeam,
+    move, removeMember, selectSlot, newSlot, deleteSlot, renameSlot, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
     edit(id) { squad.editing = id; roster(); },
-    clear() {
-      if (!confirm(t("清空当前编队？", "Clear squad?"))) return;
-      squad.team = [];
-      edited();
-      roster();
+    async clear() {
+      if(!squad.team.length || squad.savingSlot)return
+      const index=squad.slotIndex
+      const preset=squad.presets[index]
+      const name=preset?.name || (index>=0 ? t("编队 ","Squad ")+(index+1) : t("未保存","Unsaved"))
+      if(!confirm(t("移除当前编队所有干员","Remove all operators from")+" · "+name+"?"))return
+      if(conflict)return flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."))
+      if(preset && !await writeSlot(index,{...preset,members:[]}))return
+      resetLineup(index)
     }
   });
 }

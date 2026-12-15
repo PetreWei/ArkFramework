@@ -5,7 +5,7 @@ import type {RuntimeSnapshot} from "./workspace"
 type Squad = RecordEntry["squad"]
 type Edit = {action:"start"; instance:string; members:string[]; stage:string; training:Member[]}
   | {action:"end"; instance:string}
-type SlotEdit = {slot:number; expected:Squad|null; squad:Squad}
+type SlotEdit = {slot:number; expected:Squad|null; squad:Squad|null}
 export const apiBase = "/api/v" + apiVersion + "/"
 const token = location.hash.slice(1) || sessionStorage.session;
 export const monitor=location.search==="?monitor=1"

@@ -31,10 +31,12 @@ def check(exe, root):
         request = root / "web-editor-request.json"
         reply = root / "web-editor-reply.json"
         while not stop.wait(.01):
-            if not request.exists():
+            try:
+                msg = json.loads(request.read_bytes())
+                request.unlink()
+            except (FileNotFoundError, PermissionError):
+                # Windows can still hold the file briefly after publication.
                 continue
-            msg = json.loads(request.read_bytes())
-            request.unlink()
             seen.append(msg["action"])
             if msg["action"] == "start":
                 continue  # lost reply after consumption
@@ -160,6 +162,15 @@ def check(exe, root):
         empty = dict(expanded, name="Blank", members=[])
         assert call("squads", dict(slot=7, expected=None, squad=empty)) == saved+[empty]
         assert call("squads") == saved+[empty]
+        call("squads", dict(slot=4, expected=None, squad=None), expect=400)
+        assert call("squads", dict(slot=6, expected=empty, squad=None)) == {
+            "error":"slot-conflict", "slots":saved+[empty]}
+        assert call("squads", dict(slot=6, expected=expanded, squad=None)) == winner+[None,empty]
+        assert call("squads", dict(slot=7, expected=empty, squad=None)) == winner
+        remaining = [winner[0], None, None, None, None]
+        assert call("squads", dict(slot=2, expected=squad, squad=None)) == remaining
+        assert call("squads") == remaining
+        assert call("squads", dict(slot=3, expected=squad, squad=None))["error"] == "slot-corrupt"
         assert seen == []
         with sqlite3.connect(database) as con:
             assert con.execute("pragma integrity_check").fetchone() == ("ok",)
@@ -226,7 +237,7 @@ def check(exe, root):
         proc = subprocess.Popen([exe, root, "180"], stdout=subprocess.PIPE, text=True)
         url = urlsplit(proc.stdout.readline().strip())
         assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
-        assert call("squads")[1] == squad
+        assert call("squads")[1] is None  # The deleted slot stays deleted.
         assert call("catalog") == catalog
         with sqlite3.connect(database) as con:
             con.execute("pragma user_version=99")

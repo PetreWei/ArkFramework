@@ -39,6 +39,7 @@ interface Roster {
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
   newSlot:()=>Promise<boolean>
+  deleteSlot:(index:number)=>Promise<boolean>
   renameSlot:(index:number,name:string)=>Promise<boolean>
   exportTeam:()=>void
   importTeam:(file:File)=>void
