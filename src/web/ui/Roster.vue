@@ -234,7 +234,7 @@ function readFile() {
 .teamBar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #clear:enabled:hover{color:var(--mint);border-color:currentColor}
 .library{container-type:inline-size;grid-area:operators;padding:0 14px 14px;min-width:0}
-.head h2{white-space:nowrap;gap:6px;font-size:15px}
+.library .head h2{white-space:nowrap;gap:6px;font-size:15px}
 .library .head small{color:var(--soft);font-weight:400}
 .head :is(button,input,select){height:34px;font-size:13px;min-width:0}
 .head button{padding:0 8px}

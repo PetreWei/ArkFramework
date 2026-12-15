@@ -826,6 +826,8 @@ button[aria-pressed="true"] {
 .wrap:has(.operation),body:has(.operation) header .wrap{width:96%;max-width:1920px}
 .operation .operationBar{flex:none;height:54px;flex-wrap:nowrap;justify-content:flex-end;gap:7px;padding:8px 12px;white-space:nowrap;overflow-x:auto}
 .lineup .operationBar h2:not(:has(+ #sortTeam)),.operationBar #sortTeam{margin-right:auto}
+.operationBar h2{font-size:20px;gap:9px}
+.operationBar h2::before{transform:none;height:1em}
 .operationBar button{height:34px}
 .operationBar button[aria-controls][aria-expanded=true]{color:var(--mint);border-color:var(--mint)}
 .operationBar button span[aria-hidden]{font-size:18px;line-height:0;vertical-align:-1px}
@@ -839,5 +841,5 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:960px){
   .operation .operationBar{gap:4px;padding-inline:6px}
   .operationBar button{padding-inline:6px}
-  .operationBar h2{font-size:14px;gap:6px}
+  .operationBar h2{font-size:17px;gap:6px}
 }

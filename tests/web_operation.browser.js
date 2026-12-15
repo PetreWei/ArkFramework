@@ -12,6 +12,10 @@ async page=>{
   await page.waitForFunction(()=>document.querySelectorAll("#slots .filled").length===12 && !document.querySelector("#newSlot").disabled)
   const checkHeaders=async()=>{
     const gaps=await page.evaluate(()=>{
+      const titles=[...document.querySelectorAll(".operationBar h2")]
+      const size=getComputedStyle(titles[0]).fontSize
+      if(parseFloat(size)<=16 || titles.some(title=>getComputedStyle(title).fontSize!==size ||
+        getComputedStyle(title,"::before").transform!=="none"))throw Error("Asymmetric operation titles")
       const box=s=>document.querySelector(s).getBoundingClientRect()
       return [box("#sortTeam").left-box(".lineup h2").right,box(".stage h2").left-box("#launch").right]
     })
