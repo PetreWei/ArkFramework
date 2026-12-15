@@ -1,6 +1,7 @@
 // Plugin lifecycle tests against real fixture DLLs.
 //
 // Usage: lifecycle_tests <fixture directory>
+//        lifecycle_tests --reload-check <trusted standalone plugin DLL>
 // The directory must contain fixture.dll, bad_abi.dll and the service
 // lifecycle fixtures; a scratch runtime root is created beneath it.
 #include <array>
@@ -964,6 +965,37 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
     ARK_CHECK(shutdowns(provider) == 1);
 }
 
+// Exercise the same asynchronous queue as the plugin manager without a game.
+// Only the explicitly supplied standalone plugin goes in the test directory.
+void check_plugin_reload(const fs::path& input) {
+    using State = ark::core::ReloadNotice::State;
+    const auto file = fs::canonical(input);
+    ARK_CHECK(file.extension() == L".dll");
+    const auto root = fs::current_path() / ("reload-check-" + std::to_string(GetCurrentProcessId()));
+    ARK_CHECK(fs::create_directory(root));
+    fs::create_directory(root / "plugins");
+    fs::copy_file(file, root / "plugins" / file.filename());
+    const auto name = file.filename().string();
+    const auto stem = file.stem().wstring();
+    PluginManager manager(root, true);
+    ARK_CHECK(manager.load_now(name));
+    manager.start();
+    for (unsigned cycle = 1; cycle <= 5; ++cycle) {
+        auto before = loaded_module(root, stem.c_str());
+        ARK_CHECK(before);
+        const auto previous = module_path(before);
+        ARK_CHECK(manager.request_ui_reload(name));
+        wait_until([&] { return manager.reload_notice().state != State::Pending; }, 5000);
+        const auto result = manager.reload_notice();
+        ARK_CHECK(result.serial == cycle && result.state == State::Succeeded);
+        ARK_CHECK(!GetModuleHandleW(previous.c_str()));
+        ARK_CHECK(loaded_module(root, stem.c_str()));
+    }
+    manager.stop();
+    ARK_CHECK(!loaded_module(root, stem.c_str()));
+    puts("PASS 5 queued plugin reloads with new shadow copies and final unload");
+}
+
 Environment make_environment(int argc, wchar_t** argv) {
     Environment env;
     env.fixtures = fs::absolute(argc > 1 ? argv[1] : L".");
@@ -1049,6 +1081,10 @@ void run_all(const Environment& env) {
 
 int wmain(int argc, wchar_t** argv) {
     try {
+        if (argc == 3 && std::wstring_view(argv[1]) == L"--reload-check") {
+            check_plugin_reload(argv[2]);
+            return 0;
+        }
         run_all(make_environment(argc, argv));
         puts("PASS real DLL lifecycle: drains, scoped external service leases, frame leases, "
              "shadow rebuild, ABI rejection, 25 reload cycles, dependency "

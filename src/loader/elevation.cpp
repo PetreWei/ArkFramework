@@ -21,12 +21,13 @@ bool is_elevated() {
            elevation.TokenIsElevated;
 }
 
-bool relaunch_elevated(DWORD& error) {
+bool relaunch_elevated(DWORD& error, const wchar_t* arguments) {
     const std::wstring executable = module_path(nullptr);
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);
     info.lpVerb = L"runas";
     info.lpFile = executable.c_str();
+    info.lpParameters = arguments;
     info.nShow = SW_SHOWNORMAL;
     if (ShellExecuteExW(&info)) {
         return true;

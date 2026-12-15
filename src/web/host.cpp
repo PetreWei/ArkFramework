@@ -4,6 +4,7 @@
 
 // Windows types must be available before the BCrypt declarations.
 #include <bcrypt.h>
+#include "../loader/scoped_handle.h"
 
 #include <atomic>
 #include <chrono>
@@ -100,7 +101,8 @@ void cached(const Request& req, Response& res, const std::string& body, const ch
 constexpr auto json = "application/json; charset=utf-8";
 } // namespace
 
-int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
+static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
+                      HANDLE activation) {
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -300,9 +302,18 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
         if (!server.is_running() || !open(origin + "/#" + key)) {
             code = 3;
         }
-        while (!code && !stopping &&
-               Clock::now() - Clock::time_point(Clock::duration(last.load())) <
-                   std::chrono::seconds(idleSeconds)) {
+        // A launch burst while loading the catalog is covered by the initial open.
+        auto lastOpen = Clock::now();
+        while (!code && !stopping) {
+            if (activation && WaitForSingleObject(activation, 0) == WAIT_OBJECT_0) {
+                touch();
+                if (Clock::now() - lastOpen >= 1500ms) {
+                    open(origin + "/#" + key);
+                    lastOpen = Clock::now();
+                }
+            }
+            if (Clock::now() - Clock::time_point(Clock::duration(last.load())) >=
+                std::chrono::seconds(idleSeconds)) break;
             std::this_thread::sleep_for(100ms);
         }
     } catch (...) {
@@ -312,5 +323,18 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
     server.stop();
     listener.join();
     return code;
+}
+
+int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
+    return serve_impl(root, open, idleSeconds, nullptr);
+}
+
+int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName) {
+    // The kernel owns the lifetime. No stale PID file, port or token survives a crash.
+    loader::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
+    const auto error = GetLastError();
+    if (!activation.valid()) return 5;
+    if (error == ERROR_ALREADY_EXISTS) return SetEvent(activation.get()) ? 0 : 5;
+    return serve_impl(root, open, 60, activation.get());
 }
 } // namespace ark::web

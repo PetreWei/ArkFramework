@@ -1,3 +1,4 @@
+document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 const $ = (id) => document.getElementById(id),
   esc = (v) => String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 function flash(msg) {

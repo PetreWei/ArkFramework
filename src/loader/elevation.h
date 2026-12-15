@@ -9,6 +9,6 @@ bool is_elevated();
 
 // Starts this executable again through the UAC "runas" verb. Returns true when the elevated
 // instance was started; otherwise stores the Windows error in `error`.
-bool relaunch_elevated(DWORD& error);
+bool relaunch_elevated(DWORD& error, const wchar_t* arguments = nullptr);
 
 } // namespace ark::loader

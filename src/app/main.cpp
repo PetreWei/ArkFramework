@@ -96,6 +96,23 @@ DWORD ensure_status_console() {
     return GetLastError();
 }
 
+bool open_browser(const std::string& url) {
+    // Match only this listener's tab. Never put the session key in a title.
+    const auto start = url.find_last_of(':') + 1;
+    const auto port = url.substr(start, url.find('/', start) - start);
+    const std::wstring marker = L"ArkFramework · Web " + std::wstring(port.begin(), port.end()) + L" · ";
+    for (HWND w = GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
+        wchar_t title[256]{};
+        if (!IsWindowVisible(w) || !GetWindowTextW(w, title, 256) ||
+            !std::wstring_view(title).starts_with(marker)) continue;
+        if (IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
+        if (!SetForegroundWindow(w)) FlashWindow(w, TRUE);
+        return true;
+    }
+    return reinterpret_cast<INT_PTR>(ShellExecuteA(
+               nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+}
+
 int run(bool check) {
     const auto root = runtime_directory();
     for (auto file :
@@ -142,7 +159,7 @@ int run(bool check) {
             return notice(L"ArkFramework 已在运行，请查看任务栏或从鹰角启动器开始游戏。", 0);
         }
         DWORD error = 0;
-        if (relaunch_elevated(error)) {
+        if (relaunch_elevated(error, L"--desktop")) {
             return 0;
         }
         return notice(L"未启动加载器。Windows 错误 " + std::to_wstring(error), 3);
@@ -165,7 +182,7 @@ int run(bool check) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     const bool check = args && !wcscmp(args, L"--check");
     try {
-        if (args && !wcscmp(args, L"--web")) {
+        if (!args || !*args || !wcscmp(args, L"--web")) {
             auto root = runtime_directory();
             if (!fs::is_regular_file(root / L"resource-index.tsv")) {
                 auto dev = loader_directory().parent_path().parent_path().parent_path();
@@ -174,10 +191,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
                     root = dev / L".tools/live-workspace";
                 }
             }
-            auto result = ark::web::serve(root, [](const std::string& url) {
-                return reinterpret_cast<INT_PTR>(ShellExecuteA(
-                           nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
-            });
+            auto result = ark::web::serve_single(root, open_browser);
             return result ? notice(L"无法启动本地服务或默认浏览器。", result) : 0;
         }
         if (args && !wcscmp(args, L"--check-console")) {
@@ -194,7 +208,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
             DWORD pid = 0;
             return GetConsoleProcessList(&pid, 1) ? 0 : 5;
         }
-        if (args && *args && !check) {
+        if (!check && wcscmp(args, L"--desktop")) {
             return 1;
         }
         return run(check);
