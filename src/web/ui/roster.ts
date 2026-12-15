@@ -4,7 +4,7 @@ import type {SquadInfo} from "./metrics"
 import { computed, reactive, shallowRef } from "vue"
 
 type Gate = [number,number]
-export interface Operator { id:string; name:string; category:string; code:string; rarity:number }
+export interface Operator { id:string; name:string; category:string; code:string; rarity:number; badgeName?:string }
 export interface Training {
   levels:number[]
   skills:{name?:string;icon?:string;gate:Gate; ranks:Gate[]}[]

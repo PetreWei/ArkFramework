@@ -8,6 +8,10 @@ const m = computed(() => r.value.member!)
 const op = computed(() => r.value.training[m.value.id])
 const skill=computed(()=>op.value.skills[m.value.skill-1])
 const mod=computed(()=>op.value.modules.find(x=>x.id===m.value.module))
+const original=computed(()=>{
+  const badge=r.value.ops.find(o=>o.id===m.value.id)?.badgeName
+  return badge ? equipmentLabel(t("ORIGINAL","Original"),badge) : ""
+})
 const limits = computed(() => r.value.limits!)
 function equipmentLabel(code:string,name?:string) {
   return name && name!==code ? code+" · "+name : code
@@ -43,7 +47,7 @@ function change(e:Event) {
       <label>{{ t("潜能","Potential") }}
         <select id="edit-potential" :value="m.potential"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select>
       </label>
-      <div v-if="limits.cap || op.modules.length" class="equipmentRow">
+      <div v-if="limits.cap || op.modules.length || original" class="equipmentRow">
         <label v-if="limits.cap">{{ t("技能","Skill") }}
           <span class="equipment"><SkillBadge :id="m.id"/>
             <select id="edit-skill" :title='m.skill ? equipmentLabel("S"+m.skill,skill?.name) : ""' :value="m.skill">
@@ -54,10 +58,12 @@ function change(e:Event) {
         <select v-if="limits.cap" :aria-label="t('技能等级','Skill rank')" id="edit-skillLevel" :value="m.skillLevel" :disabled="limits.cap===1">
           <option v-for="n in limits.cap" :key="n" :value="n">{{ n > 7 ? "M"+(n-7) : n }}</option>
         </select>
-        <label v-if="op.modules.length">{{ t("模组","Module") }}
-          <span class="equipment"><ModuleBadge :id="m.id"/>
-            <select id="edit-module" :title='equipmentLabel(mod?.code || "",mod?.name)' :value="m.module">
-              <option value="">{{ t("无","None") }}</option>
+        <label v-if="op.modules.length || original" :class="{unranked:!limits.max}">{{ t("模组","Module") }}
+          <span class="equipment">
+            <img v-if="original && !m.module" class="originalBadge" src="./original-module.png" alt="">
+            <ModuleBadge v-else :id="m.id"/>
+            <select id="edit-module" :title="mod ? equipmentLabel(mod.code,mod.name) : original" :value="m.module" :disabled="!op.modules.length">
+              <option value="">{{ original || t("无","None") }}</option>
               <option v-for="x in op.modules" :key="x.id" :value="x.id" :disabled="!!gate(x)">{{ equipmentLabel(x.code,x.name) }}{{ gate(x) }}</option>
             </select>
           </span>
@@ -75,6 +81,9 @@ function change(e:Event) {
 #training:not([hidden]){grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));padding:9px 12px;gap:8px}
 .equipmentRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.12fr) 48px;gap:inherit;align-items:end}
 .equipmentRow:not(:has(#edit-module)){grid-template-columns:minmax(0,1fr) 56px}
+.unranked{grid-column:span 2}
+.originalBadge{width:28px;height:28px;object-fit:contain}
+#training #edit-module:disabled{opacity:1;appearance:none}
 .equipment{display:flex;align-items:center;gap:5px;margin-top:4px}
 #training .equipmentRow select{font-size:12px;padding-inline:5px 1px}
 #training .equipment select{margin-top:0}

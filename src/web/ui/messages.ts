@@ -1,5 +1,7 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "ORIGINAL":["ORIGINAL","ORIGINAL","ORIGINAL"],
+  "证章":["證章","の記章","의 배지"],
   "时间轴":["時間軸","タイムライン","타임라인"],
   "实装时间":["實裝時間","実装日","출시일"],
   "内部编号":["內部編號","内部ID","내부 ID"],

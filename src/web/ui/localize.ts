@@ -47,7 +47,13 @@ export async function localize(code:string,persist=false) {
     area:s.zone?label("areas",s.zone,s.area||""):s.area
   }))
   if(id)catalog.current=catalog.stages.find(s=>s.id===id)
-  catalog.ops=source.ops.map(o=>({...o,name:label("ops",o.id,o.name,o.code||o.id)}))
+  catalog.ops=source.ops.map(o=>{
+    const name=label("ops",o.id,o.name,o.code||o.id)
+    if(o.rarity<4)return {...o,name}
+    const badgeId=o.id.replace(/^char_\d+_/,"uniequip_001_")
+    const badgeName=local.modules?.[badgeId] || name+t("证章","'s Badge")
+    return {...o,name,badgeName}
+  })
   catalog.training=Object.fromEntries(Object.entries(source.training).map(([id,op])=>[id,{
     ...op,skills:op.skills.map((skill,i)=>({...skill,name:label("skills",id+"/"+(i+1),"","S"+(i+1)),icon:local.icons?.[id+"/"+(i+1)]})),
     branchId:local.branchIds?.[id],

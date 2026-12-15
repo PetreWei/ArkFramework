@@ -67,7 +67,7 @@ async page=>{
   if(String(await order())!==String(initial))throw Error("Drag did not restore squad")
   const original=await el("#edit-module").inputValue()
   await el("#edit-module").selectOption("")
-  if(await el("#edit-module option:checked").innerText()!=="None" || await el("#training .moduleBadge").count())throw Error("Stale module")
+  if(!await el("#training .originalBadge").isVisible() || await el("#training .moduleBadge").count())throw Error("Stale module")
   await el("#edit-module").selectOption(original)
   await el("#training .moduleBadge").waitFor()
   await el("#edit-elite").selectOption("0")
