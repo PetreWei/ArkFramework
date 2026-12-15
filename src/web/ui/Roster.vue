@@ -15,12 +15,24 @@ const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true})
 const file = ref<HTMLInputElement>(), cards = ref<HTMLElement>()
 const drag = ref(""), over = ref(-1)
 const note = ref({name:"",tags:"",notes:"",favorite:false})
-const filter = ref("")
+const renaming=ref(false)
+const squadName=ref<HTMLInputElement>()
+watch(renaming, active=>{
+  if(active) squadName.value?.select()
+  else note.value.name=current.value?.name||""
+},{flush:"post"})
 const current = computed(()=>r.value.presets[r.value.slotIndex])
-watch(current, p=>{note.value={name:p?.name||"",tags:p?.tags||"",notes:p?.notes||"",favorite:!!p?.favorite}}, {immediate:true})
-const choices = computed(()=>r.value.presets.map((p,i)=>({p,i})).filter(({p,i}) =>
-  i===r.value.slotIndex || !filter.value || [p?.name,p?.label,p?.tags,p?.notes,p?.stage,...(p?.members||[]).map(m=>nameOf(m.id))]
-    .join(" ").toLowerCase().includes(filter.value.toLowerCase())).sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
+watch(current, p=>{
+  renaming.value=false
+  note.value={name:p?.name||"",tags:p?.tags||"",notes:p?.notes||"",favorite:!!p?.favorite}
+}, {immediate:true})
+const choices = computed(()=>r.value.presets.map((p,i)=>({p,i}))
+  .sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
+function sortSquad(event:Event) {
+  const select=event.target as HTMLSelectElement
+  r.value.sortTeam(select.value==="release"?byRelease:internalOrder)
+  select.value=""
+}
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,el.hasAttribute("data-bust")) }
 }
@@ -91,37 +103,26 @@ function readFile() {
     <div class="head teamBar">
       <h2>{{ t("编队","Squad") }}</h2>
       <template v-if="r.presets.length">
-      <select id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
+      <input v-if="renaming" id="squadName" ref="squadName" v-model.trim="note.name" maxlength="48" :aria-label="t('名称','Name')"
+        :placeholder="t('编队 ','Squad ')+(r.slotIndex+1)" @keydown.esc="renaming=false"
+        @keydown.enter.prevent="r.storeTeam(note)">
+      <select v-else id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
         <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
       </select>
-      <button id="newSlot" :aria-label="t('新槽位','New slot')" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋</button>
+      <button id="renameSlot" :aria-pressed="renaming" :aria-label="t('重命名编队','Rename squad')" :title="t('重命名编队','Rename squad')" @click="renaming=!renaming">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
+      </button>
+      <button id="newSlot" :aria-label="t('新槽位','New slot')" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam(renaming?note:{...note,name:''},true)">＋</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
       </template>
-      <button id="teamMenu" popovertarget="teamOptions" :title="t('排序','Sort')+' · '+t('编队','Squad')" :aria-label="t('排序','Sort')+' · '+t('编队','Squad')">⋯</button>
+      <select id="sortTeam" :aria-label="t('排序','Sort')" :disabled="r.team.length<2" @change="sortSquad">
+        <option value="" disabled selected>{{ t("排序","Sort") }}</option>
+        <option value="release">{{ t("实装时间","Release date") }} ↓</option>
+        <option value="id">{{ t("内部编号","Internal ID") }} ↑</option>
+      </select>
       <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
       <button class="collapse" :aria-label="t('编队','Squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
-    </div>
-    <div id="teamOptions" popover="auto">
-      <strong>{{ t("排序","Sort") }}</strong>
-      <div>
-      <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam(byRelease)">{{ t("实装时间","Release date") }} ↓</button>
-      <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeamId" :disabled="r.team.length<2" @click="r.sortTeam(internalOrder)">{{ t("内部编号","Internal ID") }} ↑</button>
-      </div>
-    <div class="flex">
-      <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
-      <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
-      <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
-    </div>
-    <BattleControls/>
-      <p>{{ t('拖拽调整顺序','Drag to reorder') }}</p>
-      <div v-if="r.presets.length" class="slotFields">
-        <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
-        <input v-for="key in (['name','tags','notes'] as const)" :key="key" :maxlength="key==='notes'?200:48"
-          :aria-label="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" :placeholder="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" v-model.trim="note[key]">
-        <label><input type="checkbox" v-model="note.favorite">{{ t("收藏","Star") }}</label>
-        <button :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" popovertarget="teamOptions" popovertargetaction="hide" @click="r.storeTeam(note,true)">{{ t("另存为新编队","Save as new squad") }}</button>
-      </div>
     </div>
     <div v-show="showTeam">
     <div class="slots" id="slots">
@@ -142,6 +143,12 @@ function readFile() {
       </div>
     </div>
     <Training/>
+    <div class="teamActions">
+      <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
+      <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
+      <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
+      <BattleControls/>
+    </div>
     </div>
   </section>
   <section class="library">
@@ -199,16 +206,14 @@ function readFile() {
   </section>
   </div>
 </template>
-<style>
-</style>
 <style scoped>
-#teamOptions{width:min(380px,90vw);padding:16px;color:white;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 36px #0009}
-#teamOptions::backdrop{background:#0005}
-#teamOptions div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-#teamOptions p{color:var(--soft);font-size:13px}
-.slotFields{border-top:1px solid var(--line);padding-top:12px}
-.slotFields input:not([type=checkbox]){width:100%}
-.slotFields button{margin-left:auto}
+.teamActions{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}
+.teamActions :deep(button){font-size:13px;padding:7px 9px}
+.teamActions :deep(#battle){display:contents}
+.teamActions :deep(#battle button:first-of-type){margin-left:auto}
+.teamActions :deep(#battle small){order:1;flex-basis:100%;text-align:right}
+#renameSlot{display:grid;place-items:center}
+#sortTeam{width:86px;padding-inline:9px 2px}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
@@ -219,11 +224,11 @@ function readFile() {
 .head :is(button,input,select){height:34px;font-size:13px;min-width:0}
 .head button{padding:0 8px}
 .head select{padding-right:25px}
-#query,#squadSlot{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
+#query,#squadSlot,#squadName{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
 #operatorSort{max-width:138px}
 .controls{gap:4px;white-space:nowrap;font-size:12px}
 .controls button{min-width:27px}
-#teamMenu{margin-left:auto;font-size:18px}
+
 .quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .chips button,.chips button[aria-pressed=true],.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
