@@ -115,7 +115,7 @@ function readFile() {
   <div class="squadGrid">
   <section class="lineup">
     <div class="head teamBar">
-      <h2>{{ t("编队","Squad") }} <small id="total" aria-live="polite">{{ r.team.length }}/12</small></h2>
+      <h2>{{ t("编队","Squad") }}</h2>
       <template v-if="r.presets.length">
       <select id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
         <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
@@ -282,7 +282,6 @@ function readFile() {
 .loadout :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:22px;flex:none}
 .loadout :deep(.moduleBadge){width:min(48%,32px);height:24px;aspect-ratio:auto}
 #slots .slot>img{max-height:clamp(56px,10vh,108px)}
-#total{font:600 13px monospace;color:var(--mint)}
 .collapse{color:var(--mint)}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
