@@ -51,11 +51,9 @@ function change(e:Event) {
             </select>
           </span>
         </label>
-        <label v-if="limits.cap">{{ t("技能等级","Skill rank") }}
-          <select id="edit-skillLevel" :value="m.skillLevel" :disabled="limits.cap===1">
-            <option v-for="n in limits.cap" :key="n" :value="n">{{ n>7?t("专精 ","M")+(n-7):n }}</option>
-          </select>
-        </label>
+        <select v-if="limits.cap" :aria-label="t('技能等级','Skill rank')" id="edit-skillLevel" :value="m.skillLevel" :disabled="limits.cap===1">
+          <option v-for="n in limits.cap" :key="n" :value="n">{{ n > 7 ? "M"+(n-7) : n }}</option>
+        </select>
         <label v-if="op.modules.length">{{ t("模组","Module") }}
           <span class="equipment"><ModuleBadge :id="m.id"/>
             <select id="edit-module" :title='equipmentLabel(mod?.code || "",mod?.name)' :value="m.module">
@@ -64,11 +62,9 @@ function change(e:Event) {
             </select>
           </span>
         </label>
-        <label v-if="limits.max">{{ t("模组等级","Module rank") }}
-          <select id="edit-moduleLevel" :value="m.moduleLevel" :disabled="limits.max===1">
-            <option v-for="n in limits.max" :key="n" :value="n">{{ n }}</option>
-          </select>
-        </label>
+        <select v-if="limits.max" :aria-label="t('模组等级','Module rank')" id="edit-moduleLevel" :value="m.moduleLevel" :disabled="limits.max===1">
+          <option v-for="n in limits.max" :key="n" :value="n">{{ n }}</option>
+        </select>
       </div>
     </div>
   </template>
@@ -77,10 +73,10 @@ function change(e:Event) {
 <style scoped>
 #training #edit-id{font-weight:600}
 #training:not([hidden]){grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));padding:9px 12px;gap:8px}
-.equipmentRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 60px minmax(0,1.12fr) 76px;gap:inherit;align-items:end}
-.equipmentRow:not(:has(#edit-module)){grid-template-columns:minmax(0,1fr) 84px}
+.equipmentRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.12fr) 48px;gap:inherit;align-items:end}
+.equipmentRow:not(:has(#edit-module)){grid-template-columns:minmax(0,1fr) 56px}
 .equipment{display:flex;align-items:center;gap:5px;margin-top:4px}
-#training .equipmentRow select{padding-inline:5px 1px}
+#training .equipmentRow select{font-size:12px;padding-inline:5px 1px}
 #training .equipment select{margin-top:0}
 .equipment :deep(.skillBadge),.equipment :deep(.moduleBadge){position:relative;inset:auto;width:28px;flex:none}
 .equipment :deep(.moduleBadge){width:32px;height:28px;aspect-ratio:auto}
@@ -90,6 +86,6 @@ function change(e:Event) {
 }
 @media(max-width:520px){
  #training:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
- .equipmentRow{grid-template-columns:minmax(0,1fr) 84px}
+ .equipmentRow{grid-template-columns:minmax(0,1fr) 56px}
 }
 </style>

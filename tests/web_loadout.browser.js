@@ -38,6 +38,13 @@ async page=>{
   const tops=await el("#edit-id,#edit-elite,#edit-level,#edit-potential").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top))
   if(tops.length!==4 || Math.max(...tops)-Math.min(...tops)>1)throw Error("Split operator row")
   if(await el(".filled .classBadge").count()!==await el(".slot.filled").count())throw Error("Missing class")
+  for(const lang of ["zh-CN","zh-TW","ja","ko","en"]){
+    await el("#lang").selectOption(lang)
+    await page.waitForFunction(code=>document.documentElement.lang===code,lang)
+    const mastery=await el("#edit-skillLevel option").allTextContents()
+    if(mastery.slice(-3).join()!=="M1,M2,M3")throw Error("Mastery labels in "+lang)
+    if(await el(".equipmentRow > select[aria-label]").count()!==2)throw Error("Rank controls in "+lang)
+  }
   const original=await el("#edit-module").inputValue()
   await el("#edit-module").selectOption("")
   if(await el("#edit-module option:checked").innerText()!=="None" || await el("#training .moduleBadge").count())throw Error("Stale module")
