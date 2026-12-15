@@ -6,7 +6,7 @@ async page=>{
   const quest=page.locator("#quest")
   const active=async id=>{
     await page.waitForFunction(value=>document.querySelector("#quest")?.value===value,id)
-    return page.locator(".pick").innerText()
+    return page.locator("#quest option:checked").textContent()
   }
   await page.locator("#stageTab").click()
   await page.locator("#categories").selectOption("INTERMEZZI")
@@ -73,11 +73,14 @@ async page=>{
   if(!(await squadPicker.innerText()).includes("Test 88"))throw Error("Empty squad lost after reload")
   await page.locator("#stageTab").click()
   const query=page.waitForRequest(r=>r.url().includes("history?stage=main_00-01"))
-  const header=await page.locator(".stageTitle").boundingBox()
-  const records=await page.locator("#stageRecords").boundingBox()
-  const picker=await page.locator("#picker").boundingBox()
-  if(header.y+header.height>picker.y+1 || Math.abs(header.x+header.width-records.x-records.width)>2)
-    throw Error("Stage header order or history placement")
+  if(await page.locator(".stageTitle,#stageSort").count())throw Error("Obsolete stage controls")
+  if(await page.locator("#toggleResults").innerText() || !await page.locator("#toggleResults svg").count())throw Error("Search icon")
+  if(await page.locator("#facets #stageRecords,#facets #battle").count()!==2)throw Error("Stage actions outside filters")
+  if(!await quest.evaluate(q=>{
+    const [prev,next]=q.parentElement.querySelectorAll("button")
+    return q.getBoundingClientRect().right<=prev.getBoundingClientRect().left &&
+      prev.getBoundingClientRect().right<=next.getBoundingClientRect().left+1
+  }))throw Error("Arrow placement")
   await page.locator("#stageRecords").click()
   await query
   await button("0-1 × 显示全部").click()
@@ -93,6 +96,10 @@ async page=>{
     await page.setViewportSize({width,height})
     const box=await quest.boundingBox()
     if(!box || box.x<0 || box.x+box.width>width || box.width<100)throw Error("Stage layout "+width)
+    if(width>=1100){
+      const records=await page.locator("#stageRecords").boundingBox()
+      if(!records || Math.abs(records.y-box.y)>1)throw Error("Stage actions wrapped "+width)
+    }
     sizes.push([width,Math.round(box.width)])
   }
   await page.locator("#lang").selectOption("zh-CN")

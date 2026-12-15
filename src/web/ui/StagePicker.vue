@@ -3,7 +3,7 @@ import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from
 import { searchStages, type StageView } from "./stages"
 const { view } = defineProps<{view: StageView}>()
 import {t} from "./i18n"
-import {preferences} from "./stores"
+import {byStageId} from "./rules"
 const f = reactive({...view.filters})
 const open = ref(false), limit = ref(60)
 const input = ref<HTMLInputElement>(), toggle = ref<HTMLButtonElement>(), results = ref<HTMLElement>()
@@ -23,16 +23,7 @@ const areas = computed(() => {
 })
 const variants = computed(() => [...new Set(view.catalog.map(s => s.difficulty))])
 const hasRules = computed(() => view.catalog.some(s => s.preset !== undefined))
-const sort=ref(sessionStorage.stageOrder || "code")
-watch(sort,v=>sessionStorage.stageOrder=v)
-const rows = computed(() => {
-  const items=searchStages({...view,starred}, f)
-  const order=new Intl.Collator(preferences.locale,{numeric:true})
-  if(sort.value==="name") items.sort((a,b)=>order.compare(a.name,b.name))
-  if(sort.value==="desc") items.sort((a,b)=>order.compare(b.code,a.code))
-  if(sort.value==="recent")items.sort((a,b)=>(view.recent.indexOf(a.id)+1||Infinity)-(view.recent.indexOf(b.id)+1||Infinity))
-  return items
-})
+const rows = computed(()=>searchStages({...view,starred},f))
 const family=(s:typeof view.current)=>[s.category,s.zone,s.code,s.name].join("/")
 const quests=computed(()=>{
   const distinct=new Map<string,typeof view.current>()
@@ -40,7 +31,7 @@ const quests=computed(()=>{
     const key=family(s),old=distinct.get(key)
     if(!old || s.id===view.current.id || (old.id!==view.current.id && s.difficulty===view.current.difficulty))distinct.set(key,s)
   }
-  return Array.from(distinct.values())
+  return Array.from(distinct.values()).sort(byStageId)
 })
 const modes=computed(()=>view.catalog.filter(s=>family(s)===family(view.current)))
 watch(f, () => {
@@ -98,7 +89,7 @@ function close(e:KeyboardEvent) {
   }
 }
 function first(e:KeyboardEvent) {
-  if (!e.isComposing && rows.value.length) view.select(searchStages({...view,starred},f)[0].id)
+  if (!e.isComposing && rows.value.length) view.select(rows.value[0].id)
 }
 </script>
 <template>
@@ -110,22 +101,22 @@ function first(e:KeyboardEvent) {
           <option v-for="c in counts" :key="c.id" :value="c.id">{{ c.title }}</option>
         </select>
       </label>
-      <label v-if="areas.length">{{ t("章节与活动","Chapter / event") }}
-        <select id="area" v-model="f.zone" :aria-label="t('全部章节与活动','All chapters and events')" @change="f.followStage=false;f.keywords=''">
+      <label>{{ t("章节与活动","Chapter / event") }}
+        <select id="area" :disabled="!areas.length" v-model="f.zone" :aria-label="t('全部章节与活动','All chapters and events')" @change="f.followStage=false;f.keywords=''">
           <option value="">{{ t("全部章节与活动","All chapters and events") }}</option>
           <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
         </select>
       </label>
-      <div class="questNav">{{ t("关卡","Stage") }}
+      <div class="questNav">{{ t("关卡","Operation") }}
         <span>
-          <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s" :aria-label="i?t('下一关','Next stage'):t('上一关','Previous stage')"
-            :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><path :d="i?'M7 4L13 10L7 16':'M13 4L7 10L13 16'"/></svg>
-          </button>
           <select id="quest" :title="selected?view.current.name:undefined" :aria-label="t('选择关卡','Select stage')" :value="selected" @change="choose(($event.target as HTMLSelectElement).value)">
             <option v-if="!selected" value="" disabled>{{ quests.length ? t('选择关卡','Select stage')+' · '+quests.length : t('无匹配','No matches') }}</option>
             <option v-for="s in quests" :key="s.id" :value="s.id">{{ s.code }} · {{ s.name }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
           </select>
+          <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s" :aria-label="i?t('下一关','Next stage'):t('上一关','Previous stage')"
+            :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'" :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''" @click="s && choose(s.id)">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path :d="i?'M7 4L13 10L7 16':'M13 4L7 10L13 16'"/></svg>
+          </button>
         </span>
       </div>
       <label>{{ t("难度","Difficulty") }}
@@ -133,21 +124,19 @@ function first(e:KeyboardEvent) {
           <option v-for="s in modes" :value="s.id" :key="s.id">{{ s.difficulty }}</option>
         </select>
       </label>
-      <label>{{ t("排序","Sort") }}
-        <select v-model="sort" id="stageSort">
-          <option value="code">{{ t("编号升序","Code ↑") }}</option>
-          <option value="desc">{{ t("编号降序","Code ↓") }}</option>
-          <option value="name">{{ t("名称","Name") }}</option>
-          <option value="recent">{{ t("最近选择","Recent") }}</option>
-        </select>
-      </label>
-      <button class="favorite" :aria-pressed="starred.has(view.current.id)" :title="t('收藏当前关卡','Bookmark stage')" @click="mark(view.current.id)">
-        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
-      </button>
-      <button id="toggleResults" :class="{activeFilter:f.variant||f.restriction||f.scope||open}" ref="toggle" aria-controls="matches" :aria-expanded="open"
-        @click="open=!open;if(open)nextTick(()=>input?.focus())" :title="t('搜索关卡','Search stages')+' · Ctrl K'">
-        <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L17 17"/></svg>{{ t("搜索","Search") }}
-      </button>
+      <div class="stageActions">
+        <div class="stageTools">
+          <button class="favorite" :aria-pressed="starred.has(view.current.id)" :title="t('收藏当前关卡','Bookmark stage')" @click="mark(view.current.id)">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
+          </button>
+          <button id="toggleResults" :aria-label="t('搜索关卡','Search stages')" :class="{activeFilter:f.variant||f.restriction||f.scope||open}" ref="toggle" aria-controls="matches" :aria-expanded="open"
+            @click="open=!open;if(open)nextTick(()=>input?.focus())" :title="t('搜索关卡','Search stages')+' · Ctrl K'">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L17 17"/></svg>
+          </button>
+          <slot/>
+        </div>
+        <slot name="battle"/>
+      </div>
     </div>
     <div id="matches" v-show="open">
       <div class="filters">
@@ -185,7 +174,7 @@ function first(e:KeyboardEvent) {
   </div>
 </template>
 <style scoped>
-#facets {display:grid;grid-template-columns:minmax(120px,1fr) minmax(145px,1.45fr) minmax(225px,2fr) minmax(104px,.84fr) minmax(104px,.85fr) auto auto;align-items:end;gap:10px}
+#facets {display:grid;grid-template-columns:minmax(115px,1fr) minmax(130px,1.35fr) minmax(226px,2.2fr) minmax(100px,.78fr) auto;align-items:end;gap:8px;padding-top:12px}
 #facets label,.questNav{display:grid;min-width:0;gap:6px;font-size:12px;color:var(--soft);font-weight:550}
 #facets select,#facets button{width:100%;height:39px;font-size:14px;background:#17212b;border:1px solid #35434e;border-radius:5px;min-width:0}
 #facets button{display:flex;align-items:center;justify-content:center;gap:5px}
@@ -193,12 +182,25 @@ function first(e:KeyboardEvent) {
 .questNav span,.filters{display:flex;gap:5px}
 #facets .questNav button{width:36px;flex:none;padding:0}
 #facets #quest{color:var(--mint);font-weight:650;flex:1}
-.questNav button:nth-child(2){order:2}
+.stageActions,.stageTools{display:flex;align-items:center;gap:6px}
+#facets .stageTools>button{width:36px;padding:0}
+#facets .questNav button:first-of-type{border-radius:5px 0 0 5px}
+#facets .questNav button:last-child{margin-left:-6px;border-radius:0 5px 5px 0}
+#facets .questNav button:is(:hover,:focus-visible){z-index:1}
 #picker svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #picker [aria-pressed=true] svg{fill:currentColor;color:var(--mint)}
 #facets .activeFilter{color:var(--mint);border-color:#406f70}
 .filters{flex-wrap:wrap;margin-top:12px}
 #search{min-width:0;flex:1 1 220px}
-@media(max-width:1100px){#facets{grid-template-columns:1fr 1fr minmax(100px,.6fr) minmax(120px,.8fr)}.questNav{grid-column:3/-1;grid-row:1}#facets label:nth-child(2){grid-column:2}}
-@media(max-width:700px){#facets{grid-template-columns:1fr 1fr}.questNav{grid-area:2/1/3/-1}}
+@media(max-width:1080px){
+  #facets{grid-template-columns:1fr 1.2fr 2fr}
+  .stageActions{grid-column:2/-1;justify-content:flex-end}
+}
+@media(max-width:700px){
+  #facets{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .questNav{grid-column:1/-1}
+  .stageActions{display:contents}
+  .stageTools{justify-self:end}
+  #facets :deep(#battle){grid-column:1/-1}
+}
 </style>

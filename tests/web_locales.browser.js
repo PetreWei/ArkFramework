@@ -12,13 +12,13 @@ async page=>{
   await el("#search").press("Enter")
   for(const [code,stage,op] of [["zh-TW","坍塌","風笛"],["ja","崩落","バグパイプ"],["ko","붕괴","백파이프"],["en","Collapse","Bagpipe"],["zh-CN","坍塌","风笛"]]){
     await el("#lang").selectOption(code)
-    await page.waitForFunction(([code,stage])=>document.documentElement.lang===code&&document.querySelector(".pick")?.innerText.includes(stage),[code,stage])
+    await page.waitForFunction(([code,stage])=>document.documentElement.lang===code&&document.querySelector("#quest option:checked")?.textContent.includes(stage),[code,stage])
     if(code==="en"){
       await page.reload()
       await el("#quest").waitFor()
       if(await el("#lang").inputValue()!==code)throw Error("Language lost on refresh")
     }
-    result[code]=await el(".pick").innerText()
+    result[code]=await el("#quest option:checked").textContent()
     for(const tab of ["stage","team","history","live","system"]){
       await el("#"+tab+"Tab").click()
       if(tab==="team"){

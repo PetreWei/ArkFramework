@@ -4,7 +4,7 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 
 ## Stages and Squad
 
-1. Choose a category, chapter or event, stage and difficulty. Navigate across chapters with the arrows or Alt+Up/Down. Bookmark the selected variant or sort by code, name or recent use.
+1. Choose a category, chapter or event, stage and difficulty. Navigate across chapters with the arrows or Alt+Up/Down. Operations follow ascending stage ID order. The bookmark, search, stage records and battle controls share the filter bar.
 2. Open Search with Ctrl+K or Command+K. Search by code, name or ID. Enter opens the strongest match. Filter by bookmarks, recent selections, difficulty and preset restrictions.
 3. Zoom with the wheel or buttons, pan the enlarged map and click to pin a tile. Toggle coordinates and the route independently. Route lines join checkpoints and may differ from actual movement.
 4. Select an enemy to filter the timeline. Select again to clear. Times are relative to wave and fragment starts. Orange events are conditional. Branches and triggers can change the actual schedule. Switch between Squad, Enemies and Timeline above the right panel. Arrow keys, Home and End also switch tabs. The active panel and map selection stay independent.

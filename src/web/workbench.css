@@ -134,31 +134,6 @@ nav button:hover {
   margin: 0;
   font-size: 26px;
 }
-.title .pick {
-  font-size: 21px;
-  font-weight: 600;
-  background: transparent;
-  padding: 0;
-  border: 0;
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-.pick b {
-  font:
-    800 34px/1.25 Consolas,
-    monospace;
-  letter-spacing: -2px;
-  color: var(--mint);
-}
-.pick small {
-  font-size: 12px;
-  letter-spacing: 0;
-  background: #29333e;
-  color: #c6d4e2;
-  padding: 4px 8px;
-  border-radius: 3px;
-}
 small,
 .sub,
 .legend,
@@ -577,9 +552,6 @@ footer {
     flex-wrap: wrap;
     height: auto;
   }
-  .title .pick {
-    font-size: 17px;
-  }
   .line {
     padding: 6px;
     grid-template-columns: 39% 19% 14% 14% 14%;
@@ -890,15 +862,6 @@ button[aria-pressed="true"] {
   nav button {
     white-space: nowrap;
   }
-}
-
-.stagePath {
-  color: var(--soft);
-  font-size: 13px;
-}
-.stageTitle {
-  flex-wrap: wrap;
-  padding: 16px 0;
 }
 
 .stepper {

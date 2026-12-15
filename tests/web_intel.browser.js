@@ -11,9 +11,9 @@ async page=>{
     await page.keyboard.press("Control+k")
     await el("#search").fill(code)
     await el("#search").press("Enter")
-    await el(".pick b").getByText(code,{exact:true}).or(page.getByText(code,{exact:true}).first()).first().waitFor()
+    await page.waitForFunction(code=>document.querySelector("#quest option:checked")?.textContent.startsWith(code+" · "),code)
     await el("#grid").waitFor()
-    check(await el(".pick b").innerText()===code,"stage selection")
+    check((await el("#quest option:checked").textContent()).split(" · ")[0]===code,"stage selection")
     stats[code]=[await el(".tile").count(),await el("#enemies button.line").count(),await el("#events button").count()]
   }
   await button("关卡").click()

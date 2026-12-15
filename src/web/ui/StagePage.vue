@@ -38,20 +38,15 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,true)}}
 </script>
 <template>
-  <div class="title stageTitle">
-    <div>
-      <div class="stagePath" v-if="!view.filters.followStage">{{ view.current.path }}</div>
-      <h1 class="pick"><b>{{ view.current.code }}</b>{{ view.current.name }}<small>{{ view.current.difficulty }}</small></h1>
-    </div>
-    <BattleControls/>
+  <StagePicker :view="view">
     <button v-if="view.history" id="stageRecords" @click="view.history"
       :title="t('本关记录','Stage records')" :aria-label="t('本关记录','Stage records')">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.3 7M12 7v5l3 2"/>
       </svg>
     </button>
-  </div>
-  <StagePicker :view="view"/>
+    <template #battle><BattleControls/></template>
+  </StagePicker>
   <template v-if="view.details">
     <div class="layout">
       <TacticalMap ref="map" :data="view.details" :ui="ui"/>
@@ -95,10 +90,10 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
   <p v-else role="status">{{ view.details === null ? t("加载中…","Loading…") : t("此关卡详情不可用，请检查本地关卡数据和提供程序。","Stage detail unavailable. Check local data and provider.") }}</p>
 </template>
 <style scoped>
-.stageTitle{flex-wrap:wrap;gap:10px}
-.stageTitle>div:first-child{margin-right:auto;min-width:0}
-#stageRecords{display:grid;place-items:center;margin-left:auto;padding:7px;color:var(--soft);background:transparent;border:1px solid transparent}
-.stageTitle #battle:not(:empty) + #stageRecords{margin-left:0}
+#stageRecords{display:grid;place-items:center;width:36px;height:39px;padding:0;color:var(--soft)}
+#picker :deep(#battle:not(:empty)){flex-wrap:nowrap;gap:7px}
+#picker :deep(#battle small){max-width:135px;line-height:1.2;text-align:right;font-size:12px}
+#picker :deep(#battle button){min-height:39px;white-space:nowrap}
 #stageRecords:hover,#stageRecords:focus-visible{color:var(--mint);border-color:var(--line);background:var(--card)}
 .layout{grid-template-columns:minmax(0,1.18fr) minmax(435px,1fr);gap:14px}
 .intelPanel{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
@@ -132,10 +127,13 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .intelPanel :deep(#events){flex:1}
 .intelPanel :deep(.labels){position:sticky;top:0;z-index:1;background:var(--card)}
 @media(min-width:961px){
- .layout{height:max(480px,calc(100dvh - 236px));margin-bottom:10px;grid-template-rows:minmax(0,1fr)}
+ .layout{height:max(480px,calc(100dvh - 178px));margin-bottom:10px;grid-template-rows:minmax(0,1fr)}
  .layout>section{display:flex;flex-direction:column;min-height:0}
  .layout :deep(#field){height:auto;flex:1}
  .layout :deep(.legend){flex-wrap:wrap}
+}
+@media(min-width:961px) and (max-width:1080px){
+ .layout{height:max(430px,calc(100dvh - 249px))}
 }
 @media(max-width:960px){
  .layout{grid-template-columns:minmax(0,1fr)}
