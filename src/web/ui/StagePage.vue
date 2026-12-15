@@ -56,12 +56,19 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
             :tabindex="active===pane?0:-1" @click="selectPane(pane)">
             {{ labels[pane] }}
-            <small v-if="pane==='squad'">{{ roster.team.length }}/12</small>
+            <small v-if="pane==='squad' && view.current.tutorialRoster">{{ t("预设编队","Preset squad") }}</small>
+            <small v-else-if="pane==='squad'">{{ roster.team.length }}/12</small>
             <small v-if="pane==='enemies'">{{ view.details.enemies.length }}</small>
           </button>
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
-          <div class="faces" :class="{full:roster.team.length>6}">
+          <div v-if="view.current.tutorialRoster" class="faces" :class="{full:view.current.tutorialRoster.length>6}">
+            <div v-for="(id,i) in view.current.tutorialRoster" :key="i" class="member" :title="nameOf(id)">
+              <span class="facePhoto"><img v-face="id" class="portrait" :alt="nameOf(id)"></span>
+              <ClassBadge v-if="categories.has(id)" :category="categories.get(id) || ''"/>
+            </div>
+          </div>
+          <div v-else class="faces" :class="{full:roster.team.length>6}">
             <button v-for="id in roster.team" :key="id" class="member" :class="{editing:roster.member?.id===id}" :style="{'--rank':rarityColors.get(id)}"
               :aria-label="nameOf(id)" :title="nameOf(id)"
               @click="roster.edit(id);preferences.mode='team'">
@@ -115,7 +122,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .faces .add{display:grid;align-content:center;gap:6px;border:1px dashed #425668;background:#111b24;color:var(--soft);min-height:120px}
 .faces .add:only-child{grid-column:1/-1}
 .add span{font-size:28px}
-.faces .member:hover{border-color:var(--rank)}
+.faces button.member:hover{border-color:var(--rank)}
 .faces .member:is(.editing,:focus-visible,:active){border-color:var(--rank);outline:2px solid var(--rank);outline-offset:-2px}
 .faces .add:hover{border-color:var(--mint);color:var(--mint);background:#1a3136}
 .counts{flex-wrap:wrap;color:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}

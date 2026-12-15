@@ -144,6 +144,7 @@ export function launchBlock() {
   if (!catalog.current) return t("请选择关卡", "Select a stage");
   if (catalog.current.trainingCamp)
     return session.live?.trainingGrounds?.includes(catalog.current.id) ? "" : t("仅供预览","Preview only");
+  if (catalog.current.tutorialRoster && session.live?.tutorialFormations) return "";
   if (catalog.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
   if (!squad.team.length) return t("请先添加干员", "Add an operator");
   if (!catalog.catalogReady || !session.live?.training || !squad.team.every(id => catalog.training[id]))

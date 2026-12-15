@@ -141,6 +141,11 @@ async function test() {
   run('live.trainingGrounds=[current.id]');
   assert.equal(run('launchBlock()'),"");
   run('delete current.trainingCamp;delete live.trainingGrounds');
+  run('current.tutorialRoster=["a"];current.preset=true');
+  assert.ok(run("launchBlock()"));
+  run("live.tutorialFormations=true");
+  assert.equal(run("launchBlock()"),"");
+  run("delete current.tutorialRoster;delete current.preset;delete live.tutorialFormations");
   let resolvePoll, resolveStart, sent = 0;
   context.json = () => new Promise(resolve => { resolvePoll = resolve; });
   context.postBattle = payload => {

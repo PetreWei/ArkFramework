@@ -45,6 +45,11 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
       if (typeof value !== "string") return null
       next[field] = value
     }
+    if (row.tutorialRoster !== undefined) {
+      if (!Array.isArray(row.tutorialRoster) || !row.tutorialRoster.length ||
+          !row.tutorialRoster.every(id=>typeof id==="string" && id.length>0)) return null
+      next.tutorialRoster = row.tutorialRoster
+    }
     if (row.preset !== undefined) {
       if (typeof row.preset !== "boolean") return null
       next.preset = row.preset

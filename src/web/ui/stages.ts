@@ -9,6 +9,7 @@ export interface Stage {
   zone?: string
   area?: string
   variant?: string
+  tutorialRoster?: string[]
   trainingCamp?: boolean
   preset?: boolean
   path: string
