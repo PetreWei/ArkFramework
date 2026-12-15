@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { computed, ref, type ObjectDirective } from "vue"
+import { plot, progress, rate, total, type Meter, type AnalysisView } from "./metrics"
+
+const {view,m}=defineProps<{view:AnalysisView;m:Meter}>()
+const t=(zh:string,en:string)=>view.english?en:zh
+const formatter=computed(()=>new Intl.NumberFormat(view.english?"en-US":"zh-CN",{maximumFractionDigits:2}))
+const num=(n?:number)=>n!=null && Number.isFinite(n) && n>=0?formatter.value.format(n):"—"
+const sum=computed(()=>total(m))
+const chart=computed(()=>plot(m))
+const metrics=computed(()=>{
+  const hud=m.hud||{}
+  const done=progress(view.count,hud.remaining)
+  return [
+    [t("游戏时间","Duration"),num(m.elapsed)+" s"],
+    ...view.history?[]:[
+      [t("部署费用","DP"),num(hud.dp)],
+      [t("生命值","Life"),num(hud.life)],
+      [done?t("敌方进度 · 含漏怪","Progress incl. leaks"):t("剩余敌人","Enemies left"),done||num(hud.remaining)],
+      [t("剩余部署位","Free slots"),num(hud.slots)],
+      [t("近 5 秒 DPS","5s DPS"),num(m.recent)]
+    ],
+    [t("总伤害","Damage"),num(sum.value)],
+    [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))]
+  ]
+})
+const headers=computed(()=>[t("干员","Operator"),t("伤害","Damage"),"DPS",t("物理","Physical"),
+  t("法术","Arts"),t("真实","True"),t("元素","Elemental"),t("占比","Share")])
+const column=ref(1),descending=ref(true)
+function sort(index:number) {
+  descending.value=column.value===index?!descending.value:index!==0
+  column.value=index
+}
+const rows=computed(()=>m.rows.map(r=>({
+  id:r.id,name:view.name(r.id),
+  cells:[r.actual,rate(r.actual,m.elapsed),...Array.from({length:4},(_,i)=>r.types?.[i]??0)],
+  share:sum.value?100*r.actual/sum.value:0
+})).sort((a,b)=>{
+  const i=column.value
+  const delta=i===0?a.name.localeCompare(b.name):i===7?a.share-b.share:a.cells[i-1]-b.cells[i-1]
+  return (descending.value?-delta:delta)||a.id.localeCompare(b.id)
+}))
+const vAvatar:ObjectDirective<HTMLImageElement,string>={
+  mounted(el,{value}) { view.avatar(el,value) }
+}
+</script>
+<template>
+  <div class="metrics">
+    <div v-for="[name,value] in metrics" :key="name"><small>{{ name }}</small><b>{{ value }}</b></div>
+  </div>
+  <div class="plot">
+    <div>{{ t("每秒伤害","Damage per second") }} · {{ chart.step }}s
+      <small>{{ t("峰值 ","Peak ") }}{{ num(chart.peak) }}</small>
+    </div>
+    <svg viewBox="0 0 800 112" preserveAspectRatio="none" role="img" :aria-label="'DPS · '+num(chart.peak)">
+      <polygon fill="#63e6cf25" :points="'0,110 '+chart.path+' 800,110'"/>
+      <polyline fill="none" stroke="#63e6cf" stroke-width="2" :points="chart.path"/>
+    </svg>
+    <small>0 s</small><small>{{ num(m.elapsed) }} s</small>
+  </div>
+  <div class="breakdown">
+    <table>
+      <thead><tr>
+        <th v-for="(label,i) in headers" :key="i" scope="col" :aria-sort="column===i?(descending?'descending':'ascending'):'none'">
+          <button @click="sort(i)">{{ label }}<span aria-hidden="true">{{ column===i?(descending?' ↓':' ↑'):'' }}</span></button>
+        </th>
+      </tr></thead>
+      <tbody>
+        <tr v-for="row in rows" :key="row.id">
+          <td><img alt="" v-avatar="row.id">{{ row.name }}</td>
+          <td v-for="(cell,i) in row.cells" :key="i">{{ num(cell) }}</td>
+          <td class="share" :style="{'--share':row.share+'%'}">{{ row.share.toFixed(2) }}%</td>
+        </tr>
+        <tr v-if="!rows.length"><td colspan="8">{{ t("尚无伤害记录","No damage recorded yet") }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+<style>
+.breakdown th button {background:none;border:0;color:inherit;padding:2px 0;font:inherit}
+.breakdown th button:hover,.breakdown th:not([aria-sort=none]) button {color:var(--mint)}
+.breakdown .share {background:linear-gradient(90deg,#60e6d027 var(--share),transparent var(--share))}
+.breakdown td:first-child {position:sticky;left:0;background:#141d25}
+</style>

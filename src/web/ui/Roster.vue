@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf} from "./roster"
 import Training from "./Training.vue"
@@ -65,7 +66,7 @@ function readFile() {
       <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
       <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
     </div>
-    <div id="battle"></div>
+    <BattleControls/>
   </div>
   <section>
     <div v-if="!dock" class="head">

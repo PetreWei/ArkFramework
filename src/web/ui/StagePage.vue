@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BattleControls from "./BattleControls.vue"
 import { ref } from "vue"
 import Roster from "./Roster.vue"
 import { roster } from "./roster"
@@ -33,7 +34,7 @@ function panel(value:boolean) {
       <span>{{ t("主线声明","Main spawns") }}<b>{{ view.details.total }}</b></span>
       <span>{{ t("分支声明","Branch spawns") }}<b>{{ view.details.branchCount }}</b></span>
     </div>
-    <div id="battle"></div>
+    <BattleControls/>
   </div>
   <template v-if="view.details">
     <div class="layout">

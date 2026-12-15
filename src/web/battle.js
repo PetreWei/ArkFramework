@@ -1,13 +1,9 @@
-const renderedControls = new WeakMap();
 function battleBar() {
-  if (mode === "system") status();
-  const bar = $("battle");
-  if (!info?.details || !bar) return;
-  updateLive();
+  if (mode === "system") return status();
+  if (!info?.details || mode === "history" || !ready) return;
   const online = live?.connected;
   const canEnd = canReturn(live);
   const reason = launchBlock();
-  const canSend = !reason;
   const state =
     online && live.ready && current?.preset
       ? t("预设关卡请使用原生面板", "Preset stage · Use native panel")
@@ -22,46 +18,27 @@ function battleBar() {
               t("正在返回", "Returning"),
               t("启动失败", "Failed"),
             ][live.phase];
-  const controls = [];
-  const button = (id, label, enabled, style = "") =>
-    controls.push(
-      '<button id="' + id + '" class="' + style + '"' +
-      (enabled && !sending ? "" : " disabled") + ">" + label + "</button>",
-    );
-  if (mode === "team") {
-    button("pull", t("读取原生编队", "Pull native"), online);
-    button("sync", t("同步到原生", "Sync to native"), canSend);
-  }
-  if (mode === "live" && online) controls.push("<b>" + state + "</b>");
-  if (canEnd) button("end", t("结束并返回", "End & return"), true, "return");
-  else if (mode !== "live") {
-    if (reason) controls.push('<small role="status">' + esc(reason) + "</small>");
-    button("launch", t("开始本地战斗", "Start local battle"), canSend, "primary");
-  }
-  const html = controls.join("");
-  bar.title = mode === "live" ? "" : state;
-  if (renderedControls.get(bar) === html) return;
-  renderedControls.set(bar, html);
-  bar.innerHTML = html;
-  if ($("sync")) $("sync").onclick = () => sendBattle("sync");
-  if ($("launch")) $("launch").onclick = () => sendBattle("start");
-  if ($("end")) $("end").onclick = () => sendBattle("end");
-  if (!$("pull")) return;
-  $("pull").onclick = () => {
-    const stage = stages.find((s) => s.id === live.stage);
-    if (!stage || !valid(live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
-    if (presets.length) {
-      try {
-        return restore({ stage: live.stage, members: live.training });
-      } catch {
-        return flash(t("无法读取练度", "Cannot read training"));
-      }
+  ArkUI.updateControls({
+    mode, english: en, online: !!online, canEnd: !!canEnd, reason, state,
+    sending, send: sendBattle, pull: pullTeam,
+  });
+  if (mode === "live") analysisPage();
+}
+function pullTeam() {
+  if (!live?.connected || sending) return;
+  const stage = stages.find((s) => s.id === live.stage);
+  if (!stage || !valid(live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
+  if (presets.length) {
+    try {
+      return restore({ stage: live.stage, members: live.training });
+    } catch {
+      return flash(t("无法读取练度", "Cannot read training"));
     }
-    team = [...live.members];
-    chosen = -1;
-    save();
-    load(stage);
-  };
+  }
+  team = [...live.members];
+  chosen = -1;
+  save();
+  load(stage);
 }
 async function pollBattle(initial = false) {
   if (!initial && (sending || reading || document.hidden)) return;

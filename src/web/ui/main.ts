@@ -1,4 +1,7 @@
 import { createApp, reactive, h, render } from "vue"
+import Analysis from "./Analysis.vue"
+import type {AnalysisView} from "./metrics"
+export {updateControls} from "./controls"
 import Shell from "./Shell.vue"
 
 import Roster from "./Roster.vue"
@@ -53,6 +56,12 @@ export function stage(root: HTMLElement, view: StageView | null) {
   render(view ? h(StagePage, {view, key:view.selection+":"+view.english}) : null, root)
 }
 
-export function teamPage(root: HTMLElement, visible: boolean) {
-  render(visible ? h(Roster) : null, root)
+export function teamPage(root: HTMLElement) {
+  render(h(Roster), root)
+}
+export function analysisPage(root: HTMLElement, view: AnalysisView) {
+  render(h(Analysis, {view, key:view.history?"history":"live"}), root)
+}
+export function clearPage(root: HTMLElement) {
+  render(null, root)
 }

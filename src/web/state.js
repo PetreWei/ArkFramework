@@ -31,10 +31,6 @@ const starred = new Set(JSON.parse(sessionStorage.starred || "[]"));
 let recentStages = JSON.parse(sessionStorage.recentStages || "[]");
 let followStage = true;
 
-let records = [],
-  recordA = 0,
-  recordB = -1;
-
 let chosen = -1;
 
 let training = {},

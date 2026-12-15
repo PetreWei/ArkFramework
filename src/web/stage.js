@@ -27,19 +27,14 @@ async function load(e) {
   if (d?.events.length) selected = 0;
   if (mode === "stage") render();
 }
-let stageCatalog, stageMounted = false;
-function leaveStage() {
-  if (stageMounted) ArkUI.stage($("app"), null);
-  stageMounted = false;
-}
+let stageCatalog;
 function stage() {
   const app = $("app");
   if (!current) {
-    leaveStage();
+    ArkUI.clearPage(app);
     app.textContent = t("未找到本地资源索引", "Local index unavailable");
     return;
   }
-  if (!stageMounted) app.replaceChildren();
   if (stageCatalog?.source !== stages || stageCatalog.english !== en) {
     const catalog = stages.map(s => ({...s, path: stagePath(s), difficulty: kind(s)}));
     stageCatalog = { source: stages, english: en, catalog,
@@ -65,7 +60,6 @@ function stage() {
       load(stageCatalog.originals.get(id));
     },
   });
-  stageMounted = true;
   if (!d) return;
   enemies();
   timeline();

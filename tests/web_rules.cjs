@@ -88,10 +88,13 @@ async function test() {
   assert.ok(run("canReturn(live) && launchBlock()"));
   assert.ok(!run("canReturn({connected:true,owned:true,phase:3})"));
 
-  run('d = {total:11}');
-  const html = run('analysisHtml({battle:1,stage:"stage",hud:{remaining:8,kills:0},elapsed:30,rows:[]})');
-  assert.match(html, /3 \/ 11/);
-  assert.doesNotMatch(html, /击杀/);
+  context.ArkUI.analysisPage = (_,view) => { context.analysis = view; };
+  run('d = {total:11}; mode="live"; live={connected:true,damage:{battle:1,stage:"stage"}}; analysisPage()');
+  assert.equal(context.analysis.count, 11);
+  run('d.conditional=true; analysisPage()');
+  assert.equal(context.analysis.count, undefined);
+  run('live.queued=true; analysisPage()');
+  assert.equal(context.analysis.meter, undefined);
   console.log("Web rules, reconnect and dispatch checks passed");
 }
 test().catch(error => { console.error(error); process.exitCode = 1; });
