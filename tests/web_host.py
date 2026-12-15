@@ -133,6 +133,9 @@ def run(exe, root, real, offline=False):
         request("/api/v1/status", 405, auth, "POST")
         request("/api/v1/avatars/unknown", 404)
         if not real:
+            icon, _ = request("/api/v1/images/module_soc-x")
+            assert icon.startswith(b"\x89PNG")
+            request("/api/v1/images/module_soc-y", 404)
             body, _ = request("/api/v1/images/char_promoted")
             assert body.startswith(b"\x89PNG")
         request("/api/v1/images/missing", 404)
@@ -260,6 +263,9 @@ def fixture(root):
     images = root/"ArknightsGameResource/avatar"
     images.mkdir(parents=True)
     (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
+    modules = root/"data/module-icons"
+    modules.mkdir()
+    (modules/"soc-x.png").write_bytes((images/"char_test.png").read_bytes())
     portraits = images.parent / "portrait"
     portraits.mkdir()
     (portraits/"char_promoted_2.png").write_bytes((images/"char_test.png").read_bytes())

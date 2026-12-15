@@ -249,7 +249,7 @@ function readFile() {
 .cardName{display:flex;align-items:center;justify-content:space-between;gap:3px;overflow-wrap:anywhere}
 .loadout{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;background:#101a23;padding:3px;min-height:28px}
 .loadout :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:22px;flex:none}
-.loadout :deep(.moduleBadge){width:22px}
+.loadout :deep(.moduleBadge){width:min(48%,32px);height:24px;aspect-ratio:auto}
 #slots .slot>img{max-height:clamp(56px,10vh,108px)}
 .lineup .head{gap:8px;flex-wrap:wrap}
 #total{font:600 14px monospace;color:var(--mint)}

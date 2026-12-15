@@ -113,3 +113,13 @@ Use an isolated directory. The test process receives a temporary service URL and
 ## Refreshing release order
 
 Save the PRTS operator list HTML with its filter data, then run `python tools/build_release_order.py path/to/list.html` and rebuild. Only operator IDs in release order are bundled. The workbench needs no wiki connection.
+
+## Offline module icons
+
+The squad and training panels use module type icons from the [PRTS module list](https://prts.wiki/w/%E5%B9%B2%E5%91%98%E6%A8%A1%E7%BB%84%E4%B8%80%E8%A7%88). Populate the optional local cache with Python and curl from the project root.
+
+```sh
+python tools/cache_module_icons.py ../ArknightsGameData-i18n/cn/gamedata/excel/uniequip_table.json runtime/data/module-icons
+```
+
+The command fetches missing PNGs by public type code. The workbench only requests local files and uses a generated badge when a file is missing. Hover to see the module code, name and rank.

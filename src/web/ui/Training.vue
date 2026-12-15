@@ -104,6 +104,7 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
 .equipment>span{display:flex;align-items:center;gap:6px;margin-top:4px}
 #training .equipment select{margin:0;flex:1}
 .equipment :deep(.skillBadge),.equipment :deep(.moduleBadge){position:relative;inset:auto;width:28px;flex:none}
+.equipment :deep(.moduleBadge){width:42px;height:30px;aspect-ratio:auto}
 @media(min-width:901px) and (max-height:820px){
  .trainingHead{padding-block:3px}
  #edit-id,#training select{padding-block:4px}
