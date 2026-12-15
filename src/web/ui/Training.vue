@@ -82,7 +82,7 @@ function change(e:Event) {
 .equipmentRow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.12fr) 48px;gap:inherit;align-items:end}
 .equipmentRow:not(:has(#edit-module)){grid-template-columns:minmax(0,1fr) 56px}
 .unranked{grid-column:span 2}
-.originalBadge{width:28px;height:28px;object-fit:contain}
+.originalBadge{width:22px;height:22px;margin:3px;object-fit:contain}
 #training #edit-module:disabled{opacity:1;appearance:none}
 .equipment{display:flex;align-items:center;gap:5px;margin-top:4px}
 #training .equipmentRow select{font-size:12px;padding-inline:5px 1px}
