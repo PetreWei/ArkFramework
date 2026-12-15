@@ -975,14 +975,8 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
     ARK_CHECK(shutdowns(provider) == 1);
 }
 
-// Exercise the same asynchronous queue as the plugin manager without a game.
-// Only the explicitly supplied standalone plugin goes in the test directory.
-void check_plugin_reload(const fs::path& input) {
+void run_reload_cycles(const fs::path& root, const fs::path& file) {
     using State = ark::core::ReloadNotice::State;
-    const auto file = fs::canonical(input);
-    ARK_CHECK(file.extension() == L".dll");
-    const auto root = fs::current_path() / ("reload-check-" + std::to_string(GetCurrentProcessId()));
-    ARK_CHECK(fs::create_directory(root));
     fs::create_directory(root / "plugins");
     fs::copy_file(file, root / "plugins" / file.filename());
     const auto name = file.filename().string();
@@ -1016,6 +1010,20 @@ void check_plugin_reload(const fs::path& input) {
     }
     manager.stop();
     ARK_CHECK(!loaded_module(root, stem.c_str()));
+}
+
+// Exercise the same asynchronous queue as the plugin manager without a game.
+// Only the explicitly supplied standalone plugin goes in the test directory.
+void check_plugin_reload(const fs::path& input) {
+    const auto file = fs::canonical(input);
+    ARK_CHECK(file.extension() == L".dll");
+    // Only clean a directory created by this invocation. A failed run retains
+    // its diagnostics without blocking a later run when Windows recycles a PID.
+    const auto root = fs::current_path() / ("reload-check-" + std::to_string(GetCurrentProcessId()) +
+                                            "-" + std::to_string(GetTickCount64()));
+    ARK_CHECK(fs::create_directory(root));
+    run_reload_cycles(root, file);
+    fs::remove_all(root);
     puts("PASS 5 queued plugin reloads with new shadow copies and final unload");
 }
 
