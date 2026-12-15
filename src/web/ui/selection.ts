@@ -22,7 +22,7 @@ export async function load(e:Stage, initial = false) {
   const v = ++catalog.serial;
   catalog.d = null;
   try {
-    const next = e.previewOnly ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
+    const next = e.trainingCamp ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
     if (catalog.serial !== v) return;
     catalog.d = next;
   } catch {

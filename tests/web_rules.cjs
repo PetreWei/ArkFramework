@@ -136,6 +136,11 @@ async function test() {
   assert.equal(run("launchBlock()"), "");
   assert.equal(run("JSON.stringify(snapshot())"),draft);
 
+  run('current.trainingCamp=true');
+  assert.ok(run('launchBlock()'));
+  run('live.trainingGrounds=[current.id]');
+  assert.equal(run('launchBlock()'),"");
+  run('delete current.trainingCamp;delete live.trainingGrounds');
   let resolvePoll, resolveStart, sent = 0;
   context.json = () => new Promise(resolve => { resolvePoll = resolve; });
   context.postBattle = payload => {

@@ -131,7 +131,6 @@ export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|
 }
 
 export function launchBlock() {
-  if (catalog.current?.previewOnly) return t("仅供预览","Preview only");
   if (session.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
   if (session.sending) return t("请求处理中", "Request pending");
   switch (runtimePhase(session.live)) {
@@ -143,6 +142,8 @@ export function launchBlock() {
     default: return t("本地战斗进行中", "Battle in progress");
   }
   if (!catalog.current) return t("请选择关卡", "Select a stage");
+  if (catalog.current.trainingCamp)
+    return session.live?.trainingGrounds?.includes(catalog.current.id) ? "" : t("仅供预览","Preview only");
   if (catalog.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
   if (!squad.team.length) return t("请先添加干员", "Add an operator");
   if (!catalog.catalogReady || !session.live?.training || !squad.team.every(id => catalog.training[id]))

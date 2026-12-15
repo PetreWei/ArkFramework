@@ -19,5 +19,19 @@ async page=>{
     await page.waitForFunction(l=>document.documentElement.lang===l,locale)
     if(await page.locator("#quest option").count()!==7)throw Error(locale)
   }
+  let command
+  const status={connected:true,instance:"fixture",ready:true,trainingGrounds:expected.map((_,i)=>"ch_"+(i+1))}
+  await page.route("**/api/v1/battle",route=>{
+    if(route.request().method()==="POST")command=route.request().postDataJSON()
+    return route.fulfill({json:status})
+  })
+  await page.reload()
+  await page.waitForFunction(()=>document.querySelector("#quest")?.value==="ch_7" &&
+    document.querySelector("#launch:enabled"))
+  const sent=page.waitForRequest(req=>req.method()==="POST" && req.url().endsWith("/api/v1/battle"))
+  await page.click("#launch")
+  await sent
+  if(command?.stage!=="ch_7"||command.action!=="start"||command.members.length||command.training.length)
+    throw Error("Expected an isolated training request")
   return tiles
 }

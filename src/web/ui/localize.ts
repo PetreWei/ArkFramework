@@ -55,7 +55,7 @@ export async function localize(code:string,persist=false) {
       if(ids.has(lesson.id))continue
       catalog.stages.push({id:lesson.id,code:lesson.code,name:lesson.names[code]||lesson.names.en||lesson.code,
         category:"TRAINING",zone:"training_camp",area:t("训练场","Training Grounds"),
-        order:operationOrder("TRAINING",order),path:"",difficulty:"",previewOnly:true})
+        order:operationOrder("TRAINING",order),path:"",difficulty:"",trainingCamp:true})
     }
   }
   if(id)catalog.current=catalog.stages.find(s=>s.id===id)
