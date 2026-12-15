@@ -125,7 +125,7 @@ export function canReturn(status:RuntimeSnapshot|null) {
 }
 
 export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null) {
-  if(status?.suspended)return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore")
+  if(status?.suspended)return t("游戏已最小化", "Minimized")
   if(!status?.connected)return t("等待插件连接", "Connecting to plugin")
   return ""
 }

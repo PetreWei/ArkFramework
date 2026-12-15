@@ -80,8 +80,9 @@ const status = computed(() => ({
 </template>
 
 <style scoped>
-.connection{display:grid;justify-items:end;gap:1px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
-#connectionNotice{color:#ffca74}
+.connection{display:flex;align-items:center;gap:8px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
+#connectionNotice{color:#ffca74;border-inline-start:1px solid var(--soft);padding-inline-start:8px;white-space:nowrap}
+.connection:has(#connectionNotice) #status{white-space:nowrap}
 @media(max-width:1250px){
   header .wrap{gap:14px;flex-wrap:nowrap}
   nav{gap:4px}
@@ -95,8 +96,7 @@ const status = computed(() => ({
 @media(max-width:600px){
   .tools{display:contents}
   #lang{margin-left:auto;min-width:0;max-width:110px}
-  .connection{order:2;max-width:none;width:100%;display:flex;justify-content:space-between;gap:8px}
-  #status{white-space:nowrap}
+  .connection{order:2;max-width:none;width:100%}
   header strong{font-size:16px;gap:4px}
   nav button{font-size:13px;padding-inline:4px}
 }

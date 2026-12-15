@@ -14,9 +14,12 @@ async page=>{
     if(await page.locator("#battle small").count() || await page.locator("#launch").isEnabled())
       throw Error("Connection warning duplicated or launch enabled")
   }
-  await blocked("Game minimized")
+  await blocked(/^Minimized$/)
   for(const width of [1920,1280,1100,1024,960,710,390,320]){
     await page.setViewportSize({width,height:900})
+    const inline=await notice.evaluate(el=>Math.abs(el.getBoundingClientRect().top-
+      document.querySelector("#status").getBoundingClientRect().top)<2)
+    if(!inline) throw Error("Minimized notice wrapped at "+width)
     const overflow=await page.locator("header").evaluate(h=>h.scrollWidth>innerWidth ||
       [...h.querySelectorAll("button,select,.connection")].some(el=>el.getBoundingClientRect().right>innerWidth))
     if(overflow) throw Error("Header overflow at "+width)
