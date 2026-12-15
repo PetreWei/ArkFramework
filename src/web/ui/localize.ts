@@ -1,7 +1,7 @@
 import {catalog,preferences} from "./stores"
 import {filters} from "./roster"
 import {operationOrder} from "./startup"
-import {languages,roles,t} from "./i18n"
+import {languages,roles,t,categories} from "./i18n"
 import {changeSystem,json} from "./api"
 import {flash} from "./pages"
 import {trainingGrounds} from "./trainingGrounds"
@@ -45,10 +45,21 @@ export async function localize(code:string,persist=false) {
   filters.branch=filters.factions=filters.query=""
   filters.page=0
   const id=catalog.current?.id
-  catalog.stages=source.stages.map(s=>({
-    ...s,code:label("codes",s.id,s.code,s.id),name:label("stages",s.id,s.name,s.code===s.id?"—":s.id),
-    area:s.zone?label("areas",s.zone,s.area||""):s.area
-  }))
+  const operators=new Map(source.ops.map(o=>[o.id,label("ops",o.id,o.name,o.code||o.id)]))
+  function translated(names:Record<string,string>|undefined, fallback:string) {
+    if(code==="zh-CN")return fallback
+    const name=names?.[code]
+    return (code==="en"?safe(name):name) || safe(names?.en) || fallback
+  }
+  catalog.stages=source.stages.map(s=>{
+    const owner=s.operator && operators.get(s.operator)
+    const area=s.zone?label("areas",s.zone,s.area||""):s.area
+    const localizedArea=translated(s.areas,area||"")
+    const season=s.zone?.match(/^act([12])autochess$/)
+    return {...s,code:owner || label("codes",s.id,s.code,s.id),
+      name:s.preview && !s.name ? "" : translated(s.names,label("stages",s.id,s.name,s.code===s.id?"":s.id)),
+      area:s.category==="STORY"?t(...categories.STORY):season?localizedArea+" #"+season[1]:localizedArea}
+  })
   if(source.stages.length) {
     const ids=new Set(source.stages.map(s=>s.id))
     for(const [order,lesson] of trainingGrounds.entries()) {

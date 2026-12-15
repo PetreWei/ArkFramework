@@ -147,6 +147,9 @@ async function test() {
   assert.equal(run("launchBlock()"),"");
   run("current.presetRoster=[]");
   assert.equal(run("launchBlock()"),"");
+  run('current.preview="level"');
+  assert.ok(run("launchBlock()"));
+  run("delete current.preview");
   run('current.category="DUEL"');
   assert.ok(run("launchBlock()"));
   run("delete current.category");

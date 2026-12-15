@@ -16,6 +16,10 @@ export interface Stage {
   area?: string
   variant?: string
   presetRoster?: string[]
+  preview?: "level" | "map" | "record"
+  operator?: string
+  names?: Record<string,string>
+  areas?: Record<string,string>
   trainingCamp?: boolean
   preset?: boolean
   path: string
@@ -65,7 +69,7 @@ const order = new Intl.Collator("en", {numeric:true})
 export function searchStages(view: StageView, f: Filters) {
   const query = f.keywords.trim().toLowerCase()
   const tokens = query.split(/[\s/／]+/).filter(Boolean)
-  const normal = (s:Stage)=>!["突袭","磨难","六星","Challenge","Six-star","Adverse"].includes(s.variant||s.difficulty)
+  const normal = (s:Stage)=>(!s.preview || !s.variant || s.variant==="NORMAL") && !["突袭","磨难","六星","Challenge","Six-star","Adverse"].includes(s.variant||s.difficulty)
   const rank = (s:Stage) => {
     if (!query) return f.scope === "recent" ? view.recent.indexOf(s.id) : 0
     const code = s.code.toLowerCase()

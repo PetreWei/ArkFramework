@@ -48,12 +48,17 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
         <path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.3 7M12 7v5l3 2"/>
       </svg>
     </button>
-    <template #battle><BattleControls/></template>
+    <template #battle>
+      <BattleControls/>
+    </template>
   </StagePicker>
   <template v-if="view.details">
-    <div class="layout">
+    <div class="layout" :class="{mapOnly:view.current.preview==='map'}">
       <TacticalMap ref="map" :data="view.details" :ui="ui"/>
-      <aside class="intelPanel">
+      <aside v-if="view.current.preview==='map'" class="mapNotice">
+        <p class="scripted">{{ t("仅地图","Map only") }} · {{ t("本地缺少关卡文件","Level file unavailable locally") }}</p>
+      </aside>
+      <aside v-else class="intelPanel">
         <div class="paneTabs" role="tablist" :aria-label="t('关卡','Stage')" @keydown="navigate">
           <button v-for="pane in panes" :key="pane" role="tab" :id="'tab-'+pane"
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
@@ -110,6 +115,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
       </aside>
     </div>
   </template>
+  <p v-else-if="view.current.preview==='record'" role="status">{{ view.current.code }} {{ view.current.name }} · {{ t("本地缺少关卡文件","Level file unavailable locally") }}</p>
   <p v-else role="status">{{ view.details === null ? t("加载中…","Loading…") : t("此关卡详情不可用，请检查本地关卡数据和提供程序。","Stage detail unavailable. Check local data and provider.") }}</p>
 </template>
 <style scoped>
@@ -119,6 +125,8 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 #picker :deep(#battle button){min-height:39px;white-space:nowrap}
 #stageRecords:hover,#stageRecords:focus-visible{color:var(--mint);border-color:var(--line);background:var(--card)}
 .layout{grid-template-columns:minmax(0,1.18fr) minmax(435px,1fr);gap:14px}
+.layout.mapOnly{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:4px}
+.mapNotice .scripted{padding:6px 0;text-align:center}
 .intelPanel{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
 .paneTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#111a23;border-bottom:1px solid var(--line)}
 .paneTabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:14px 4px;border:0;border-radius:0;background:none;color:var(--soft);font-weight:600;white-space:normal}

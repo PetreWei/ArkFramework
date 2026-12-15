@@ -8,6 +8,8 @@ import type {Stage} from "./stages"
 
 const details = stageCache(async id => (await api("stages/" + encodeURIComponent(id))).text())
 
+const previewDetails = stageCache(async id => (await api("previews/" + encodeURIComponent(id))).text())
+
 export async function load(e:Stage, initial = false) {
   catalog.current = e;
   catalog.followStage = true;
@@ -22,7 +24,8 @@ export async function load(e:Stage, initial = false) {
   const v = ++catalog.serial;
   catalog.d = null;
   try {
-    const next = e.trainingCamp ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
+    const next = e.preview ? (e.preview==="record" ? false : await previewDetails(e.id))
+      : e.trainingCamp ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
     if (catalog.serial !== v) return;
     catalog.d = next;
   } catch {

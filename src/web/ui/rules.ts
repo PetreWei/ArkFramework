@@ -5,8 +5,14 @@ import type {Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
 
 const stageOrder = new Intl.Collator("en", {numeric:true})
+function previewOrder(s:Stage) {
+  if(!s.preview)return 0
+  if(s.variant==="NORMAL")return 1
+  if(s.variant==="emergency")return 2
+  return 3
+}
 export function byOperation(a:Stage,b:Stage) {
-  return (a.order??Infinity)-(b.order??Infinity) || stageOrder.compare(a.id,b.id) || stageOrder.compare(a.zone??"",b.zone??"") || stageOrder.compare(a.code,b.code)
+  return (a.order??Infinity)-(b.order??Infinity) || previewOrder(a)-previewOrder(b) || stageOrder.compare(a.id,b.id) || stageOrder.compare(a.zone??"",b.zone??"") || stageOrder.compare(a.code,b.code)
 }
 export function neighbours(list:Stage[], active:Stage) {
   // Match the chapter dropdown, independent of the current search and chapter.
@@ -142,6 +148,7 @@ export function launchBlock() {
     default: return t("本地战斗进行中", "Battle in progress");
   }
   if (!catalog.current) return t("请选择关卡", "Select a stage");
+  if (catalog.current.preview) return t("仅供预览","Preview only");
   if (catalog.current.trainingCamp)
     return session.live?.trainingGrounds?.includes(catalog.current.id) ? "" : t("仅供预览","Preview only");
   if (catalog.current.category==="DUEL" && catalog.current.preset) return t("仅供预览","Preview only");

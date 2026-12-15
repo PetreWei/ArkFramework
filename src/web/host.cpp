@@ -77,7 +77,7 @@ std::string list(const ArkResourcesV1& api, bool stages) {
 
 struct Data {
     resources::ResourceCatalog catalog;
-    OfflineCatalog offline;
+    OfflineCatalog offline, previews;
     std::unique_ptr<StageProvider> provider;
     std::string stages, operators, status;
 
@@ -92,10 +92,12 @@ struct Data {
         }
 #endif
         if (loaded && !provider) offline.load(root);
+        if (loaded) previews.load(root, "previews-v1");
         status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(workspace_version) +
                  ",\"loaded\":" + std::string(loaded ? "true" : "false") +
                  ",\"stages\":" + std::to_string(a.stage_count) +
                  ",\"operators\":" + std::to_string(a.character_count) +
+                 ",\"previews\":" + (previews.metadata().empty() ? "false" : "true") +
                  ",\"catalog\":" + (provider || !offline.metadata().empty() ? "true" : "false") +
                  ",\"details\":" + (provider ? "true" : "false") + "}";
     }
@@ -258,6 +260,14 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         if (!input.read(body.data(), length)) { res.status = 500; return; }
         respond_cached(req, res, body, json, entity_tag(body));
     });
+    if (!data.previews.metadata().empty()) {
+        server.Get("/api/v1/previews", static_json(data.previews.metadata()));
+        server.Get(R"(/api/v1/previews/([A-Za-z0-9_#-]+))", [&](const Request& req, Response& res) {
+            auto body = data.previews.detail(req.matches[1].str());
+            if (body.empty()) res.status = 404;
+            else cached(req, res, body, json);
+        });
+    }
     server.Get("/api/v1/stages", static_json(data.stages));
     server.Get("/api/v1/operators", static_json(data.operators));
     server.Get(R"(/api/v1/stages/([A-Za-z0-9_#-]+))", [&](const Request& r, Response& s) {

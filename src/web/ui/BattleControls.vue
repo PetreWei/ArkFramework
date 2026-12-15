@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import {controls as c} from "./controls"
 import {t} from "./i18n"
-import {session} from "./stores"
+import {catalog,session} from "./stores"
 import {connectionNotice} from "./rules"
 </script>
 <template>
   <div v-if="c" id="battle" :title="c.mode==='live'?'':c.state">
     <b v-if="c.mode==='live'&&c.online&&!session.live?.suspended">{{ c.state }}</b>
     <button v-if="c.canEnd" class="return" id="end" :disabled="c.sending" @click="c.send('end')">{{ t("结束并返回","End & return") }}</button>
+    <span v-else-if="catalog.current?.preview" class="previewLabel">{{ t("仅供预览","Preview only") }}</span>
     <template v-else-if="c.mode!=='live'">
       <small v-if="c.reason && c.reason!==connectionNotice(session.live)" role="status">{{ c.reason }}</small>
       <button id="launch" class="primary" :disabled="!!c.reason||c.sending" @click="c.send('start')">{{ t("开始本地战斗","Start local battle") }}</button>

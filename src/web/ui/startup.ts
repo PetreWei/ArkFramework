@@ -120,10 +120,47 @@ export function orderOperations(stages:Stage[]) {
   }
 }
 
+// Preview records are never published to the native resource index.
+export function appendPreviews(stages:Stage[], input:unknown) {
+  if(!Array.isArray(input) || !stages.length)return
+  const known=new Map(stages.map(s=>[s.id,s]))
+  const groups=new Map<string,number>()
+  for(const row of input) {
+    if(!isRecord(row) || typeof row.id!=="string" || !/^[a-zA-Z0-9_#-]+$/.test(row.id) || known.has(row.id) ||
+       typeof row.category!=="string" || !Object.hasOwn(categories,row.category) ||
+       typeof row.zone!=="string" || typeof row.area!=="string" || typeof row.code!=="string" ||
+       typeof row.name!=="string" || typeof row.preview!=="string" || !["level","map","record"].includes(row.preview))continue
+    const parent=typeof row.parent==="string" ? known.get(row.parent) : undefined
+    if(row.parent && (!parent || parent.category!==row.category))continue
+    // Historical missions share the rerun chapter. SW-EV predates act5d0.
+    const event=row.id.startsWith("act21side_") ? known.get("act21side_01") : undefined
+    const before=row.id.startsWith("act4d0_") ? known.get("act5d0_01")?.order : undefined
+    const family=typeof row.family==="string" ? row.family : row.id
+    const key=JSON.stringify([row.category,row.zone,family])
+    if(!groups.has(key))groups.set(key,groups.size)
+    const offset=(groups.get(key)!+1)/(input.length+1)
+    const position=before!==undefined ? before-1 : event?.order ?? operationOrder(row.category,sequenceSize)
+    const labels=(x:unknown)=>isRecord(x) && Object.values(x).every(v=>typeof v==="string") ? x as Record<string,string> : undefined
+    const entry:Stage={id:row.id,code:row.code,name:row.name,category:row.category,
+      area:parent?.area??event?.area??row.area,zone:parent?.zone??event?.zone??row.zone,path:"",difficulty:"",
+      familyKey:parent?.familyKey??key,variant:typeof row.variant==="string"?row.variant:undefined,
+      order:parent?.order??position+offset,
+      preview:row.preview as Stage["preview"], names:labels(row.names),areas:labels(row.areas),
+      operator:typeof row.operator==="string"?row.operator:undefined}
+    if(row.preset && Array.isArray(row.presetRoster) && row.presetRoster.every(id=>typeof id==="string")){
+      entry.preset=true
+      entry.presetRoster=row.presetRoster
+    }
+    stages.push(entry)
+    known.set(entry.id,entry)
+  }
+}
+
 export async function restoreEditor(info:WorkspaceInfo) {
-  const [metadata, slots] = await Promise.all([
+  const [metadata, slots, previews] = await Promise.all([
     info.catalog ? optional("catalog") : null,
     info.details ? optional("squads") : null,
+    info.previews ? optional("previews") : null,
   ])
   const parsed = parseCatalog(metadata, catalog.stages)
   if (parsed) {
@@ -132,6 +169,7 @@ export async function restoreEditor(info:WorkspaceInfo) {
     catalog.catalogReady = true
   }
   orderOperations(catalog.stages)
+  appendPreviews(catalog.stages,previews)
   if (slotList(slots)) squad.presets = slots
   else if (info.details) squad.storageIssue = true
 

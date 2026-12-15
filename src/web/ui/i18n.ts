@@ -21,6 +21,9 @@ export const roles: Record<string,[string,string]> = {
 };
 
 export function kind(e:Stage) {
+  if(e.preview && /^R[0-9]+$/.test(e.variant||""))return e.variant!
+  if(e.variant==="easy")return t("剧情体验","Story")
+  if(e.variant==="emergency")return t("紧急作战","Emergency")
   if(e.category==="BOSS_RUSH") {
     if(e.id.includes("_tm"))return t("定向试炼","Orientation")
     if(e.id.includes("_ex"))return t("恢宏试炼","Spectacular")

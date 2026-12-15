@@ -2,6 +2,21 @@
 
 On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen or use the tray menu to restart or quit.
 
+## Supplemental operation previews
+
+The optional preview pack adds read-only records without modifying the native resource index. Run these commands from the repository root with the sibling game data checkouts available. Use a fresh output directory for each build.
+
+```text
+python tools/build_previews.py --output build/previews-v1
+python tests/check_previews.py build/previews-v1
+```
+
+Install the verified folder as `runtime/data/previews-v1` beside `resource-index.tsv` and restart the web host. Keep the generated data local. To roll back, move that folder out of the data directory and restart the host. The original index takes precedence on ID collisions.
+
+The generator reads the CN game data and optionally uses the sibling resource and language packs. See `--help` for path overrides. Rebuild after a game data update. The local `coverage.json` lists records without level files and files without a catalog assignment. File counts differ from operation counts because difficulty variants can share a file and a single operation can reference multiple maps. The status API reports the base index size separately from the preview availability flag.
+
+Search by operator name for Paradox Simulation. Integrated Strategies groups linked emergency encounters and numbered replacement maps under the difficulty selector. File-only entries retain local IDs when no official name is available. A map-only record has no enemy or timeline panel. A record without a map remains searchable. All supplemental records disable launch. The displayed level data excludes dynamic mode effects and randomized encounter choices.
+
 ## Stages and Squad
 
 1. Choose a category, chapter or event, stage and difficulty. Navigate across chapters with the arrows or Alt+Up/Down. Operations follow ascending stage ID order. The bookmark, search, stage records and battle controls share the filter bar.

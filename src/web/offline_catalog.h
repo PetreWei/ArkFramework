@@ -29,8 +29,8 @@ class OfflineCatalog {
     }
 
 public:
-    void load(const std::filesystem::path& root) {
-        directory_ = paths::resources(root).parent_path() / "catalog-v1";
+    void load(const std::filesystem::path& root, const char* folder = "catalog-v1") {
+        directory_ = paths::resources(root).parent_path() / folder;
         metadata_ = read("metadata.json", 8 * 1024 * 1024);
     }
 
