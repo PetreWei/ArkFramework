@@ -5,7 +5,7 @@ import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 
 export interface RuntimeSnapshot {
-  tutorialFormations?: boolean
+  presetFormations?: boolean
   trainingGrounds?: string[]
   connected: boolean
   suspended?: boolean

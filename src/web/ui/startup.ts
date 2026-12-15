@@ -45,10 +45,10 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
       if (typeof value !== "string") return null
       next[field] = value
     }
-    if (row.tutorialRoster !== undefined) {
-      if (!Array.isArray(row.tutorialRoster) || !row.tutorialRoster.length ||
-          !row.tutorialRoster.every(id=>typeof id==="string" && id.length>0)) return null
-      next.tutorialRoster = row.tutorialRoster
+    if (row.presetRoster !== undefined) {
+      if (!Array.isArray(row.presetRoster) || row.preset!==true ||
+          !row.presetRoster.every(id=>typeof id==="string" && id.length>0)) return null
+      next.presetRoster = row.presetRoster
     }
     if (row.preset !== undefined) {
       if (typeof row.preset !== "boolean") return null

@@ -1,7 +1,7 @@
 // Run only on an isolated preview with the companion catalog.
 async page=>{
   let payload
-  const status={connected:true,instance:"test",ready:true,training:[],tutorialFormations:true}
+  const status={connected:true,instance:"test",ready:true,training:[],presetFormations:true}
   await page.route("**/api/v1/battle",route=>{
     if(route.request().method()==="POST")payload=route.request().postDataJSON()
     return route.fulfill({json:status})
@@ -11,9 +11,12 @@ async page=>{
   const data=await page.evaluate(async()=>{
     const response=await fetch("/api/v1/catalog",{headers:{Authorization:"Bearer "+sessionStorage.session}})
     const {filters}=await response.json()
-    return Object.entries(filters).filter(([,row])=>row.tutorialRoster).map(([id])=>id)
+    return Object.entries(filters).filter(([,row])=>row.presetRoster).map(([id])=>id)
   })
   if(!data.includes("tr_25")||!data.includes("lt_tr_03")||data.includes("act1halfidle_tr01"))throw Error("Tutorial classification")
+  for(const key of ["main_01-02","main_08-15","main_15-01","act11d0_s01#f#","act1enemyduel_01a"])
+    if(!data.includes(key))throw Error("Missing preset "+key)
+  if(data.includes("act11d0_s01"))throw Error("Normal TW-S-1 should be editable")
   await page.selectOption("#area","main_0")
   await page.selectOption("#quest","tr_01")
   await page.waitForSelector("#launch:enabled")
@@ -26,6 +29,17 @@ async page=>{
   if(payload?.stage!=="tr_01"||payload.members.length||payload.training.length)throw Error("Wrong formation")
   await page.selectOption("#quest","main_00-01")
   await page.waitForSelector("#panel-squad .add")
+  await page.waitForSelector("#launch:disabled")
+  await page.selectOption("#area","main_8")
+  await page.selectOption("#quest","main_08-15")
+  await page.waitForSelector("#panel-squad .scripted")
+  await page.waitForSelector("#launch:enabled")
+  await page.selectOption("#area","main_1")
+  await page.selectOption("#quest","main_01-02")
+  await page.waitForSelector("#launch:enabled")
+  if(await page.locator("#panel-squad .member").count()!==8)throw Error("1-2 roster")
+  await page.selectOption("#categories","DUEL")
+  await page.waitForFunction(()=>document.querySelector("#quest")?.value.includes("enemyduel_"))
   await page.waitForSelector("#launch:disabled")
   return data.length
 }

@@ -19,7 +19,7 @@ export function battleBar() {
     session.live?.notice === "launch-failed" ? t("上次启动失败", "Previous launch failed") : {
       offline: t("插件未连接", "Plugin offline"),
       queued: t("等待启动", "Queued"),
-      ready: catalog.current?.tutorialRoster && session.live?.tutorialFormations ? t("预设编队","Preset squad") : catalog.current?.preset ? t("暂不支持预设关卡", "Preset stage unavailable") : t("主页就绪", "Ready"),
+      ready: catalog.current?.category!=="DUEL" && catalog.current?.presetRoster && session.live?.presetFormations ? t("预设编队","Preset squad") : catalog.current?.preset ? t("暂不支持预设关卡", "Preset stage unavailable") : t("主页就绪", "Ready"),
       waiting: t("等待主页", "Waiting for home"),
       starting: t("启动中", "Starting"),
       active: t("本地战斗中", "In local battle"),
@@ -70,7 +70,7 @@ export async function sendBattle(action:"start"|"end") {
   } else if (launchBlock()) return;
   if (!session.live.instance) return;
   const payload = action==="end" ? { action, instance: session.live.instance }
-    : catalog.current.trainingCamp || catalog.current.tutorialRoster ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
+    : catalog.current.trainingCamp || catalog.current.presetRoster ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
     : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members.map(({trust,...build})=>build) };
   session.requestGeneration++;
   session.sending = true;

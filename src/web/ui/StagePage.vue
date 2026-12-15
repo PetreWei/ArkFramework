@@ -56,14 +56,17 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
             :tabindex="active===pane?0:-1" @click="selectPane(pane)">
             {{ labels[pane] }}
-            <small v-if="pane==='squad' && view.current.tutorialRoster">{{ t("预设编队","Preset squad") }}</small>
+            <small v-if="pane==='squad' && view.current.presetRoster">{{ t("预设编队","Preset squad") }}</small>
             <small v-else-if="pane==='squad'">{{ roster.team.length }}/12</small>
             <small v-if="pane==='enemies'">{{ view.details.enemies.length }}</small>
           </button>
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
-          <div v-if="view.current.tutorialRoster" class="faces" :class="{full:view.current.tutorialRoster.length>6}">
-            <div v-for="(id,i) in view.current.tutorialRoster" :key="i" class="member" :title="nameOf(id)">
+          <p class="scripted" v-if="view.current.presetRoster?.length===0">
+            {{ t("本关使用关卡预设，无干员卡牌","This operation uses a preset with no operator cards.") }}
+          </p>
+          <div v-else-if="view.current.presetRoster" class="faces" :class="{full:view.current.presetRoster.length>6}">
+            <div v-for="(id,i) in view.current.presetRoster" :key="i" class="member" :title="nameOf(id)">
               <span class="facePhoto"><img v-face="id" class="portrait" :alt="nameOf(id)"></span>
               <ClassBadge v-if="categories.has(id)" :category="categories.get(id) || ''"/>
             </div>
@@ -112,6 +115,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .paneTabs small{font:12px Consolas,monospace}
 .intelPanel section{border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
 .counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
+.scripted{margin:auto;padding:16px;text-align:center;color:var(--soft)}
 .faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;overflow:auto;padding:12px}
 .faces.full{grid-template-columns:repeat(6,minmax(0,1fr))}
 .faces button{min-width:0;padding:0;overflow:hidden;white-space:normal;background:#22303e;border:1px solid #364754;border-radius:6px}
