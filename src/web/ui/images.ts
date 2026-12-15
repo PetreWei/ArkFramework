@@ -1,5 +1,7 @@
-const urls = new Map();
-async function image(img, id, portrait) {
+import {api} from "./api"
+
+const urls = new Map<string,Promise<string>>();
+export async function image(img:HTMLImageElement, id:string, portrait=false):Promise<void> {
   const path = (portrait ? "images/" : "avatars/") + encodeURIComponent(id);
   try {
     if (!urls.has(path))
@@ -9,12 +11,12 @@ async function image(img, id, portrait) {
           .then((r) => r.blob())
           .then((blob) => URL.createObjectURL(blob)),
       );
-    const url = await urls.get(path);
+    const url = await urls.get(path)!;
     if (img.isConnected) img.src = url;
     if (urls.size > 110) {
-      const oldest = urls.keys().next().value;
+      const oldest = urls.keys().next().value!;
       urls
-        .get(oldest)
+        .get(oldest)!
         .then((u) => URL.revokeObjectURL(u))
         .catch(() => {});
       urls.delete(oldest);

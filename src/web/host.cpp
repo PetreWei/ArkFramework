@@ -25,6 +25,9 @@ using namespace std::chrono_literals;
 using namespace httplib;
 using Clock = std::chrono::steady_clock;
 std::string_view page();
+bool game_minimized(const std::filesystem::path& root) {
+    return runtime_window_minimized(root);
+}
 
 namespace {
 std::string secret() {
@@ -86,7 +89,8 @@ struct Data {
             provider = loadProvider(root);
         }
 #endif
-        status = "{\"version\":1,\"loaded\":" + std::string(loaded ? "true" : "false") +
+        status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(workspace_version) +
+                 ",\"loaded\":" + std::string(loaded ? "true" : "false") +
                  ",\"stages\":" + std::to_string(a.stage_count) +
                  ",\"operators\":" + std::to_string(a.character_count) +
                  ",\"details\":" + (provider ? "true" : "false") + "}";
@@ -119,6 +123,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     std::error_code ec;
     auto stamp = std::filesystem::last_write_time(index, ec);
     Data data(base);
+    if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
     auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
     std::atomic<LauncherState> launcherState{inspect()};

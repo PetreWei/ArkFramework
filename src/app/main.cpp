@@ -13,6 +13,7 @@
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
 #include "host.h"
+#include "runtime_layout.h"
 #include "../runtime_files.h"
 
 namespace {
@@ -182,6 +183,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     const bool check = args && !wcscmp(args, L"--check");
     try {
         if (!args || !*args || !wcscmp(args, L"--web")) {
+            const auto base = loader_directory();
+            if (fs::is_regular_file(base / ".tools/consolidate-runtime")) {
+                ScopedHandle guard(CreateMutexW(nullptr, FALSE, L"Local\\ArkFramework.Layout"));
+                if (!guard.valid() || GetLastError() == ERROR_ALREADY_EXISTS) return 6;
+                ScopedHandle owner(OpenEventW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Web.Activate"));
+                const bool offline = !owner.valid() && GetLastError() == ERROR_FILE_NOT_FOUND;
+                ScopedHandle loader(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
+                if (offline && !loader.valid() && GetLastError()==ERROR_FILE_NOT_FOUND) {
+                    const auto current = current_session();
+                    if (!current.game && !current.legacy_loader && !ark::layout::consolidate(base))
+                        return notice(L"运行目录迁移未完成。原文件已保留，请检查目录冲突。", 6);
+                }
+            }
             auto root = runtime_directory();
             if (!fs::is_directory(root / "data") && !fs::is_regular_file(ark::paths::resources(root))) {
                 auto dev = loader_directory().parent_path().parent_path().parent_path();

@@ -2,15 +2,15 @@ import { reactive, shallowRef } from "vue"
 
 type Gate = [number,number]
 export interface Operator { id:string; name:string; category:string; code:string; rarity:number }
-interface Training {
+export interface Training {
   levels:number[]
-  skills:{gate:Gate}[]
-  modules:{id:string; name:string; code:string; gate:Gate}[]
+  skills:{gate:Gate; ranks:Gate[]}[]
+  modules:{id:string; name:string; code:string; gate:Gate; max:number}[]
   branch?:string
   position?:string
   factions?:string[]
 }
-interface Member {
+export interface Member {
   id:string; elite:number; level:number; potential:number
   skill:number; skillLevel:number; module:string; moduleLevel:number
 }

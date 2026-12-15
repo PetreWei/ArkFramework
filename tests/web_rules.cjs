@@ -6,12 +6,24 @@ const vm = require("node:vm");
 
 const context = vm.createContext({
   sessionStorage: { removeItem(key) { delete this[key]; } }, document: {hidden: false}, setTimeout() {},
-  $: () => null, flash() {}, render() {}, esc: String,
+  $: () => null, flash() {}, render() {}, status() {}, esc: String,
 });
 const run = (code) => vm.runInContext(code, context);
-for (const name of ["state", "i18n", "rules", "draft", "training", "roster", "battle", "analysis"]) {
-  const file = path.join(__dirname, "../src/web", name + ".js");
-  vm.runInContext(fs.readFileSync(file, "utf8"), context, {filename: file});
+const ts = require("../src/web/ui/node_modules/typescript");
+const model = fs.readFileSync(path.join(__dirname,"../src/web/ui/workspace.ts"),"utf8");
+context.exports = {};
+run(ts.transpile(model,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}));
+const workspace = context.exports.initialWorkspace();
+context.ArkUI = {workspace};
+for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
+  get:()=>workspace[name], set:value=>{workspace[name]=value}
+});
+context.ws = workspace;
+// Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
+for (const name of ["i18n", "rules", "draft", "training", "squads", "battle", "analysis"]) {
+  const file = path.join(__dirname, "../src/web/ui", name + ".ts");
+  const source = fs.readFileSync(file, "utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
+  vm.runInContext(ts.transpile(source, {target:ts.ScriptTarget.ES2022}), context, {filename:file});
 }
 
 async function test() {
@@ -113,6 +125,14 @@ async function test() {
   assert.throws(() => run('applyDraft({version:1, team:["a","a"], starred:[], recent:[]})'));
   assert.throws(() => run('applyDraft({version:1, team:["a"], training:[{}], starred:[], recent:[]})'));
   assert.equal(run("team.join()"), "a");
+  context.confirm = () => true;
+  context.postBattle = async request => {
+    assert.equal(request.expected, null);
+    return {error:"slot-conflict",slots:[{stage:"other",members:[]}]};
+  };
+  await run("storeTeam()");
+  assert.equal(run("presets[0].stage"),"other");
+  assert.equal(run("team.join()"),"a");
   console.log("Web rules, reconnect and dispatch checks passed");
 }
 test().catch(error => { console.error(error); process.exitCode = 1; });

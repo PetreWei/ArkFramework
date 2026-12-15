@@ -1,4 +1,10 @@
-import { createApp, reactive } from "vue"
+import { createApp, reactive, shallowReactive, toRefs } from "vue"
+import { createPinia, defineStore } from "pinia"
+import { initialWorkspace } from "./workspace"
+const pinia = createPinia()
+// Large catalog arrays stay raw. UI adapters publish a view after each edit.
+export const workspace = defineStore("workspace", () => toRefs(shallowReactive(initialWorkspace())))(pinia)
+export {api, json, postBattle, headers, changeSystem, watchService} from "./api"
 import Shell from "./Shell.vue"
 export {updateControls} from "./controls"
 export {updateRoster} from "./roster"
@@ -6,6 +12,7 @@ export {stage,teamPage,analysisPage,flash} from "./pages"
 
 export interface Snapshot {
   draftIssue: string
+  runtimeIssue: string
   mode: string
   english: boolean
   details: boolean
@@ -43,6 +50,6 @@ export interface Bridge {
 
 export function mount(api: Bridge, initial: Snapshot) {
   const state = reactive(initial)
-  createApp(Shell, { api, state }).mount("#shell")
+  createApp(Shell, { api, state }).use(pinia).mount("#shell")
   return (next: Snapshot) => Object.assign(state, next)
 }

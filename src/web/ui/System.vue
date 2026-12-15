@@ -59,7 +59,13 @@ async function change(body:string) {
     await api.change(body)
     feedback.value = t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
-  } catch { feedback.value = t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.") }
+  } catch (error) {
+    const code = error instanceof Error ? error.message : ""
+    feedback.value = code === "409" ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
+      : code === "503" ? t("原生核心未连接","Core unavailable")
+      : code === "504" ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
+      : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
+  }
   finally { pending.value = false; await refresh() }
 }
 function manage(index:number, action:number) {

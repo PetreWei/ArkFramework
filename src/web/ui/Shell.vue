@@ -33,6 +33,13 @@ const status = computed(() => ({
       <button id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
     </div>
   </div></header>
+  <div v-if="state.runtimeIssue" class="wrap draft-warning" role="alert">
+    {{ state.runtimeIssue === "unconfirmed"
+      ? t("上次操作结果未知，正在重新查询。请勿重复操作。","Checking the last request. Do not repeat it.")
+      : state.runtimeIssue === "transition-timeout"
+      ? t("场景切换超过 30 秒。请检查系统日志，工作台不会自动重试。","Transition over 30 seconds. Check System logs. No automatic retry.")
+      : t("上次启动失败，请查看系统日志。","Last launch failed. Check System logs.") }}
+  </div>
   <div v-if="state.draftIssue" class="wrap draft-warning" role="alert">
     {{ state.draftIssue === "conflict"
       ? t("其他标签页已更新草稿。此页已暂停自动保存，请先备份编队再刷新。","Draft changed in another tab. Autosave paused. Back up this squad before refreshing.")

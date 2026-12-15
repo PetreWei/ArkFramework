@@ -6,6 +6,7 @@ export interface Stage {
   category: string
   zone?: string
   area?: string
+  variant?: string
   preset?: boolean
   path: string
   difficulty: string

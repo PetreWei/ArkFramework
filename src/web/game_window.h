@@ -4,7 +4,7 @@
 namespace ark::web {
 // Restrict inspection to the Unity window belonging to this runtime's core.
 // No focus changes, window messages or cross-process reads.
-inline bool game_minimized(const std::filesystem::path& root) {
+inline bool runtime_window_minimized(const std::filesystem::path& root) {
     runtime::Channel channel(root, false);
     if (!channel.fresh() || channel.get()->states[1] != runtime::Active) return false;
     const auto pid = static_cast<DWORD>(channel.get()->pid);

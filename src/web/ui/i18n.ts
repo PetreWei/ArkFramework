@@ -1,5 +1,8 @@
-const t = (zh, english) => (en ? english : zh);
-const roles = {
+import {workspace as ws} from "./main"
+import type {Stage} from "./stages"
+
+export const t = (zh:string, english:string) => (ws.en ? english : zh);
+export const roles: Record<string,[string,string]> = {
   PIONEER: ["先锋", "Vanguard"],
   WARRIOR: ["近卫", "Guard"],
   TANK: ["重装", "Defender"],
@@ -9,11 +12,11 @@ const roles = {
   SUPPORT: ["辅助", "Supporter"],
   SPECIAL: ["特种", "Specialist"],
 };
-const role = (o) => (roles[o.category] ? t(...roles[o.category]) : o.category);
-function kind(e) {
+
+export function kind(e:Stage) {
   if (e.variant)
-    return en
-      ? { 普通: "Normal", 磨难: "Adverse", 六星: "Six-star", 突袭: "Challenge" }[e.variant] || e.variant
+    return ws.en
+      ? { 普通: "Normal", 磨难: "Adverse", 六星: "Six-star", 突袭: "Challenge" }[e.variant as "普通"|"磨难"|"六星"|"突袭"] || e.variant
       : e.variant;
   return e.id.endsWith("#f#")
     ? t("突袭", "Challenge")
@@ -24,7 +27,7 @@ function kind(e) {
         : t("普通", "Normal");
 }
 
-const categories = {
+export const categories: Record<string,[string,string]> = {
   MAIN: ["主题曲", "Main Theme"],
   INTERMEZZI: ["插曲", "Intermezzi"],
   SIDE: ["别传", "Side Stories"],

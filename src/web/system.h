@@ -74,7 +74,7 @@ public:
         auto* s = channel.get();
         if (std::to_string(s->pid) != pid || !s->states[id] || s->states[id] == runtime::Busy)
             return 409;
-        if (game_minimized(root_)) return 409;
+        if (runtime_window_minimized(root_)) return 409;
         const LONG command = static_cast<LONG>(id * 10 + action);
         if (InterlockedCompareExchange(&s->command, command, 0) != 0) return 409;
         for (int i = 0; i < 240; ++i) {

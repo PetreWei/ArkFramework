@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [vue()],
   build: {
     target: "es2022",
-    lib: { entry: "main.ts", name: "ArkUI", formats: ["iife"], fileName: () => "shell.js", cssFileName: "shell" },
+    lib: { entry: "workbench.ts", name: "ArkUI", formats: ["iife"], fileName: () => "shell.js", cssFileName: "shell" },
     reportCompressedSize: false,
   },
 })

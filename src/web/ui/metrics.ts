@@ -16,10 +16,7 @@ export interface Meter {
   series?: [number,number][]
   rows: Hit[]
 }
-interface Member {
-  id:string; elite:number; level:number; potential:number; skill:number; skillLevel:number
-  module:string; moduleLevel:number
-}
+import type {Member} from "./roster"
 export interface RecordEntry extends Meter {
   time:number
   squad:{members:Member[]; stage:string; label:string}

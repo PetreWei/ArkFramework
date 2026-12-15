@@ -18,6 +18,7 @@
 #include <dxgi.h>
 
 #include <chrono>
+#include <cstdio>
 #include <cwchar>
 #include <filesystem>
 
@@ -220,7 +221,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
         return kExitNoDevice;
     }
     create_render_target();
-    ShowWindow(window, SW_SHOW);
+    // Frame dispatch needs a visible client area. Never steal focus from the user.
+    if (self_test) {
+        SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0,
+                     SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    } else ShowWindow(window, SW_SHOW);
     UpdateWindow(window);
 
     HMODULE framework = nullptr;
@@ -306,6 +311,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
         return kExitCloseTestFailed;
     }
     if (self_test && !self_test_passed) {
+        std::fprintf(stderr, "Replay interrupted: state=%d events=%u failed=%d rendered=%d elapsed=%llu ms\n",
+                     static_cast<int>(self_test_state), replay.count, replay.failed, was_rendered,
+                     static_cast<unsigned long long>(GetTickCount64()-host_started));
         return kExitSelfTestFailed;
     }
     return auto_close && !was_rendered ? kExitNotRendered : kExitSuccess;

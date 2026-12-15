@@ -24,12 +24,12 @@ int main(int argc, char** argv) {
         status->tick = GetTickCount64();
         status->states[1] = ark::runtime::Active;
         ShowWindow(w, SW_SHOWMINNOACTIVE);
-        bool ok = ark::web::game_minimized(argv[1]);
+        bool ok = ark::web::runtime_window_minimized(argv[1]);
         status->states[1] = ark::runtime::Inactive;
-        ok = ok && !ark::web::game_minimized(argv[1]);
+        ok = ok && !ark::web::runtime_window_minimized(argv[1]);
         status->states[1] = ark::runtime::Active;
         ShowWindow(w, SW_SHOWNOACTIVATE);
-        ok = ok && !ark::web::game_minimized(argv[1]);
+        ok = ok && !ark::web::runtime_window_minimized(argv[1]);
         DestroyWindow(w);
         return ok ? 0 : 5;
     }

@@ -1,4 +1,4 @@
-# 8.2 浏览器工作台
+# 8.3 浏览器工作台
 
 在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整安装可通过 `ArkFramework.exe --loader` 启动原生加载器。单独发布的 Web 组件不含原生运行库。
 
@@ -21,7 +21,7 @@ cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmak
 ### 维护说明
 
 - `src/web/host.cpp` 负责服务生命周期、单实例激活和版本切换。`draft_routes.h` 通过 ETag 防止旧标签页覆盖更新的草稿。
-- `game_window.h` 通过当前运行目录的核心状态识别对应游戏窗口。`battle.js` 管理状态轮询和请求，`images.js` 管理头像缓存。
+- `game_window.h` 通过当前运行目录的核心状态识别对应游戏窗口。`ui/battle.ts` 管理状态轮询和请求，`ui/images.ts` 管理头像缓存。
 - `cmake/verify-release.cmake` 在复制用户数据前检查发行目录、原生依赖和入口自检，随后生成 `SHA256SUMS`。该清单不包含迁入的用户文件。
 
 首次从不支持该协议的旧版升级，或切换运行目录时，请先保存编队，再从托盘退出旧 Web 服务。托盘的「重启 Web 服务」只重新加载当前进程的服务和索引。7.6 及更早版本没有单实例协议。
@@ -107,7 +107,7 @@ cmake --install build/browser --prefix package/browser
 - 在地图右侧切换「敌人情报」和「编队」，可直接按职业和星级筛选、拖入干员及调整顺序。侧栏与编队页共用同一份草稿，切换关卡不会清空队伍。
 - 编队页按职业、星级筛选。点击卡片加入或移除，也可拖到队伍里。拖动队员或依次点选两个位置完成排序。最多 12 人。空位用于追加，不保留间隔。
 - 点击队员头像或使用「配置干员」切换编辑对象。调整精英阶段会将等级设到该阶段上限。降低练度会清除未解锁的技能和模组，并限制技能等级。
-- 选择槽位后点击「保存编队」，将关卡、队员顺序和所有练度保存在运行目录的 `config/web-squad-1.json` 至 `web-squad-5.json`。点击「切换」将选定存档载入当前标签页，未保存的编辑会被替换。切换不会自动同步或开战。
+- 选择槽位后点击「保存编队」，将关卡、队员顺序和所有练度保存在运行目录的 `config/web-squad-1.json` 至 `web-squad-5.json`。点击「切换」将选定存档载入当前标签页，未保存的编辑会被替换。切换不会自动同步或开战。保存时会比较当前槽位与上次读取的内容。如果另一标签页先保存，系统会刷新槽位列表并保留当前编辑。损坏的槽位不会被覆盖。
 - 刷新同一标签页保留编队和语言。支持导出包含练度及关卡的 JSON v2，也可以导入仅包含干员 ID 的 v1。
 - 组件源码在 `src/web/ui`，启动代码与数据适配在 `src/web`。CMake 将 Vue 产物、HTML、CSS 和脚本内嵌到 EXE。发布 EXE 无需额外的前端服务器。
 
@@ -133,7 +133,7 @@ Web 组件包含 EXE 与许可证。双击即可启动。使用完整安装时�
 - 接口位于 /api/v1，使用 Authorization Bearer 认证。只接受当前主机名和同源浏览器请求。GET status 返回目录状态，stages 和 operators 返回 JSON 列表，avatars/{id} 返回 PNG，stages/{id} 由可选模块提供。列表和图片支持 ETag 重验证。
 - GET events 使用流式 fetch 读取 SSE。先发送 status，之后每 5 秒发送心跳，检测到索引修改时发送 index-changed。最多同时保留两条事件连接。
 - 点击「关闭服务」调用 POST stop。关闭所有标签页后宿主继续运行。加载的数据提供程序随着宿主释放。
-- 需要自定义关卡数据时，在独立构建目录配置 ARK_WEB_PROVIDER_DIR，提供定义 ark_stage_provider 静态库的 CMake 子目录，实现 src/web/provider.h。数据查询可能来自多个线程。提供程序仅接收目录中已验证的 ID。
+- 需要自定义关卡数据时，在独立构建目录配置 ARK_WEB_PROVIDER_DIR，提供定义 ark_stage_provider 静态库的 CMake 子目录，实现 include/ark/workspace.h 的版本 2 接口。数据查询可能来自多个线程。关卡详情接收目录中已验证的 ID，写入操作还需提供程序验证请求内容。
 - HTTP 使用 [cpp-httplib v0.70.0](https://github.com/yhirose/cpp-httplib/tree/1f59c57662156cc07bd7638b68534d90b430dff1)，MIT 许可证随包发布。
 
 ## 性能采样

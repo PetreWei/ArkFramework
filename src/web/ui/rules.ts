@@ -1,22 +1,28 @@
-function neighbours(list, active) {
+import {workspace as ws} from "./main"
+import {t, kind} from "./i18n"
+import type {Member, Training} from "./roster"
+import type {Stage} from "./stages"
+import type {RuntimeSnapshot} from "./workspace"
+
+export function neighbours(list:Stage[], active:Stage) {
   const sequence = list.filter(s => s.category === active.category && s.zone === active.zone &&
     kind(s) === kind(active)).sort((a, b) => a.code.localeCompare(b.code, "en", {numeric:true}));
   const index = sequence.indexOf(active);
   return [sequence[index - 1], sequence[index + 1]];
 }
 
-function matchMeta(op, filters) {
+export function matchMeta(op:Training, filters:{branch:string;position:string;factions:string}) {
   return (!filters.branch || op?.branch === filters.branch) &&
     (!filters.position || op?.position === filters.position) &&
-    (!filters.factions || op?.factions?.includes(filters.factions));
+    (!filters.factions || !!op?.factions?.includes(filters.factions));
 }
 
-const unlocked = (m, [e, l]) => m.elite > e || (m.elite === e && m.level >= l);
-function defaults(id) {
+export const unlocked = (m:Member, [e, l]:[number,number]) => m.elite > e || (m.elite === e && m.level >= l);
+export function defaults(id:string) {
   return {
     id,
     elite: 0,
-    level: training[id].levels[0],
+    level: ws.training[id].levels[0],
     potential: 1,
     skill: 0,
     skillLevel: 1,
@@ -24,8 +30,8 @@ function defaults(id) {
     moduleLevel: 0,
   };
 }
-function limits(m) {
-  const op = training[m.id],
+export function limits(m:Member) {
+  const op = ws.training[m.id],
     skill = op.skills[m.skill - 1],
     mod = op.modules.find((x) => x.id === m.module);
   let cap = 0;
@@ -38,8 +44,8 @@ function limits(m) {
   }
   return { cap, max: mod && unlocked(m, mod.gate) ? mod.max : 0 };
 }
-function promote(member, full, skillChoice = "", moduleChoice = "") {
-  const op = training[member.id];
+export function promote(member:Member, full:boolean, skillChoice = "", moduleChoice = "") {
+  const op = ws.training[member.id];
   const elite = op.levels.length - 1;
   const m = { ...member, elite, level: op.levels[elite] };
   if (!full) return m;
@@ -59,12 +65,12 @@ function promote(member, full, skillChoice = "", moduleChoice = "") {
   return m;
 }
 
-function checked(rows, ids) {
+export function checked(rows:Member[]|null|undefined, ids:string[]):Record<string,Member> {
   if (!Array.isArray(rows) || rows.length !== ids.length) throw Error();
   return Object.fromEntries(
     rows.map((m, i) => {
-      const op = training[ids[i]];
-      const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+      const op = ws.training[ids[i]];
+      const inRange = (n:number, min:number, max:number) => Number.isInteger(n) && n >= min && n <= max;
       if (
         !op ||
         m.id !== ids[i] ||
@@ -78,25 +84,27 @@ function checked(rows, ids) {
       const { cap, max } = limits(m);
       if (!inRange(m.skillLevel, 1, m.skill ? cap : 1) || !inRange(m.moduleLevel, m.module ? 1 : 0, max))
         throw Error();
-      return [m.id, Object.fromEntries(Object.keys(defaults(m.id)).map((k) => [k, m[k]]))];
+      const {id,elite,level,potential,skill,skillLevel,module,moduleLevel} = m;
+      return [id, {id,elite,level,potential,skill,skillLevel,module,moduleLevel}];
     }),
   );
 }
 
-function canReturn(status) {
-  return status?.connected && !status.suspended && (status.queued || (status.owned && [1, 2].includes(status.phase)));
+export function canReturn(status:RuntimeSnapshot|null) {
+  return status?.connected && !status.suspended && (status.queued || (status.owned && [1, 2].includes(status.phase ?? -1)));
 }
 
-function launchBlock() {
-  if (sending) return t("请求处理中", "Request pending");
-  if (live?.suspended) return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
-  if (!live?.connected || !live.instance) return t("等待插件连接", "Connecting to plugin");
-  if (live.queued || live.owned) return t("本地战斗进行中", "Battle in progress");
-  if (!live.ready) return t("请先返回游戏主页", "Return to the game home screen");
-  if (!current) return t("请选择关卡", "Select a stage");
-  if (current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
-  if (!team.length) return t("请先添加干员", "Add an operator");
-  if (!presets.length || !live.training || !team.every(id => training[id]))
+export function launchBlock() {
+  if (ws.uncertain) return t("正在确认上次操作，请勿重复发送", "Checking previous request");
+  if (ws.sending) return t("请求处理中", "Request pending");
+  if (ws.live?.suspended) return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
+  if (!ws.live?.connected || !ws.live.instance) return t("等待插件连接", "Connecting to plugin");
+  if (ws.live.queued || ws.live.owned) return t("本地战斗进行中", "Battle in progress");
+  if (!ws.live.ready) return t("请先返回游戏主页", "Return to the game home screen");
+  if (!ws.current) return t("请选择关卡", "Select a stage");
+  if (ws.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
+  if (!ws.team.length) return t("请先添加干员", "Add an operator");
+  if (!ws.presets.length || !ws.live.training || !ws.team.every(id => ws.training[id]))
     return t("练度数据不可用", "Training data unavailable");
   return "";
 }
