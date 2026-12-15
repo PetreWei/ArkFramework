@@ -1,4 +1,4 @@
-import {catalog, preferences, session} from "./stores"
+import {catalog, preferences, session, squad as editor} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
@@ -26,6 +26,7 @@ export function analysisPage() {
     restore(squad) {
       try {
         restore(squad);
+        editor.unsaved = true;
         preferences.mode = "team";
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));

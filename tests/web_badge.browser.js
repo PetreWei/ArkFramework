@@ -15,7 +15,7 @@ async page=>{
   await el("#teamTab").click()
   async function add(key){
     await el("#query").fill(key)
-    await el('[data-id="'+key+'"]').click()
+    await el('[data-id="'+key+'"]').dblclick()
   }
   await add(id)
   const field=el("#edit-module")

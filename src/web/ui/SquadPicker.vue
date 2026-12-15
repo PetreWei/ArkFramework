@@ -8,7 +8,7 @@ const editing=ref(-1)
 const name=ref("")
 const slots=computed(()=>r.value.presets.map((p,i)=>({i,favorite:!!p?.favorite}))
   .sort((a,b)=>Number(b.favorite)-Number(a.favorite)))
-const title=(i:number)=>r.value.presets[i]?.name || t("编队 ","Squad ")+(i+1)
+const title=(i:number)=>i<0 ? t("未保存","Unsaved") : r.value.presets[i]?.name || t("编队 ","Squad ")+(i+1)
 
 function position(){
   const box=trigger.value!.getBoundingClientRect()
@@ -28,9 +28,8 @@ function toggle(e:Event){
     menu.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
   }
 }
-function select(i:number){
-  r.value.selectSlot(i)
-  menu.value?.hidePopover()
+async function select(i:number){
+  if(await r.value.selectSlot(i))menu.value?.hidePopover()
 }
 async function rename(i:number){
   name.value=r.value.presets[i]?.name || ""
@@ -57,8 +56,9 @@ function step(event:KeyboardEvent){
 </script>
 <template>
   <button ref="trigger" id="squadSlot" popovertarget="squadChoices" :value="r.slotIndex"
-    :title="title(r.slotIndex)" :aria-label="t('编队槽','Squad slot')+' · '+title(r.slotIndex)" :disabled="r.savingSlot">
+    :title="title(r.slotIndex)" :aria-label="t('编队槽','Squad slot')+' · '+title(r.slotIndex)" :disabled="r.savingSlot && !r.unsaved">
     <span>{{ title(r.slotIndex) }}</span>
+    <small v-if="r.unsaved && !r.savingSlot && r.slotIndex>=0" role="status">{{ t("未保存","Unsaved") }}</small>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
   <div ref="menu" id="squadChoices" popover="auto" @toggle="toggle" @keydown.down.prevent="step" @keydown.up.prevent="step">
@@ -72,7 +72,7 @@ function step(event:KeyboardEvent){
           </button>
         </template>
         <template v-else>
-          <button :data-slot="i" :aria-current="r.slotIndex===i" :disabled="r.savingSlot" @click="select(i)">{{ title(i) }}</button>
+          <button :data-slot="i" :aria-current="r.slotIndex===i" :disabled="r.savingSlot && !r.unsaved" @click="select(i)">{{ title(i) }}</button>
           <button class="renameSlot" :aria-label="t('重命名编队','Rename squad')+' · '+title(i)"
             :title="t('重命名编队','Rename squad')" :disabled="r.savingSlot" @click="rename(i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
@@ -85,6 +85,7 @@ function step(event:KeyboardEvent){
 </template>
 <style scoped>
 #squadSlot{flex:1 1 120px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:100px;height:auto;min-height:34px;padding:5px 9px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+small{color:#ffcf73;margin-left:auto;white-space:nowrap}
 svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #squadChoices{position:fixed;inset:auto;margin:0;padding:5px;background:#161f29;color:white;border:1px solid #405363;border-radius:7px;box-shadow:0 8px 24px #0008}
 #squadChoices:popover-open{display:flex;flex-direction:column}

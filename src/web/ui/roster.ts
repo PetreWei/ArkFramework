@@ -30,7 +30,7 @@ interface Roster {
   presets:(SquadInfo & {stage:string; label:string; members:Member[]}|null)[]
   slotIndex:number
   savingSlot:boolean
-  canSave:boolean
+  unsaved:boolean
   canRedo:boolean
   canUndo:boolean
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
@@ -38,17 +38,15 @@ interface Roster {
   builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
-  storeTeam:()=>void
   newSlot:()=>Promise<boolean>
   renameSlot:(index:number,name:string)=>Promise<boolean>
-  recallTeam:()=>void
   exportTeam:()=>void
   importTeam:(file:File)=>void
   updateBuild:(key:keyof Member,value:string)=>void
   applyTraining:(action:string,skill:string,mod:string,potential?:number)=>void
   matchMeta:(op:Training,criteria:typeof filters)=>boolean
   unlocked:(member:Member,gate:Gate)=>boolean
-  selectSlot:(index:number)=>void
+  selectSlot:(index:number)=>Promise<boolean>
   edit:(id:string)=>void
   clear:()=>void
 }

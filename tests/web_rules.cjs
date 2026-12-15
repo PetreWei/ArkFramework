@@ -62,7 +62,7 @@ async function test() {
       modules:[{id:"x", code:"CHG-X", gate:[2,60], max:3}]
     }, b:{levels:[30], skills:[], modules:[]} };
     team = ["a","b"];
-    catalogReady = true; presets = [null];
+    catalogReady = true; presets = [];
     builds = checked(team.map(id => promote(defaults(id),true)), team);
     live = {instance:"first",connected:true,ready:true,training:[]};
   `);
@@ -201,12 +201,31 @@ async function test() {
   assert.throws(() => run('applyDraft({version:1, team:["a","a"], starred:[], recent:[]})'));
   assert.throws(() => run('applyDraft({version:1, team:["a"], training:[{}], starred:[], recent:[]})'));
   assert.equal(run("team.join()"), "a");
-  context.confirm = () => true;
+  let release;
+  const blocked = new Promise(resolve=>{release=resolve});
+  const writes=[];
+  context.saveSlot = async request=>{
+    assert.equal(request.expected,writes.at(-1) ?? null);
+    writes.push(request.squad);
+    if(writes.length===1)await blocked;
+    return [request.squad];
+  };
+  run("slotIndex=0; autosave()");
+  await Promise.resolve();
+  run('team=[];autosave();team=["a","b"];autosave()');
+  const settled=run("flushSquad()");
+  release();
+  assert.equal(await settled,true);
+  assert.deepEqual(writes.map(p=>p.members.length),[1,2]);
+  run('team=["a"];presets=[null]');
+  context.confirm = () => false;
   context.saveSlot = async request => {
     assert.equal(request.expected, null);
     return {error:"slot-conflict",slots:[{stage:"other",members:[]}]};
   };
-  await run("storeTeam()");
+  await run("slotIndex=0; autosave();flushSquad()");
+  assert.equal(run("unsaved"),true);
+  assert.equal(await run("selectSlot(0)"),false);
   assert.equal(run("presets[0].stage"),"other");
   assert.equal(run("team.join()"),"a");
   await startupChecks();

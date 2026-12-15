@@ -55,10 +55,20 @@ const matches = computed(()=>{
 const pageCount = computed(()=>Math.ceil(matches.value.length/24))
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
-function toggle(id:string) {
-  const i=r.value.team.indexOf(id)
-  if(i<0) r.value.move(id,r.value.team.length)
-  else r.value.removeMember(i)
+const queryInput=ref<HTMLInputElement>()
+const empty=ref(-1)
+watch([()=>r.value.slotIndex,()=>r.value.team.join(),()=>r.value.member?.id],()=>{empty.value=-1})
+function selectPosition(i:number){
+  const id=r.value.team[i]
+  empty.value=id ? -1 : i
+  if(id)r.value.edit(id)
+  else {
+    queryInput.value?.focus()
+    queryInput.value?.select()
+  }
+}
+function add(id:string){
+  if(!r.value.team.includes(id))r.value.move(id,empty.value<0?r.value.team.length:empty.value)
 }
 function start(e:DragEvent,id:string) {
   if(!id || !e.dataTransfer) return
@@ -82,12 +92,10 @@ function readFile() {
   <section class="lineup">
     <div class="head teamBar">
       <h2>{{ t("编队","Squad") }}</h2>
-      <template v-if="r.presets.length">
-      <SquadPicker/>
-      <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
-      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam()">{{ t("保存","Save") }}</button>
-      </template>
-      <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam">{{ t("排序","Sort") }}</button>
+      <SquadPicker v-if="r.presets.length"/>
+      <button id="sortTeam" :title="t('排序','Sort')" :aria-label="t('排序','Sort')" :disabled="r.team.length<2" @click="r.sortTeam">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M3 11h8M3 17h4M17 9v12m-4-4 4 4 4-4"/></svg>
+      </button>
       <div class="fileActions">
         <button id="import" :title="t('导入','Import')" :aria-label="t('导入','Import')" @click="file?.click()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
@@ -102,11 +110,11 @@ function readFile() {
       </button>
     </div>
     <div class="slots" id="slots">
-      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i,editing:r.team[i]===r.member?.id && !!r.member}"
-        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" :tabindex="r.team[i]?0:-1" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
-        :aria-pressed="!!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="r.team[i] && r.edit(r.team[i])"
+      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
+        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
+        :aria-pressed="empty>=0 ? empty===i : !!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="selectPosition(i)"
         @dblclick.prevent="r.team[i] && r.removeMember(i)"
-        @keydown.enter.self.prevent="r.team[i] && r.edit(r.team[i])" @keydown.space.self.prevent="r.team[i] && r.edit(r.team[i])"
+        @keydown.enter.self.prevent="selectPosition(i)" @keydown.space.self.prevent="selectPosition(i)"
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
         <template v-if="r.team[i]">
@@ -122,7 +130,7 @@ function readFile() {
   </section>
   <section class="library">
   <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
-    <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
+    <input id="query" ref="queryInput" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
       <option value="release">{{ t("实装时间","Release date") }} ↓</option>
       <option value="oldest">{{ t("实装时间","Release date") }} ↑</option>
@@ -166,7 +174,7 @@ function readFile() {
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
-      :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
+      :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="r.team.includes(o.id) && selectPosition(r.team.indexOf(o.id))" @dblclick.prevent="add(o.id)">
       <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></div>
       <span class="operatorName">{{ o.name }}</span>
     </button>
@@ -220,6 +228,8 @@ function readFile() {
   border-color:var(--rank,var(--mint));outline:2px solid var(--rank,var(--mint));outline-offset:-2px
 }
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
+#slots .slot:not(.filled){cursor:pointer}
+#slots .slot:not(.filled):is(:hover,[aria-pressed=true]){border-color:var(--mint);color:var(--mint)}
 #slots .slot{aspect-ratio:1/2;max-height:clamp(128px,23vh,240px);width:100%;align-items:center;overflow:hidden}
 #slots .slot.filled{background:linear-gradient(150deg,#394e5d,#141d26)}
 #slots .slot>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}

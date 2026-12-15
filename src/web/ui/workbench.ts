@@ -6,7 +6,7 @@ import {localize} from "./localize"
 import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
 import {restoreEditor} from "./startup"
-import {roster} from "./squads"
+import {roster,connectSquad,flushSquad} from "./squads"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
 import {analysisPage} from "./analysis"
 import {stage} from "./stage"
@@ -30,8 +30,9 @@ ArkUI.mount({
     await localize(code,true)
   },
   async stop() {
-    if (!confirm(t("关闭本地服务？请先保存编队。", "Stop local service? Save your squad first."))) return;
+    if (!confirm(t("关闭本地服务？", "Stop local service?"))) return;
     try {
+      await flushSquad();
       await draftWriter;
       if (squad.draftIssue || pendingDraft)
         return flash(t("草稿尚未保存，请先导出编队", "Unsaved draft. Export the squad first."));
@@ -83,6 +84,7 @@ export async function start() {
     session.connection = "online";
     const first = catalog.stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || catalog.stages[0];
     if (first) load(first, true);
+    connectSquad();
     const visible=ref(!document.hidden)
     const visibility=()=>{visible.value=!document.hidden}
     document.addEventListener("visibilitychange",visibility)

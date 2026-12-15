@@ -22,7 +22,7 @@ export function updateBuild(key:keyof Member, value:string) {
   if (!max) m.module = "";
   m.moduleLevel = max ? Math.max(1, Math.min(max, m.moduleLevel)) : 0;
   Object.assign(squad.builds, checked([m], [squad.editing]));
-  save();
+  edited();
   roster();
 }
 export function applyTraining(action:string, skill:string, mod:string, potential=6) {
@@ -43,7 +43,7 @@ export function applyTraining(action:string, skill:string, mod:string, potential
     return action === "all" || m.id === squad.editing ? promote(m, action !== "level", skill, mod) : m
   });
   Object.assign(squad.builds, checked(next, squad.team));
-  save();
+  edited();
   if (action !== "undo") squad.undoTraining = before;
   else squad.redoTraining = before;
   roster();
@@ -64,12 +64,12 @@ export function move(id:string, to:number) {
   else [next[old], next[to]] = [next[to], next[old]];
   squad.team = next;
   squad.editing = id;
-  save();
+  edited();
   roster();
 }
 export function removeMember(i:number) {
   squad.team = squad.team.filter((_, index) => index !== i);
-  save();
+  edited();
   roster();
 }
 type Preset=RecordEntry["squad"]
@@ -77,12 +77,80 @@ function emptySlot():Preset {
   const stage=catalog.current!
   return {stage:stage.id,label:stage.code,members:[]}
 }
-export function storeTeam() {
-  if (!catalog.current || !squad.team.length || squad.savingSlot) return
-  const index=squad.slotIndex
-  const old=squad.presets[index]
-  if (old?.members.length && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return
-  return writeSlot(index,{...old,...snapshot()})
+function matchesSquad(p:Preset|null, members:Member[]) {
+  return p && p.members.length===members.length &&
+    p.members.every((m,i)=>(Object.keys(members[i]) as (keyof Member)[]).every(k=>m[k]===members[i][k]))
+}
+function activate(index:number) {
+  squad.slotIndex=index
+  sessionStorage.squadSlot=String(index)
+  squad.unsaved=false
+  conflict=false
+}
+export function connectSquad() {
+  if(!squad.presets.length || !catalog.catalogReady || !catalog.current)return
+  if(!squad.team.every(id=>catalog.training[id])){squad.unsaved=true;return}
+  const members=snapshot().members
+  const previous=Number(sessionStorage.squadSlot)
+  const matches=(p:Preset|null)=>p ? matchesSquad(p,members) : !members.length
+  const index=Number.isInteger(previous) && previous>=0 && previous<squad.presets.length && matches(squad.presets[previous])
+    ? previous : squad.presets.findIndex(matches)
+  const unused=squad.presets.indexOf(null)
+  activate(index>=0 ? index : unused>=0 ? unused : -1)
+  squad.unsaved=index<0 && members.length>0
+}
+
+// Serialize writes and keep only the latest formation while a request is in flight.
+let conflict=false
+let pending:Preset|null=null
+let writer:Promise<void>|null=null
+function edited(){
+  save()
+  autosave()
+}
+function autosave(){
+  squad.unsaved=true
+  if(!squad.presets.length || !catalog.current || !catalog.catalogReady)return
+  if(conflict || !squad.team.every(id=>catalog.training[id]))return
+  pending=snapshot()
+  if(!writer)writer=Promise.resolve().then(drain)
+}
+async function drain(){
+  try {
+    while(pending){
+      const next=pending
+      pending=null
+      const index=squad.slotIndex<0 ? squad.presets.length : squad.slotIndex
+      if(!await writeSlot(index,{...squad.presets[index],...next})){
+        pending=null
+        break
+      }
+      if(squad.slotIndex<0)activate(index)
+      squad.unsaved=!!pending
+    }
+  } finally {
+    writer=null
+    roster()
+  }
+}
+export async function flushSquad(){
+  while(writer)await writer
+  return !squad.unsaved
+}
+async function canSwitch(){
+  return await flushSquad() || confirm(t("放弃未保存的编队更改？","Discard unsaved squad changes?"))
+}
+export async function selectSlot(index:number) {
+  if(index<0 || index>=squad.presets.length || !catalog.current || !await canSwitch())return false
+  try {
+    restore(squad.presets[index] ?? emptySlot())
+    activate(index)
+    roster()
+    return true
+  } catch {
+    flash(t("编队与当前数据不兼容", "Incompatible squad"))
+    return false
+  }
 }
 export async function renameSlot(index:number,name:string) {
   if(!catalog.current || index<0 || index>=squad.presets.length)return false
@@ -91,19 +159,13 @@ export async function renameSlot(index:number,name:string) {
   return writeSlot(index,{...(old??emptySlot()),name})
 }
 export async function newSlot() {
-  if(!catalog.current || squad.savingSlot || squad.presets.length>=256)return false
+  if(!catalog.current || squad.presets.length>=256 || !await canSwitch())return false
   const index=squad.presets.length
-  const draft=snapshot()
-  const saved=squad.presets.some(p=>p && p.stage===draft.stage && p.members.length===draft.members.length &&
-    p.members.every((m,i)=>(Object.keys(draft.members[i]) as (keyof Member)[]).every(k=>m[k]===draft.members[i][k])))
-  if(draft.members.length && !saved && !confirm(t("新建空编队会清空未保存的更改。继续吗？","Discard unsaved changes and create an empty squad?")))return false
   if(!await writeSlot(index,emptySlot()))return false
-  squad.slotIndex=index
-  if(catalog.current && JSON.stringify(snapshot())===JSON.stringify(draft)){
-    squad.team=[]
-    squad.builds={}
-    save()
-  }
+  activate(index)
+  squad.team=[]
+  squad.builds={}
+  save()
   roster()
   return true
 }
@@ -116,6 +178,7 @@ async function writeSlot(index:number, next:Preset) {
       expected:squad.presets[index] ?? null, squad:next});
     if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
       squad.presets = saved.slots;
+      if(writer || index===squad.slotIndex){conflict=true;squad.unsaved=true}
       flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."));
       return false;
     }
@@ -125,7 +188,6 @@ async function writeSlot(index:number, next:Preset) {
     }
     if (!Array.isArray(saved)) throw Error();
     squad.presets = saved;
-    flash(t("编队已保存到本机", "Squad saved locally"));
     return true;
   } catch {
     flash(t("保存失败", "Save failed"));
@@ -133,14 +195,6 @@ async function writeSlot(index:number, next:Preset) {
   } finally {
     squad.savingSlot = false;
     roster();
-  }
-}
-export function recallTeam() {
-  try {
-    restore(squad.presets[squad.slotIndex]);
-    flash(t("已切换编队", "Squad loaded"));
-  } catch {
-    flash(t("编队与当前数据不兼容", "Incompatible squad"));
   }
 }
 export function exportTeam() {
@@ -156,11 +210,11 @@ export async function importTeam(file:File) {
     if (!file) return;
     if (file.size > 16384) throw Error();
     const obj = JSON.parse(await file.text());
-    if (obj.version === 2) return restore(obj);
+    if (obj.version === 2) { restore(obj); autosave(); roster(); return; }
     if (obj.version !== 1 || !valid(obj.operators)) throw Error();
     squad.builds = {};
     squad.team = obj.operators;
-    save();
+    edited();
     roster();
   } catch {
     flash(t("导入失败，已保留原编队", "Invalid squad. Original kept."));
@@ -173,7 +227,7 @@ export function roster() {
     english: preferences.en, title: catalog.current ? catalog.current.code + " " + catalog.current.name : t("本地编队", "Local squad"),
     team: [...squad.team], ops: catalog.ops, training: catalog.training, member, limits: member ? limits(member) : null,
     classes: Object.fromEntries(Object.entries(roles).map(([k,v]) => [k,t(...v)])),
-    presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, canSave: !!catalog.current && !!squad.team.length && squad.team.every(id => catalog.training[id]),
+    presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, unsaved:squad.unsaved,
     canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     builds:squad.builds,
     sortTeam() {
@@ -188,17 +242,16 @@ export function roster() {
         const left=keys.get(a)!, right=keys.get(b)!
         return right.rarity-left.rarity || left.role-right.role || left.cost-right.cost || byRelease(a,b)
       })
-      save()
+      edited()
       roster()
     },
-    move, removeMember, storeTeam, newSlot, renameSlot, recallTeam, exportTeam, importTeam,
+    move, removeMember, selectSlot, newSlot, renameSlot, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
-    selectSlot(index) { squad.slotIndex = index; roster(); },
     edit(id) { squad.editing = id; roster(); },
     clear() {
       if (!confirm(t("清空当前编队？", "Clear squad?"))) return;
       squad.team = [];
-      save();
+      edited();
       roster();
     }
   });

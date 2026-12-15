@@ -112,7 +112,7 @@ async page=>{
   await el("#edit-skill").selectOption(before)
   for(const card of await el('#cards .card').all()){
     if(await el("#slots .filled").count()===12)break
-    if(await card.getAttribute("aria-pressed")==="false")await card.click()
+    if(await card.getAttribute("aria-pressed")==="false")await card.dblclick()
   }
   if(await el("#cards .card").evaluateAll(nodes=>nodes.some(node=>{
     const photo=node.querySelector(".photo")

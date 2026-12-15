@@ -29,7 +29,7 @@ async page=>{
   await el("#operatorSort").selectOption("ascending")
   if(await rank()!=="R1")throw Error("Ascending rarity")
   await el("#query").fill("char_222_bpipe")
-  await el('[data-id="char_222_bpipe"]').click()
+  await el('[data-id="char_222_bpipe"]').dblclick()
   const build={elite:"2",level:"90",potential:"6",skill:"3",skillLevel:"10",module:"uniequip_002_bpipe",moduleLevel:"3"}
   for(const [key,value] of Object.entries(build)){
     const actual=await el("#edit-"+key).inputValue()
@@ -39,10 +39,10 @@ async page=>{
   await el("#operatorSort").selectOption("squad")
   if(await el("#cards .card").first().getAttribute("data-id")!== "char_222_bpipe")throw Error("Squad sort")
   await el("#query").fill("char_002_amiya")
-  await el('[data-id="char_002_amiya"]').click()
+  await el('[data-id="char_002_amiya"]').dblclick()
   for(const id of ["char_112_siege","char_103_angel","char_362_saga","char_290_vigna"]){
     await el("#query").fill(id)
-    await el('[data-id="'+id+'"]').click()
+    await el('[data-id="'+id+'"]').dblclick()
   }
   const checkOrder=async expected=>{
     await el("#sortTeam").click()

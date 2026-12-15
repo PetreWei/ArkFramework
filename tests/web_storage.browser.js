@@ -1,29 +1,48 @@
-// Isolated Chinese preview with a legacy Bagpipe squad in slot 1 and empty slot 2.
+// Isolated preview with empty squads.
 async page => {
   if (new URL(page.url()).hostname !== "127.0.0.1") throw Error("Expected local preview")
   page.setDefaultTimeout(6000)
   await page.locator("#teamTab").click()
   const slot = page.locator("#squadSlot")
-  if (!(await page.locator("#squadChoices [data-slot]").first().innerText()).includes("风笛")) throw Error("Legacy import")
-  await slot.click()
-  await page.locator('[data-slot="1"]').click()
-  if (await page.locator("#recall").isEnabled()) throw Error("Requires empty test slot")
-  const saved = page.waitForResponse(r => r.url().endsWith("/squads") && r.request().method() === "POST")
-  await page.locator("#storeTeam").click()
-  if (!(await saved).ok()) throw Error("Save failed")
-  await page.reload()
-  await slot.click()
-  await page.locator('[data-slot="1"]').click()
-  await page.locator("#recall").click()
+  const write=()=>page.waitForResponse(r => r.url().endsWith("/squads") && r.request().method() === "POST")
+  const choose=async i=>{
+    await slot.click()
+    await page.locator('[data-slot="'+i+'"]').click()
+    await page.waitForFunction(i=>document.querySelector("#squadSlot").value===String(i),i)
+  }
+  await choose(1)
   const level = page.locator("#edit-level")
-  if (await level.inputValue() !== "90") throw Error("Reload lost level")
+  await page.locator("#query").fill("char_222_bpipe")
+  const [added]=await Promise.all([write(),page.locator('[data-id="char_222_bpipe"]').dblclick()])
+  const [saved]=await Promise.all([write(),level.selectOption("89")])
+  if(!added.ok() || !saved.ok())throw Error("Autosave failed")
+  await page.reload()
+  await page.locator("#teamTab").click()
+  if(await slot.getAttribute("value")!=="1")throw Error("Wrong slot on reload")
+  await choose(0)
+  await level.waitFor({state:"hidden"})
+  await choose(1)
+  if(await level.inputValue()!=="89")throw Error("Training lost")
   const unavailable = route => route.fulfill({status:500})
   await page.route("**/api/v1/squads", unavailable)
+  await Promise.all([write(),level.selectOption("88")])
+  await slot.locator("[role=status]").waitFor()
+  await slot.click()
+  await page.evaluate(()=>{
+    window.prompts=0
+    window.confirm=()=>++window.prompts===2
+  })
+  await page.locator('[data-slot="0"]').click()
+  if(await page.evaluate(()=>window.prompts)!==1 || await level.inputValue()!=="88")throw Error("Cancel discarded edits")
+  await page.locator('[data-slot="0"]').click()
+  await level.waitFor({state:"hidden"})
+  if(await page.evaluate(()=>window.prompts)!==2)throw Error("Missing confirmation")
+  await choose(1)
   try {
     await page.reload()
     await page.getByText(/无法读取 workspace.db/).waitFor()
-    if (await level.inputValue() !== "90" || await slot.count()) throw Error("Storage failure isolation")
-    return {migrated:true, reloaded:true, trainingAvailable:true}
+    if (await level.inputValue() !== "89" || await slot.count()) throw Error("Storage failure isolation")
+    return {autosave:true, reloaded:true, trainingAvailable:true}
   } finally {
     await page.unroute("**/api/v1/squads", unavailable)
     await page.reload()
