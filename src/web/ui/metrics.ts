@@ -12,7 +12,7 @@ export interface Meter {
   ended?: boolean
   partial?: boolean
   recent?: number
-  hud?: {dp?:number; life?:number; slots?:number; remaining?:number}
+  hud?: {dp?:number; life?:number; slots?:number; remaining?:number; estimatedKills?:number; estimatedLeaks?:number}
   series?: [number,number][]
   rows: Hit[]
 }

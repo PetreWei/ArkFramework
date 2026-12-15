@@ -20,6 +20,10 @@ const metrics=computed(()=>{
       [t("剩余部署位","Free slots"),num(hud.slots)],
       [t("近 5 秒 DPS","5s DPS"),num(m.recent)]
     ],
+    ...(hud.estimatedKills != null && hud.estimatedLeaks != null ? [
+      [t("击杀 · 估算","Kills · est."),num(hud.estimatedKills)],
+      [t("漏怪 · 估算","Leaks · est."),num(hud.estimatedLeaks)]
+    ] : []),
     [t("总伤害","Damage"),num(sum.value)],
     [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))]
   ]
