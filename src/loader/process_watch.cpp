@@ -1,3 +1,4 @@
+#include "../native_ui.h"
 #include "process_watch.h"
 
 #include <tlhelp32.h>
@@ -126,7 +127,7 @@ ScanResult scan_for_new_process(const std::vector<DWORD>& baseline, Target& targ
 
 void announce_armed(const Target& target, const WatchOptions& options) {
     if (options.unbounded) {
-        print_status(L"正在等待明日方舟启动（不限时）。请正常启动游戏；关闭本窗口即可退出。");
+        print_status(ark::ui::waiting());
         return;
     }
     std::printf("Startup watcher armed; only a new %ls process is eligible. Launch the game "

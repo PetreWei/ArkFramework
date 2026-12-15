@@ -1,18 +1,18 @@
-# 插件 SDK
+# Plugin SDK
 
-插件是放在核心目录 `plugins\` 下的 DLL，使用 `include/ark/plugin.h` 和 `include/ark/frame_version.h`。
+Plugins are DLLs under the core's `plugins\` directory. Use the C ABI in `include/ark/plugin.h`.
 
 ```cpp
 ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query();
 ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* api);
 ARK_EXPORT bool ark_plugin_shutdown();
-// 可选：无副作用的卸载预检；返回 false 时整条重载链保持运行。
+// Optional side-effect-free preflight. Returning false keeps the entire chain running.
 ARK_EXPORT bool ark_plugin_can_unload(char* reason, size_t capacity);
 ```
 
-`ArkPluginInfoV1` 声明结构大小、`ARK_ABI_VERSION`、`ARK_FRAME_VERSION`、名称、版本、作者、标志以及直接依赖的 DLL 文件名。ABI 或 帧接口版本不一致的插件会被拒绝加载。
+`ArkPluginInfoV1` declares the struct size, `ARK_ABI_VERSION`, `ARK_FRAME_VERSION`, name, version, author, flags and direct dependency filenames. ABI or frame version mismatches prevent loading.
 
-最小示例：
+Minimal example
 
 ```cpp
 #include <ark/plugin.h>
@@ -45,68 +45,68 @@ ARK_EXPORT bool ark_plugin_shutdown() {
 }
 ```
 
-## 核心职责
+## Core responsibilities
 
-核心提供加载、依赖与生命周期、命名服务、帧回调、游戏线程任务队列和原生调用钩子。界面由浏览器宿主提供。
+The core manages dependencies, lifecycle, named services, frame callbacks, queued game tasks and shared native hooks. The browser host owns the UI.
 
-## 依赖与命名服务
+## Dependencies and services
 
-- 依赖只能是插件目录中的叶文件名，最多 256 个；宿主先初始化依赖，再初始化消费者。缺失依赖、循环依赖和越界路径会被拒绝。
-- 提供方用 `provide_service(owner, name, abi, table, table_size)` 注册同进程函数表；消费者用 `require_service(owner, name, abi, minimum_size)` 获取，并自行检查表的版本、大小与所需函数。
-- 服务只能从声明的**直接依赖**获取，间接依赖不会自动授予访问。依赖关系保证提供方不会先于消费者卸载。
-- 跨 DLL 只传递 POD、显式长度的缓冲区和函数指针，不传递 STL 容器或插件私有对象的所有权。
+- Declare at most 256 leaf filenames inside the plugin directory. Providers initialize before consumers. Missing dependencies, cycles and paths outside that directory are rejected.
+- Register an in-process function table with `provide_service(owner, name, abi, table, table_size)`. Consumers call `require_service(owner, name, abi, minimum_size)` and check the version, size and required functions.
+- Only direct dependencies grant service access. Providers outlive their consumers.
+- Pass plain data, buffers with explicit lengths and function pointers across DLLs. Keep STL containers and private ownership inside the originating module.
 
-进程内的外部宿主可调用核心导出的 `ark_framework_with_service(name, abi, minimum_size, callback, user)`：回调期间持有提供方租约，表和函数指针不得逃逸出回调。返回 `false` 表示服务不可用、核心正在停止或回调抛出异常。
+An in-process host can call `ark_framework_with_service(name, abi, minimum_size, callback, user)`. The provider lease lasts only for the callback. Never retain the table or pointers. False indicates an unavailable service, shutdown or a callback exception.
 
-## 生命周期
+## Lifecycle
 
-- 每个 SDK 回调都归属于具体插件实例。卸载时先阻止新的进入、移除回调及尚未执行的任务，再等待正在执行的调用结束。
-- 清理成功后才调用 `FreeLibrary` 并删除影子副本。超时或 `ark_plugin_shutdown` 返回 `false` 时保留模块及必要依赖，不强制释放仍可能执行的代码。`shutdown` 被调用时 SDK 回调已经移除，再次 `remove_callback` 返回 `false` 不代表失败。
-- “卸载”拒绝仍有消费者的提供方；“重新加载”覆盖所有传递消费者：先整体预检，再按消费者到提供方的顺序停止，按依赖顺序加载新副本。
-- `ark_plugin_can_unload` 必须无副作用；拒绝时写入有界、零结尾的原因。`shutdown` 仍需复查可能在预检之后发生变化的状态。
-- `ARK_PLUGIN_PROCESS_LIFETIME` 让模块驻留到进程退出，仅供确有其他常驻义务的插件使用；通过宿主创建的原生钩子不需要该标志。
-- 重载创建新实例，不迁移私有状态。插件必须在 `shutdown` 中停止并回收自己的线程与外部回调，清理成功后不得再调用 SDK。
+- Each callback belongs to a plugin instance. Unload blocks new entries, removes callbacks and pending tasks, then waits for active work.
+- Only successful cleanup permits `FreeLibrary` and shadow copy removal. Timeout or a false `ark_plugin_shutdown` retains the module and dependencies. SDK callbacks are already removed during shutdown, so a second removal may return false.
+- Unload refuses providers with active consumers. Reload preflights the transitive chain, stops consumers first and restarts providers first.
+- Keep `ark_plugin_can_unload` free of side effects and return a bounded, null-terminated reason on refusal. Recheck mutable conditions during shutdown.
+- Reserve `ARK_PLUGIN_PROCESS_LIFETIME` for modules that must stay resident until process exit.
+- Reload creates a new instance without transferring private state. Stop and join private threads and detach external callbacks during shutdown.
 
-## 帧回调与游戏线程
+## Frames and the game thread
 
-- `on_frame` 在渲染线程执行。帧接口版本固定为 0，`reserved_context` 始终为空。V1 原绘制和输入注册槽位（偏移 48、96）仅用于二进制兼容，拒绝注册。
+- `on_frame` runs on the render thread. Frame version is 0 and `reserved_context` is null. Legacy V1 drawing and input slots at offsets 48 and 96 reject registration.
 
-- 游戏主线程 API 不得在渲染回调中直接调用，应使用 `queue_game_task` 排队。核心只持有队列，由插件的原生线程适配器在正确的线程调用 `pump_game_tasks`。
+- Schedule main-thread work with `queue_game_task`. The core owns the queue. The plugin adapter calls `pump_game_tasks` on the appropriate thread.
 
-## 原生调用钩子
+## Shared native callbacks
 
-`create_native_hook / enable_native_hook / remove_native_hook` 允许多个插件安全地共享同一原生目标。
+`create_native_hook`, `enable_native_hook` and `remove_native_hook` manage shared targets.
 
-- 仅支持 Windows x64：最多四个整数/指针寄存器参数，返回整数/指针/void；不支持按值浮点/向量参数或栈参数。目标必须是进程常驻代码，不能位于可卸载的 DLL 中。
-- 钩子创建时处于禁用状态，返回 ID 与 `original` 网关；只有所属插件能操作该 ID。启用的回调按创建时间从新到旧执行，`original` 继续调用其下方的链，原生目标只执行一次。
-- 禁用只跳过本插件的链节；最后一个启用的链节停用时恢复原入口。禁用不等待在途调用。
-- 移除会等待已进入的调用结束；超时、在回调中移除自身或跨回调循环等待时返回 `false`，状态保留以便重试。移除成功前必须保留回调状态与 DLL；成功后不得再调用已交还的 `original`。
-- 清理顺序：先停止会触发调用的异步来源，再移除钩子，最后销毁业务状态。
+- Windows x64 only. Up to four integer or pointer register arguments and an integer, pointer or void result. Stack arguments and floating-point or vector values are unsupported. Targets must remain resident.
+- A new registration starts disabled. Its owner controls its ID. Enabled callbacks run newest first and `original` continues the chain to the single underlying call.
+- Disabling skips that callback without waiting for active calls. The last disable restores the entry point.
+- Removal waits for active calls. Timeout, self-removal or a circular wait returns false and retains state for a retry.
+- Stop asynchronous sources, remove callbacks, then destroy private state.
 
-## 战斗事件服务
+## Battle event service
 
-`include/ark/battle.h` 定义由 `damage_meter.dll` 提供的 `ark.battle.events` 服务。消费者声明对 `damage_meter.dll` 的依赖后获取 `ArkBattleEventsApiV1`。
+Declare `damage_meter.dll` as a dependency to request `ark.battle.events` and `ArkBattleEventsApiV1` from `include/ark/battle.h`.
 
-- `read(after, buffer, capacity, status)` 返回序号大于 `after` 的事件，单次最多 4096 条。消费者从序号 0 开始重放当前历史，并保存最后序号以免重复累计。
-- 事件种类：`BattleStart`、`Damage`、`Elemental`、`BattleEnd`、`Clock`。`status.partial` 表示中途接入或历史被截断，`status.overrun` 表示读取落后于有界历史（65,536 条）。
-- `frame(out)` 返回当前战斗的原生逻辑帧（`BattleController.fixedFrameCnt`）及其所属 `battle`，可在渲染线程调用。调用者应核对 `battle` 与正在展示的数据一致；尚未采集时返回 `false`，不能当作帧号 0。结算后保留最终帧，下一次 `BattleStart` 作废旧值。
-- `ArkDamageType` 沿用原生编号：物理 1、法术 2、真实 3、治疗 4、元素 5。`ARK_DAMAGE` 且类型为 5 是元素 HP 伤害；`ARK_ELEMENTAL` 是元素损伤累积，不计入 HP 伤害。治疗、无类型与未知类型不计入四类伤害。
-- `game_time` 是原生战斗时间（`BattleController.fixedPlayTime`），中途接入也不会从零计时。
+- `read(after, buffer, capacity, status)` returns up to 4096 events after the given sequence. Start at zero and retain the last sequence to avoid double counting.
+- Events include `BattleStart`, `Damage`, `Elemental`, `BattleEnd` and `Clock`. A partial history indicates a late connection or truncation. An overrun means the reader fell behind the 65,536-event buffer.
+- `frame(out)` exposes the logic frame and battle ID to the render thread. Check the ID. False means unavailable. The final frame persists until the next start.
+- Damage types are physical (1), arts (2), true (3), healing (4) and elemental (5). Only `ARK_DAMAGE` type 5 counts as elemental HP loss. Exclude `ARK_ELEMENTAL` buildup, healing and unknown types.
+- `game_time` uses `BattleController.fixedPlayTime` even when joining late.
 
-采集器和事件历史属于 `damage_meter.dll`。切换浏览器页面时继续采集，卸载或重载会销毁历史。
+The meter keeps collecting across browser navigation. Unload and reload discard its in-memory history.
 
-`ark.battle.test` 发布接口仅在 `ArkFrameworkHost.exe` 测试宿主中注册，游戏中不可用。
+Only the standalone `ArkFrameworkHost.exe` exposes `ark.battle.test`.
 
-## 共用辅助代码
+## Shared helpers
 
-`plugins/common` 中的代码按需编入插件，不属于核心：
+Plugins can compile these helpers from `plugins/common` as needed.
 
-- `il2cpp_exports.h`：解析 `GameAssembly.dll` 导出函数，检查可执行内存。
-- `il2cpp_runtime.*`：IL2CPP 反射与托管调用辅助。只在已附加的线程上调用托管方法，持有所需 GC 根，并按**方法声明类型**决定是否拆箱接收者（值类型继承的 `System.Enum` / `System.Object` 方法仍需装箱接收者）。
+- `il2cpp_exports.h` resolves runtime exports and checks executable addresses.
+- `il2cpp_runtime.*` supports reflection and managed calls on attached threads.
 
-## 无界面资源查询
+## Headless resource queries
 
-C++20 工具可用 CMake 直接链接 `ark_resources`。该静态库位于 `src/resources`，只读取本地资源，无需启动工作台。
+C++20 tools can link the `ark_resources` static library from `src/resources` through CMake.
 
 ```cpp
 #include "resource_catalog.h"
@@ -116,17 +116,17 @@ if (catalog.load(root)) {
     const auto *api = catalog.service();
     ArkResourceEntryV1 entry{};
     if (api->character_at(api->context, 0, &entry)) {
-        // entry 是调用方拥有的副本
+        // The caller owns this copy.
     }
 }
 ```
 
-在发布给读取线程前完成加载。服务指针仅在所属目录对象存活期间有效，切换目录时创建新对象，等待旧读者结束后再释放旧对象。每个实例独立缓存至多 24 张 PNG。浏览器宿主可以按 ID 读取 PNG 原始字节。
+Finish loading before publishing to readers. Service pointers expire with their catalog. On replacement, keep the previous object alive until its readers finish.
 
-### 在独立宿主中检查热重载
+### Check reload in isolation
 
-使用测试构建中的 `lifecycle_tests.exe --reload-check <可信插件 DLL 的完整路径>`。只对可独立启动、支持测试宿主的插件运行。测试会在当前目录下创建独立的 `reload-check-<PID>`，不复用正在运行的工作台目录。
+Run `lifecycle_tests.exe --reload-check <absolute-path-to-trusted-plugin>` in a test build. It uses a separate `reload-check-<PID>` directory.
 
-测试走插件管理器的异步重载队列。每次检查请求序号、结果、旧副本卸载和新副本加载，连续五次后检查关闭时是否卸载。日志保存在该目录的 `logs` 下。此测试不调用游戏帧回调。实机还需要核对原生日志、插件实例和 Web 重连状态。
+The test queues five reloads, verifies request numbers and results, checks old and new module copies and verifies shutdown.
 
-Web「系统」页支持显式重载已识别的插件。修改磁盘上的 DLL 后请手动重载。
+Use System to explicitly reload a recognized plugin after replacing its DLL.

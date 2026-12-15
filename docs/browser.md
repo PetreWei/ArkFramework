@@ -1,76 +1,76 @@
-# 8.8 浏览器工作台
+# Browser workbench 8.8
 
-在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整安装可通过 `ArkFramework.exe --loader` 启动原生加载器。单独发布的 Web 组件不含原生运行库。
+On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen or use the tray menu to restart or quit.
 
-配套版从 `runtime` 开始逐级向上查找 `ArknightsGameData` 和 `ArknightsGameResource`，最多向上五层。迁移或解压后若只显示基础目录，请检查资料所在位置。公开版不内置私有资料提供程序。
+## Stages and Squad
 
-## 多标签页与缓存
+1. Choose a category, chapter or event, stage and difficulty. Navigate across chapters with the arrows or Alt+Up/Down. Bookmark the selected variant or sort by code, name or recent use.
+2. Open Search with Ctrl+K or Command+K. Search by code, name or ID. Enter opens the strongest match. Filter by bookmarks, recent selections, difficulty and preset restrictions.
+3. Zoom with the wheel or buttons, pan the enlarged map and click to pin a tile. Toggle coordinates and the route independently. Route lines join checkpoints and may differ from actual movement.
+4. Select an enemy to filter the timeline. Select again to clear. Times are relative to wave and fragment starts. Orange events are conditional. Branches and triggers can change the actual schedule. Collapse enemies or the timeline to focus on the map.
+5. Select a portrait or Edit squad to open Squad. Filter by name, code, ID, class or rarity. Expand More filters for branch, position and faction. Sort by rarity, name, class or membership without changing lineup order.
+6. Click a card to toggle membership or drag it onto a slot. Drag members to reorder. Select one to configure training. New operators start at maximum promotion, level and potential with the last unlocked skill and first eligible module at their highest ranks. Saved builds keep their settings.
+7. With a compatible provider, Save squad stores stage, order and builds. Expand squad management for names, tags, notes, favorites and saving a copy. Use Load to switch squads. JSON export and import also work offline.
 
-工作台同时保留最多两条事件流。额外标签页每五秒检查一次服务和资料索引，空出连接后会自动切回事件流。隐藏标签页暂停周期性的战斗、系统与日志查询，重新可见时立即刷新。连接状态和操作确认分开处理，恢复连接不会重发命令。
+## Language packs
 
-每个标签页最多保留最近八个关卡的详情。重复选择同一关卡会复用尚未结束的请求。刷新页面清空缓存。更新本地资源索引后，如出现索引变更提示，请重新启动工作台服务。
+The header switches interface and catalog labels together. Choose Simplified Chinese, Traditional Chinese, English, Japanese or Korean. The choice persists in `config/workspace.ini`. Generate local data packs with Python 3.9+.
 
-## 离线资料
+```powershell
+python tools/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
+```
 
-8.7 起，公开版可直接读取预先生成的地图、敌人、出兵片段、关卡分类和干员练度资料。仅有资源索引时仍能浏览基础列表。配套版优先使用自己的提供程序。离线资料不启用战斗控制、历史记录或编队槽。
+Use the `i18n` folder beside the installed `resource-index.tsv`. Keep the five files local. Refresh after updates. Missing regional labels can fall back to English or identifiers. Names and notes entered by users stay unchanged.
 
-在源码根目录用 Python 3.9+ 读取本地 ArknightsGameData，输出到尚不存在的目录。此命令已经生成资源索引，无需再运行 build_resource_index.py。
+## Offline catalog
+
+Companion installations locate `ArknightsGameData` and `ArknightsGameResource` up to five levels above the runtime. The public build has no private provider. It supports prebuilt maps, enemies, spawn fragments, categories and training.
 
 ```powershell
 python tools/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
 ```
 
-退出工作台，备份原数据，将生成的 `resource-index.tsv` 和整个 `catalog-v1` 文件夹一起放到完整安装的 `runtime/data` 下。单独安装 Web 组件时放在原索引所在目录。双击 EXE 即可使用，无需运行 Python 服务。更新数据时请用同一批次的两份输出，避免关卡编号和地图不一致。头像和立绘仍从本地 ArknightsGameResource 读取。
+Stop the service, back up existing data and install the resulting `resource-index.tsv` and `catalog-v1` together in `runtime/data` or beside the standalone index. Use matching outputs. Art comes from local resources. No Python server is required.
 
-时间轴按波次和片段展示。条件事件和分支受触发条件影响，显示的延迟不能直接当作战斗中的绝对出兵时间。
+## Migration
 
-## 运行与迁移
-
-8.5 起，配套版首次打开工作台时将已有的五个编队槽导入运行目录的 `workspace.db`。旧 JSON 文件保留，后续手动编辑它们不会更新数据库。页面草稿仍保存在 `config/web-draft.json`。备份或移动前请退出服务，连同数据库、配置和历史记录一起备份。如果存在数据库日志文件，请先正常启动并关闭原服务，再尝试迁移。
-
-回到 8.3 或 8.4 时，旧版本读取迁移前的 JSON。需要带回新编队时，请先在新版逐槽切换并导出，再从旧版导入保存。降级期间修改的 JSON 不会自动合并到已有的数据库。
-
-同一 Windows 会话只运行一个新版 Web 服务。再次启动会激活已有服务，优先唤起标题匹配的浏览器窗口。如果工作台标签位于后台，浏览器可能另开标签，仍使用同一服务。「系统」标题旁显示运行中 EXE 的 SHA-256 前十位。
-
-更新同目录的 EXE 后，双击新文件。如果两个版本都支持切换，程序会询问是否切换。选择否可返回原工作台，先保存编队。选择是后，旧服务正常退出，新程序重新打开浏览器并签发新会话。设置和已保存的编队槽保留。新版可恢复已写入磁盘的工作台草稿。首次从旧版本切换前请先保存编队，旧版标签页草稿和会话凭证不会迁移。切换不替换运行中的原生核心。切换等待超过 12 秒会提示稍后重试。退出后立即重新启动时，新进程等待旧服务退出，避免把激活请求发给正在关闭的服务。
-
-游戏窗口最小化时，支持本地战斗的版本会暂停向游戏请求逐帧数据，保留页面已有的伤害快照。此时仍可编辑和保存本地编队。恢复窗口后会重新查询，不会重放开始、同步或结束命令。游戏最小化与切换到另一个显示器不同，窗口可见时仍可在副屏操作。
-
-迁移到独立发行目录前先退出旧服务和游戏，避免写入期间出现不一致。以下示例在仓库根目录运行，目标目录须已安装核心文件。
-
-```sh
-cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmake/migrate-runtime.cmake
-```
-
-迁移先检查数据库、配置、编队、草稿和备份、日志、CSV 与战斗历史是否有冲突，再复制并逐文件核对哈希。预检发现同名不同内容的文件会在写入前停止。如果复制时发生 I/O 错误，已复制的文件保留，可以排除错误后再次执行。目标已有的数据索引优先。缓存和未完成的命令不迁移。切换到不同运行目录时要先退出旧托盘服务。
-
-### 维护说明
-
-- `src/web/host.cpp` 负责服务生命周期、单实例激活和版本切换。`draft_routes.h` 通过 ETag 防止旧标签页覆盖更新的草稿。`provider_routes.h` 绑定配套服务的读写接口。
-- `game_window.h` 通过当前运行目录的核心状态识别对应游戏窗口。`ui/battle.ts` 管理状态轮询和请求，`ui/images.ts` 管理头像缓存。
-- 打包会检查文件清单、原生依赖和入口自检，随后生成 `SHA256SUMS`。独立执行校验脚本只读取文件，不会运行待验证的 EXE 或重写清单。清单用于发现变更，不提供发行者身份认证。
-
-在首次启动或迁移存档前，从仓库根目录校验全新解压的公开版。路径含版本号时在 PowerShell 中保留引号。配套版需额外传入 `-Drelease_layout=local`。
+Close the previous service and game. Verify the new public installation against `SHA256SUMS` before migrating.
 
 ```sh
 cmake "-Doutput=package/ArkFramework-browser-8.8.0" -P cmake/verify-release.cmake
 ```
 
+```sh
+cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmake/migrate-runtime.cmake
+```
 
-首次从不支持该协议的旧版升级，或切换运行目录时，请先保存编队，再从托盘退出旧 Web 服务。托盘的「重启 Web 服务」只重新加载当前进程的服务和索引。7.6 及更早版本没有单实例协议。
+Migration checks for conflicts, preserves sources and verifies hashes. See the [release guide](../README.md#migration). Stop older services manually when switching directories or upgrading from versions lacking service handoff. Compatible same-directory upgrades can prompt to switch.
 
+Companion builds since 8.5 import five legacy squad files into `workspace.db` once. Export newer squads before reverting to 8.3 or 8.4. Those versions read only legacy JSON. See [storage and rollback](architecture.md).
 
-### 启动与系统管理
+## Sessions and drafts
 
-关闭标签页后 Web 服务常驻托盘。左键打开工作台，右键可重新打开、重启服务或退出。重启会更换地址和会话，先保存编队。重启服务不重启游戏，也不会替换已运行的核心。
+The page and folding controls belong to the tab. Stage, roster, training, bookmarks and recent selections use a shared draft. A stale tab stops autosaving. Export changes before refreshing. A lost command response leaves the outcome unknown. Verify the actual state before retrying. Reconnection never resends commands.
 
-浏览器是唯一工作台。旧配置中的 `browser` 键会被忽略。原生加载器可从托盘或通过 `ArkFramework.exe --loader` 启动。
+Two tabs can receive event streams. Additional tabs renegotiate every five seconds. Each shares pending requests within the tab and caches eight stage details.
 
-「系统 → 运行状态」分别显示加载器和核心。新版加载器通过本机只读状态通道报告启动、等待游戏、等待下次启动、加载、连接和失败。加载失败后，即使加载器重新进入等待，页面也会保留错误提示和可用的 Windows 错误码，直到连接成功或加载器退出。关闭控制台会停止监听，已连接的核心可以继续运行。其他目录和旧版加载器不会提供这组细节。加载器启动时可能仍在等待游戏，只有收到对应目录的核心心跳后才会显示核心 PID。缺少必需文件时托盘禁用启动项，系统页会列出缺失的相对路径。开发构建借用其他目录索引时不提供跨目录启动。关闭 Web 服务不会终止原生加载器。旧版核心可继续提供已有的数据，但不能接受新管理命令。
+## Native controls
 
-### 纯 Web 版
+System displays loader and core separately, offers supported plugin operations and lets you inspect, filter and export logs. The old `browser` flag is ignored. The tray, System and `ArkFramework.exe --check` check for `ArkFramework.dll` and `ArkBootstrap.dll`. Plugins are optional. Full installations offer the native launcher. Development uses frame version 0 from `<ark/frame_version.h>`.
 
-Web 服务和原生帧回调共用同一个发行包。
+Local battle requires a compatible provider and plugin. From the game home screen select a stage and 1–12 members. Check preset constraints and use Start local battle on Stages or Squad. Use the local session controls to return. Minimizing pauses requests and preserves the latest snapshot until the window returns.
+
+### Damage and history
+
+With Damage Meter enabled, Live shows operator damage, DPS and shares. A secondary statistics window omits battle controls. History compares two timestamped records. Stage records filters by exact ID across pages of 50. Older records may lack individual curves.
+
+Use `hud.countedKills` and `hud.countedLeaks` only when their sum plus remaining enemies equals the scheduler total in the same frame. Progress includes leaks. `hud.loggerKills` is diagnostic only.
+
+For fixed schedules where every enemy counts and costs one life, the workbench estimates leaks from lost lives and subtracts leaks from departed enemies. Healing, extra damage or disappearing enemies can distort estimates. Conditional, branching, timed, incomplete or contradictory data suppress estimates. `hud.estimatedKills` and `hud.estimatedLeaks` are optional. Each comparison uses its own stage ID for `hud.enemyTotal`. Without a reliable total only remaining enemies are shown.
+
+## Full build
+
+Install Node.js 22.12+, npm and the [build prerequisites](../README.md#build). Keep build and installation directories separate.
 
 ```sh
 cmake --preset browser
@@ -79,83 +79,9 @@ ctest --preset browser
 cmake --install build/browser --prefix package/browser
 ```
 
-使用独立的构建和发布目录。安装后将本地索引放在 `runtime/data`。公开构建不带私有插件。更换发行版时，请先保存编队，在托盘退出旧 Web 服务，等旧原生会话结束后用新 EXE 启动。不要将不同版本的 DLL 混放或跨版热重载。回滚时同样退出新服务并从原目录启动。
+Place indexes in `runtime/data` after installation.
 
-开发插件时，使用 `<ark/frame_version.h>` 的 `ARK_FRAME_VERSION` 填写和检查版本。版本值为 0，`on_frame` 的 `reserved_context` 为空。核心在初始化插件前检查版本。测试 `python tests/web_runtime.py package/browser` 会检查发行包的普通导入表和延迟导入表。
-
-### 原生运行文件检查
-
-托盘、系统页与 `ArkFramework.exe --check` 使用同一份检查规则。自检仅检查文件是否存在，成功返回 0，缺少文件返回 2，不启动游戏、加载器或浏览器。单独使用 Web 目录和编队功能无需通过原生自检。
-
-运行目录必须包含 `ArkFramework.dll` 和 `ArkBootstrap.dll`。插件按需安装。
-
-「系统」读取当前运行目录的 config/workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
-
-构建前安装 Node.js 22.12+ 和 npm。CMake 配置时会在 src/web/ui 安装锁定依赖并运行类型检查与 Vite 构建，首次安装需要访问 npm 仓库或本地缓存。Vue 在同一应用中渲染所有工作台页面、战术地图、敌人列表、时间轴和通知。原有 JS 继续处理数据请求、业务规则和本地存档。生成的 JS 和 CSS 随 EXE 分发。
-
-### 关卡和编队
-
-关卡和干员按名称、编号或 ID 搜索，精确编号排在前面。点击条目查看资料。公开构建提供基础目录和头像，关卡详情取决于可选数据提供程序。配套提供程序允许在游戏未连接时编辑和保存编队。基础构建支持本地草稿及 ID 导入导出。
-
-### 本地草稿
-
-当前页面与地图侧栏仅在当前标签页内保留。切换页面或展开侧栏不会写入共享草稿。选择关卡、收藏或编辑编队后，工作台自动将关卡、最近 24 个关卡、收藏、编队顺序及可用的练度保存到运行目录的 `config/web-draft.json`（最多 16 KiB）。同一目录的新版服务重新启动后优先读取该草稿。草稿不包含会话凭证，不会自动同步到游戏或启动战斗。需要长期保留多个方案时请使用编队槽。
-
-多个标签页同时编辑时，较旧的页面会暂停自动保存并显示提示。请先备份需要保留的编辑再刷新。读取失败时原文件会保留，可在关闭服务后备份并移走该文件，再启动工作台。
-
-如果发送操作时刷新网页或响应丢失，页面会提示结果未知。请先核对实际状态，待插件恢复连接后点击「已核对，解除锁定」。此按钮只解除当前标签页的操作锁，不会重发命令。
-
-### 关卡和编队快捷操作
-
-编队页和关卡侧栏共用干员筛选、编队顺序、练度和满练度偏好。拖动卡片到槽位即可加入，拖动已有队员可重新排序。也可以依次点选两个槽位，或将焦点放在队员上后按 Alt + ← / →。调整精英化或等级后，未解锁的技能和模组会自动取消。使用满练度操作后可撤销，手动修改练度或编队后撤销失效。
-
-- 选择关卡后自动定位所属分类和章节。第三个下拉框直接选关。左右箭头或 Alt + ↑ / ↓ 按同一分类、同一难度跨章切换，主题曲按编号前缀区分主线和教学等系列。普通 0-11 后接普通 1-1。按 Ctrl + K 或 ⌘ + K 聚焦搜索。直接输入编号可跨章节搜索，手动选择分类或章节后在选定范围内检索。
-- 「更多筛选」可叠加分支、位置和阵营。阵营匹配所属国家、组织或小队。无需额外联网。
-- 「精英满级」仅提升至该干员允许的最高精英阶段和等级。「满练度」还会设置潜能 6 以及所选技能、模组的最高可用等级，默认保留已有选择，否则优先 S1 和 X 模组。没有对应选项时使用首个可用选项，也可指定不装备模组。「全队满练度」使用相同规则。可在下一次修改前撤销。只修改网页草稿。
-- 插件重新连接时保留网页选择，不自动重发启动、同步或返回请求。
-
-在编队页展开「管理编队 · 另存为」，可搜索已存方案、添加名称、标签、备注和收藏。保存会更新当前槽，另存会追加一份副本，最多 256 个。切换槽位前请保存元数据。批量调整可以单独设置全队潜能，或只切换已解锁的技能和模组。最近一次批量操作支持撤销和重做。
-
-### 本地战斗
-
-需使用支持战斗接口的提供程序和配套原生插件。没有可恢复草稿时，首次打开空白标签页会读取已连接的原生编队。之后可在「编队管理」用「读取原生编队」覆盖当前网页选择，或用「同步到原生」将关卡、队员顺序和练度写入原生编辑器草稿。读取原生编队时一并读取练度，新队员默认精零满级、潜能一。预设关卡请使用原生面板。
-
-在游戏主页选择关卡和 1–12 名干员，在「关卡」或「编队」点击「开始本地战斗」。启动使用当前网页快照，无需先同步。「实时战斗」显示排队、启动、战斗和返回进度。点击「结束并返回」后等到「主页就绪」再关闭服务。关闭网页不会结束战斗。若连接中断，请在原生面板核对状态，避免重复启动。
-
-### 伤害统计
-
-启用 Damage Meter 后，网页发起本地战斗后自动切换到「实时战斗」显示统计，按干员实际扣血从高到低排列。DPS 使用实际扣血除以本局统计的游戏时间，包含部署前时间。占比使用干员实际扣血除以全队实际扣血。点击表头可按干员名、各类伤害、DPS 或占比排序，再次点击切换方向。实时刷新时保留排序。元素积累不计入扣血。敌方进度包含漏怪，只有总数可确定时才显示进度，否则只显示剩余数。仅在浏览器标签可见时刷新，数据缺失时会标注「部分数据」。返回主页后可在「实时战斗」查看上一局，下一次本地战斗会重新计数。
-
-在「战斗记录」选择两场记录可并排比较。记录以时间戳标识，刷新和切换页面时会保留手动选择的场次。选择「载入编队」会恢复该场的关卡、队员顺序和练度，并打开编队页。此操作不会开始战斗。
-
-点击「本关记录」按关卡 ID 查询，包含未载入的旧场次。记录每页 50 场，搜索框筛选已载入记录。选择两场后可查看共同时间轴上的全队 DPS 曲线和 A 减 B 的总伤害差。PNG 导出全队报告，CSV 导出伤害表，JSON 导出当前快照。
-
-实时页的「独立统计窗口」适合放到副屏，窗口中没有战斗操作按钮。新版记录可切换干员曲线，将指针移到曲线上查看当秒费用与生命，或展开事件列表定位击杀和漏怪变化。记录反映采样状态，同一秒内的多次变化可能合并。
-
-### 本地接口
-
-战斗接口使用 GET /api/v1/battle 查询状态。POST 仅接受同源的 application/json 请求，支持 sync、start、end 和 saveSlot。8.5 工作台通过 GET /api/v1/catalog 获取练度与筛选资料，通过 GET 和 POST /api/v1/squads 读取和保存编队。旧的 training 与 saveSlot 接口保留兼容。插件重载后需等页面重新获取实例标识。
-
-## 操作
-
-- 地图上方依次下拉选择关卡分类和章节或活动，结果直接在页面内展开。点击关卡切换地图，按 Esc 收起列表。可直接搜索 `插曲/生于黑夜/DM-1 埋藏` 或 `主题曲/序章 黑暗时代·上/0-1 坍塌`。同一活动的多个区域共用二级目录，难度单独筛选。
-- 配套提供程序通过常驻活动表合并原版和复刻活动，主题曲包含各章支线。剿灭按地区、保全按派驻地点筛选。目录只展示本地索引已有的关卡。
-
-- 点击左上关卡编号，按名称、编号或 ID 检索。回车打开第一项。可以按主线、活动、剿灭等类型缩小搜索范围。右上角 EN / 简中切换界面，干员、关卡、敌人名称保留原始数据语言。
-- 地图支持以鼠标位置为中心的滚轮缩放和按钮缩放（100% 至 400%），放大后拖动平移。同一关卡切换语言或页面时会保留地图视角、锁定坐标和筛选。点击地块锁定坐标，再次点击解除。百分比按钮重置视图。左下角为 A1，对应内部坐标 (0, 0)。地图上方可关闭字母坐标。
-- 点击敌人显示法抗、移速并筛选时间轴，再次点击取消。时间轴按分支、波次和片段分组，橙色表示条件出兵，时间为片段内相对秒数。点击时间轴记录显示对应检查点。虚线只连接检查点，不计算实际寻路。分支路线可能使用独立数据集，因此不绘制分支路径。
-- 时间相对各片段起点，波次和片段前延迟另列。橙色为条件出兵。主线与分支为声明数量。单条事件超过 80 个单位时抽样绘制标记，文字数量保持原值。
-- 在地图右侧切换「敌人情报」和「编队」，可直接按职业和星级筛选、拖入干员及调整顺序。侧栏与编队页共用同一份草稿，切换关卡不会清空队伍。
-- 编队页按职业、星级筛选。点击卡片加入或移除，也可拖到队伍里。拖动队员或依次点选两个位置完成排序。最多 12 人。空位用于追加，不保留间隔。
-- 点击队员头像或使用「配置干员」切换编辑对象。调整精英阶段会将等级设到该阶段上限。降低练度会清除未解锁的技能和模组，并限制技能等级。
-- 选择槽位后点击「保存编队」，将关卡、队员顺序和所有练度保存在运行目录的 `workspace.db`。点击「切换」将选定存档载入当前标签页，未保存的编辑会被替换。切换不会自动同步或开战。保存时会比较当前槽位与上次读取的内容。如果另一标签页先保存，系统会刷新槽位列表并保留当前编辑。损坏的槽位不会被覆盖。
-- 刷新同一标签页保留编队和语言。支持导出包含练度及关卡的 JSON v2，也可以导入仅包含干员 ID 的 v1。
-- 组件源码在 `src/web/ui`，启动代码与数据适配在 `src/web`。CMake 将 Vue 产物、HTML、CSS 和脚本内嵌到 EXE。发布 EXE 无需额外的前端服务器。
-
-
-## 独立构建
-
-在仓库根目录运行以下命令。将 CMake 3.22+、Ninja、Zig、Python 3.9+ 放入 PATH。Python 用于生成索引和集成测试。
+## Standalone build
 
 ```powershell
 cmake --preset web
@@ -166,31 +92,20 @@ python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata 
 .\build\web\release\ArkFramework.exe --web
 ```
 
-Web 组件包含 EXE 与许可证。双击即可启动。使用完整安装时将索引放在 runtime/data 目录。开发构建也可读取仓库下 .tools/live-workspace 内的现有索引。图片读取同级或祖先目录下的 ArknightsGameResource/avatar、portrait 和 enemy。更新索引后重启本地服务。
+The Web component contains the EXE and licenses.
 
-## 运行约定
+## Local API
 
-- 每个服务实例绑定 127.0.0.1 的随机端口。首次打开时页面从 URL 片段读取随机凭证，移除片段并将凭证保存在当前标签页。不要分享启动地址。在同一标签页刷新即可重新连接。
-- 接口位于 /api/v1，使用 Authorization Bearer 认证。只接受当前主机名和同源浏览器请求。GET status 返回目录状态，stages 和 operators 返回 JSON 列表，avatars/{id} 返回 PNG，stages/{id} 由可选模块提供。列表和图片支持 ETag 重验证。
-- GET events 使用流式 fetch 读取 SSE。先发送 status，之后每 5 秒发送心跳，检测到索引修改时发送 index-changed。最多同时保留两条事件连接。
-- 点击「关闭服务」调用 POST stop。关闭所有标签页后宿主继续运行。加载的数据提供程序随着宿主释放。
-- 需要自定义关卡数据时，在独立构建目录配置 ARK_WEB_PROVIDER_DIR，提供定义 ark_stage_provider 静态库的 CMake 子目录，实现 include/ark/workspace.h 的版本 2 接口。数据查询可能来自多个线程。关卡详情接收目录中已验证的 ID，写入操作还需提供程序验证请求内容。
-- HTTP 使用 [cpp-httplib v0.70.0](https://github.com/yhirose/cpp-httplib/tree/1f59c57662156cc07bd7638b68534d90b430dff1)，MIT 许可证随包发布。
+- Each service binds to a random loopback port. The browser reads the session token from the URL fragment. Requests use bearer authorization under `/api/v1`. Never share a session URL.
+- `GET events` uses streaming fetch. `POST stop` shuts down the service.
+- `GET catalog` supplies training and filters. `GET labels/{locale}` serves dictionaries. `GET squads` and `POST squads` manage slots. `GET battle` reads state. State changes require same-origin JSON. Legacy training and saveSlot support remains for compatible providers. Wait for a new instance ID after reload.
+- Set `ARK_WEB_PROVIDER_DIR` to a CMake subdirectory defining `ark_stage_provider` and implementing `include/ark/workspace.h`. Reads may be concurrent. Validate writes inside the provider.
+- HTTP uses [cpp-httplib v0.70.0](https://github.com/yhirose/cpp-httplib/tree/1f59c57662156cc07bd7638b68534d90b430dff1) under the bundled MIT license.
 
-## 性能采样
+## Performance checks
 
 ```powershell
 python tests/web_host.py build/web/web_host_tests.exe .tools/live-workspace
 ```
 
-测试宿主复用相同服务，向测试进程返回一次性地址。采样包括首次状态响应、工作集、两秒空闲 CPU、50 次本地状态查询的中位数和第 95 百分位。该测量不包含浏览器内存和页面渲染。
-
-### 击杀与漏怪
-
-实时统计和历史对比优先显示调度器记录的有效击杀和有效漏怪。仅当同一帧的有效击杀、有效漏怪与剩余敌人数之和等于调度器总数时，接口才提供 `hud.countedKills` 和 `hud.countedLeaks`。三项不符时只展示进度。原始击杀数不参与计算。
-
-旧记录或缺少调度器计数时，若本地关卡数据确认敌人均计入总数、每次漏怪扣 1 点生命，工作台用初始生命减当前生命估算漏怪数，再从已离场的敌人数中扣除漏怪数。生命恢复、额外扣血、敌人自行消失等机制可能影响估算。条件出兵、分支出兵、限时关卡、数据不完整或数值矛盾时不显示估算。进度仍包含漏怪。
-
-缺少调度器总数时，固定出兵关卡使用当场关卡 ID 查询总数 `hud.enemyTotal`。历史对比的两栏分别计算进度，不使用当前选中的关卡。缺少可靠总数时仅显示剩余敌人。
-
-本地接口使用可选的 `hud.estimatedKills` 和 `hud.estimatedLeaks`。旧日志计数保留在接口的 `hud.loggerKills` 中，不用于展示。历史文件不会被改写，估算取决于当前的关卡数据和敌人索引。
+Use an isolated directory. The test process receives a temporary service URL and measures startup and repeated requests.

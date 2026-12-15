@@ -9,7 +9,8 @@ import {flash} from "./pages"
 import Damage from "./Damage.vue"
 import BattleControls from "./BattleControls.vue"
 const {view}=defineProps<{view:AnalysisView}>()
-const t=(zh:string,en:string)=>view.english?en:zh
+import {t} from "./i18n"
+import {preferences} from "./stores"
 function detach() {
   // The same-origin popup inherits a copy of sessionStorage. Never put credentials in the URL.
   const tab=window.open("/?monitor=1","_blank","popup,width=1050,height=780")
@@ -28,7 +29,7 @@ function narrowComparison() {
 }
 const pair=computed(()=>[first.value,second.value].map(id=>records.value.find(r=>r.time===id)))
 const choices=computed(()=>records.value.map(r=>{
-  const locale=view.english?"en-US":"zh-CN"
+  const locale=preferences.locale
   return {time:r.time,stage:r.stage,search:[r.code,r.stage,...r.squad.members.map(m=>view.name(m.id))].join(" ").toLowerCase(),label:[r.code,new Date(r.time).toLocaleString(locale),
     total(r).toLocaleString(locale,{maximumFractionDigits:2})].join(" · ")}
 }))

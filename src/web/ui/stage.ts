@@ -4,6 +4,7 @@ import {kind, t, categories} from "./i18n"
 import {load} from "./selection"
 import {saveDraft} from "./draft"
 import {roster} from "./squads"
+import {localizedIntel} from "./localize"
 import {neighbours} from "./rules"
 import type {Stage} from "./stages"
 
@@ -27,7 +28,7 @@ export function stage() {
     adjacent: neighbours(catalog.stages, catalog.current).map(s => s && stageCatalog!.byId.get(s.id)),
     filters: {category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage},
     change(f) { ({category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage} = f); },
-    starred: catalog.starred, recent: catalog.recentStages, squad: preferences.squadPanel, details: catalog.d, panel,
+    starred: catalog.starred, recent: catalog.recentStages, squad: preferences.squadPanel, details: localizedIntel(catalog.d), panel,
     history: session.info?.details ? () => {
       preferences.historyStage=catalog.current?.id ?? ""
       preferences.mode="history"

@@ -5,7 +5,7 @@ async page => {
   const el = selector => page.locator(selector)
   await el("#teamTab").click()
   await el("#query").fill("风笛")
-  const card = el('[title="char_222_bpipe"].card')
+  const card = el('[data-id="char_222_bpipe"].card')
   if (await card.getAttribute("aria-pressed") !== "true") await card.click()
   if (await el("#launch, #squadSlot, #liveTab, #historyTab").count()) throw Error("Native controls")
   const build = {elite:"2", level:"90", skill:"2", skillLevel:"10", module:"uniequip_002_bpipe", moduleLevel:"3"}

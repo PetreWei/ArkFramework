@@ -1,7 +1,8 @@
 import {catalog, preferences, session, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
-import {t} from "./i18n"
+import {t,languages} from "./i18n"
+import {localize} from "./localize"
 import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
 import {restoreEditor, restoreLiveTeam} from "./startup"
@@ -24,12 +25,9 @@ export function shellSnapshot() {
 ArkUI.mount({
   acknowledge,
   navigate(name) { preferences.mode = name; },
-  async language() {
-    catalog.variant = "";
-    preferences.en = !preferences.en;
-    sessionStorage.lang = preferences.en ? "en" : "zh";
-    try { await changeSystem("english=" + Number(preferences.en)); }
-    catch { flash(t("语言设置保存失败", "Language preference not saved")); }
+  async language(code) {
+    if(!session.ready)return
+    await localize(code,true)
   },
   async stop() {
     if (!confirm(t("关闭本地服务？请先保存编队。", "Stop local service? Save your squad first."))) return;
@@ -48,8 +46,8 @@ ArkUI.mount({
 }, shellSnapshot);
 // Navigation belongs to this tab. It never acquires a shared draft revision.
 watch(() => preferences.mode, page => { sessionStorage.page = page })
-watchEffect(() => { document.documentElement.lang = preferences.en ? "en" : "zh-CN" })
-watch(() => [session.ready, preferences.mode, preferences.en, catalog.current, catalog.d], () => {
+watchEffect(() => { document.documentElement.lang = preferences.locale })
+watch(() => [session.ready, preferences.mode, preferences.locale, catalog.current, catalog.d], () => {
   if (!session.ready || preferences.mode === "system") return
   if (preferences.mode === "team") {
     roster()
@@ -57,12 +55,13 @@ watch(() => [session.ready, preferences.mode, preferences.en, catalog.current, c
   } else if (preferences.mode === "history") analysisPage()
   else if (preferences.mode === "stage") stage()
 })
-watch(() => [session.ready, preferences.mode, preferences.en, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)
+watch(() => [session.ready, preferences.mode, preferences.locale, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)
 
 export async function start() {
   try {
     const prefs = await json("system");
-    preferences.en = !!prefs.english;
+    preferences.locale = Object.hasOwn(languages,prefs.locale) ? prefs.locale : prefs.english ? "en" : "zh-CN";
+    preferences.en = preferences.locale==="en";
     document.body.classList.toggle("compact", !!prefs.compact);
     const [status, stages, operators] = await Promise.all([json("status"), json("stages"), json("operators")]);
     const index = parseIndex(status, stages, operators);
@@ -74,6 +73,7 @@ export async function start() {
     catalog.stages = index.stages;
     catalog.ops = index.ops;
     await restoreEditor(session.info);
+    await localize(preferences.locale);
     await readDraft();
     if (session.info.details) {
       await pollBattle(true);

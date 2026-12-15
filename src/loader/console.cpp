@@ -1,3 +1,4 @@
+#include "../native_ui.h"
 #include "console.h"
 
 #include <windows.h>
@@ -59,7 +60,7 @@ void wait_for_key_press() {
     if (!GetConsoleMode(input, &mode)) {
         return;
     }
-    print_status(L"按任意键关闭窗口。");
+    print_status(ark::ui::close());
     FlushConsoleInputBuffer(input);
     _getwch();
 }

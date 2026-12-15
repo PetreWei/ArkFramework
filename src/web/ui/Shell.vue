@@ -9,7 +9,8 @@ import System from "./System.vue"
 import type { Bridge, Snapshot } from "./main"
 
 const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
-const t = (zh: string, en: string) => state.english ? en : zh
+import {t,languages} from "./i18n"
+import {preferences} from "./stores"
 const tabs = computed(() => [
   ["stage",t("关卡","Stages")], ["team",t("编队","Squad")],
   ...(state.details ? [["live",t("实时战斗","Live")], ["history",t("战斗记录","History")]] : []),
@@ -33,7 +34,9 @@ const status = computed(() => ({
     </nav>
     <div class="tools">
       <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
-      <button id="lang" @click="api.language">{{ t("EN","简中") }}</button>
+      <select id="lang" :aria-label="t('语言','Language')" :value="preferences.locale" @change="api.language(($event.target as HTMLSelectElement).value)">
+        <option v-for="(label,key) in languages" :key="key" :value="key" :lang="key">{{ label }}</option>
+      </select>
       <button v-if="!monitor" id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
     </div>
   </div></header>
@@ -62,7 +65,7 @@ const status = computed(() => ({
   <System v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
-      <StagePage v-if="page.view" :key="page.view.selection+':'+state.english" :view="page.view"/>
+      <StagePage v-if="page.view" :key="page.view.selection+':'+preferences.locale" :view="page.view"/>
       <p v-else role="status">{{ t("未找到本地资源索引","Local index unavailable") }}</p>
     </template>
     <Roster v-else-if="page?.kind==='team'"/>

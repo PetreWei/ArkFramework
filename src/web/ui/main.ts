@@ -40,7 +40,7 @@ export interface Settings {
 export interface Bridge {
   acknowledge: () => void
   navigate: (name: string) => void
-  language: () => void
+  language: (code:string) => void
   stop: () => void
   read: () => Promise<Settings>
   logs: () => Promise<string>

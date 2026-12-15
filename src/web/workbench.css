@@ -623,11 +623,6 @@ footer {
   }
 }
 
-#quick button,
-#all {
-  padding: 5px 8px;
-  font-size: 12px;
-}
 button[aria-pressed="true"] {
   background: #1b3436;
   color: var(--mint);
@@ -668,105 +663,6 @@ button[aria-pressed="true"] {
 #all {
   justify-self: start;
 }
-#dock {
-  padding: 11px;
-  --height: clamp(320px, 40vh, 465px);
-}
-#dock section {
-  background: none;
-  border: 0;
-}
-#dock .slots {
-  padding: 0;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-#dock .slot {
-  aspect-ratio: auto;
-  height: 48px;
-  font-size: 15px;
-}
-#dock .slot label,
-#dock .slot b,
-#dock footer,
-#dock #role {
-  display: none;
-}
-#dock .slot button {
-  font: 14px/18px Arial;
-  padding: 0 4px;
-}
-#quick {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  margin: 10px 0;
-}
-#quick button {
-  padding: 3px;
-}
-#dock .bar {
-  margin: 9px 0;
-  gap: 5px;
-}
-#dock .bar :is(input, select, button) {
-  padding: 5px 7px;
-  font-size: 12px;
-}
-#dock .bar input {
-  min-width: 75px;
-}
-#dock #pages {
-  font: 11px Consolas;
-}
-#dock .cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  height: max(146px, calc(var(--height) - 205px));
-  overflow: auto;
-  align-content: start;
-}
-#dock .card {
-  height: 52px;
-  aspect-ratio: auto;
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--rank);
-  background: #202832;
-}
-#dock .card img {
-  width: 48px;
-  height: 48px;
-}
-#dock .card label {
-  position: static;
-  background: none;
-  text-align: left;
-  padding: 0 4px;
-  font-size: 13px;
-  line-height: 17px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-#dock .card small {
-  font-size: 11px;
-  color: var(--soft);
-}
-#dock .card b {
-  font-size: 11px;
-  line-height: 15px;
-  padding: 0 3px;
-}
-#dock .card.on {
-  outline-offset: -2px;
-  background: #173334;
-}
-#dock .card:hover {
-  background: #263c44;
-}
 @media (max-width: 700px) {
   #field {
     height: 255px;
@@ -774,20 +670,11 @@ button[aria-pressed="true"] {
   .legend {
     gap: 6px;
   }
-  #dock .slot {
-    height: 42px;
-  }
   .labels #all {
     padding: 3px;
   }
-  #dock .bar input {
-    min-width: 100%;
-  }
 }
 
-#dock .slot img {
-  object-fit: contain;
-}
 
 #battle:empty {
   display: none;
@@ -848,19 +735,6 @@ button[aria-pressed="true"] {
 }
 #training #edit-id {
   color: var(--mint);
-}
-#dock #profiles,
-#dock #training {
-  padding: 8px 0;
-  gap: 5px;
-}
-#dock #training {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-#dock #training select,
-#dock #profiles :is(select, button) {
-  padding: 4px;
-  font-size: 12px;
 }
 @media (max-width: 1050px) {
   #training {
@@ -1051,4 +925,3 @@ button[aria-pressed="true"] {
 #trainingTools details[open] summary, .opFilters[open] summary { margin-bottom: 8px; color:var(--mint); }
 .opFilters { margin: 0 0 12px; }
 #battle small { color:var(--soft); }
-#dock #trainingTools { padding: 5px; }

@@ -9,6 +9,8 @@ async page=>{
  await page.locator(".pick b").waitFor()
  for(const code of ["1-7","0-1","1-7","0-1"]){
    const search=page.locator("#search")
+   await page.locator("#toggleResults").waitFor()
+   await page.keyboard.press("Control+k")
    await search.fill(code);await search.press("Enter")
    await page.getByRole("heading",{name:/战术地图|关卡地图|Tactical map/}).first().waitFor()
    if((await page.locator(".pick b").innerText())!==code)throw Error("stage")

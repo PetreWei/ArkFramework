@@ -3,7 +3,13 @@ import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf} from "./roster"
 import Training from "./Training.vue"
-const {dock=false} = defineProps<{dock?:boolean}>()
+import {preferences} from "./stores"
+const order=ref(sessionStorage.operatorOrder || "rarity")
+const showTeam=ref(true),showHelp=ref(false)
+const showTraining=ref(true)
+watch(order,v=>{sessionStorage.operatorOrder=v;f.page=0})
+const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
+
 const file = ref<HTMLInputElement>(), cards = ref<HTMLElement>()
 const drag = ref(""), over = ref(-1)
 const note = ref({name:"",tags:"",notes:"",favorite:false})
@@ -23,7 +29,7 @@ const labels = computed<Record<string,string>>(()=>({MELEE:t("近战","Melee"),R
 const pool = computed(()=>r.value.ops.filter(o=>!f.role || o.category===f.role))
 const options = computed(()=>keys.map(key=>{
   const all = pool.value.flatMap(o=>r.value.training[o.id]?.[key] || [])
-  return {key, choices:[...new Set(all)].sort((a,b)=>a.localeCompare(b,"zh"))}
+  return {key, choices:[...new Set(all)].sort((a,b)=>collator.value.compare(a,b))}
 }))
 const filterCount = computed(()=>keys.filter(k=>f[k]).length)
 watch(()=>f.role,()=>{
@@ -32,9 +38,23 @@ watch(()=>f.role,()=>{
 function reset() { Object.assign(f,{query:"",role:"",stars:"",branch:"",position:"",factions:"",page:0}) }
 const matches = computed(()=>{
   const query=f.query.trim().toLowerCase()
-  return pool.value.filter(o=>(!f.stars || o.rarity===Number(f.stars)) &&
+  const found=pool.value.filter(o=>(!f.stars || o.rarity===Number(f.stars)) &&
     r.value.matchMeta(r.value.training[o.id],f) &&
     [o.id,o.name,o.code].some(x=>x?.toLowerCase().includes(query)))
+  const compare=collator.value.compare
+  const position=(id:string)=>r.value.team.indexOf(id)+1||Infinity
+  return found.sort((a,b)=>{
+    if(order.value==="squad") {
+      const group=position(a.id)-position(b.id)
+      if(group)return group
+    }
+    if(order.value==="class"){
+      const group=compare(r.value.classes[a.category]||a.category,r.value.classes[b.category]||b.category)
+      if(group)return group
+    }
+    if(order.value!=="name" && a.rarity!==b.rarity)return order.value==="ascending"?a.rarity-b.rarity:b.rarity-a.rarity
+    return compare(a.name,b.name)||compare(a.id,b.id)
+  })
 })
 const pageCount = computed(()=>Math.ceil(matches.value.length/24))
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
@@ -66,7 +86,7 @@ function readFile() {
 }
 </script>
 <template>
-  <div v-if="!dock" class="title teamTitle">
+  <div class="title teamTitle">
     <h1>{{ r.title }}</h1>
     <div class="flex">
       <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
@@ -75,20 +95,24 @@ function readFile() {
     </div>
     <BattleControls/>
   </div>
-  <section>
-    <div v-if="!dock" class="head">
+  <div class="squadGrid">
+  <section class="lineup">
+    <div class="head">
+      <button class="lineupToggle" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }} {{ t("当前编队","Current squad") }}</button>
       <h2 id="total" aria-live="polite">{{ r.team.length }} / 12</h2>
-      <small>{{ t("点击或拖入干员 · 拖拽、依次点选两格或按 Alt + ← / → 排序","Click or drag to add · Reorder by dragging, selecting two slots or Alt + ← / →") }}</small>
+      <button class="help" :title="t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder')" @click="showHelp=!showHelp" :aria-expanded="showHelp">?</button>
       <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
     </div>
+    <div v-show="showTeam">
+    <p v-if="showHelp" class="hint">{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
     <div v-if="r.presets.length" id="profiles">
       <select id="squadSlot" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
-        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"★ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.label+" · "+nameOf(p.members[0].id)+" ×"+p.members.length : t("空","Empty") }}</option>
+        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"◆ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.label+" · "+nameOf(p.members[0].id)+" ×"+p.members.length : t("空","Empty") }}</option>
       </select>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存编队","Save squad") }}</button>
     </div>
-    <details v-if="!dock && r.presets.length" class="squadInfo">
+    <details v-if="r.presets.length" class="squadInfo">
       <summary>{{ t("管理编队 · 另存为","Manage squads · Save as") }}</summary>
       <div>
         <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
@@ -114,10 +138,23 @@ function readFile() {
         <template v-else>+</template>
       </div>
     </div>
-    <Training/>
+    <button v-if="r.member" class="trainingToggle" :aria-expanded="showTraining" @click="showTraining=!showTraining">
+      <span>{{ nameOf(r.member.id) }}</span>
+      <small>E{{ r.member.elite }} · Lv.{{ r.member.level }} · P{{ r.member.potential }}{{ r.member.skill?" · S"+r.member.skill:"" }}</small>
+      {{ showTraining?"−":"＋" }}
+    </button>
+    <Training v-if="showTraining"/>
+    </div>
   </section>
-  <div v-if="dock" id="quick">
-    <button v-for="(name,id) in r.classes" :key="id" :aria-pressed="f.role===id" @click="f.role=f.role===id?'':id">{{ name }}</button>
+  <section class="library">
+  <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
+    <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
+      <option value="rarity">{{ t("稀有度降序","Rarity ↓") }}</option>
+      <option value="ascending">{{ t("稀有度升序","Rarity ↑") }}</option>
+      <option value="name">{{ t("名称","Name") }}</option>
+      <option value="class">{{ t("职业","Class") }}</option>
+      <option value="squad">{{ t("已入队优先","In squad first") }}</option>
+    </select>
   </div>
   <div class="bar">
     <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
@@ -127,7 +164,7 @@ function readFile() {
     </select>
     <select id="stars" v-model="f.stars" :aria-label="t('星级','Rarity')">
       <option value="">{{ t("全部星级","All rarities") }}</option>
-      <option v-for="n in [6,5,4,3,2,1]" :key="n" :value="String(n)">{{ n }} ★</option>
+      <option v-for="n in [6,5,4,3,2,1]" :key="n" :value="String(n)">{{ t("稀有度","Rarity") }} {{ n }}</option>
     </select>
     <div class="controls">
       <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
@@ -148,14 +185,15 @@ function readFile() {
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
-      :title="o.id" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
-      <img v-portrait="o.id" :data-large="dock?undefined:''" draggable="false" alt="">
-      <b>{{ r.team.includes(o.id) ? "✓ "+(r.team.indexOf(o.id)+1) : o.rarity+" ★" }}</b>
-      <label>{{ o.name }}<small>{{ r.classes[o.category]||o.category }}</small></label>
+      :data-id="o.id" :title="[o.name,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
+      <img v-portrait="o.id" data-large draggable="false" alt="">
+      <b v-if="r.team.includes(o.id)" class="assigned">✓ {{ r.team.indexOf(o.id)+1 }}</b>
+      <label><small><span>{{ r.classes[o.category]||o.category }}</span><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></small>{{ o.name }}</label>
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
-  <footer v-if="!dock">{{ t("点击队员调整练度。保存编队会记录关卡、顺序及练度。","Select a member to edit. Saved squads include stage, order and training.") }}</footer>
+  </section>
+  </div>
 </template>
 <style>
 .slot.editing {border:1px solid var(--mint)}
@@ -167,4 +205,51 @@ function readFile() {
 .squadInfo summary{cursor:pointer}
 .squadInfo div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px}
 .squadInfo input:not([type=checkbox]){flex:1 1 135px;min-width:0}
+</style>
+
+<style scoped>
+.squadGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(365px,1fr);gap:16px;align-items:start}
+.lineup{grid-column:2;grid-row:1;min-width:0}
+.library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
+.library .head{padding-inline:0;justify-content:space-between}
+.library .head small,.trainingToggle small,.hint{color:var(--soft);font-weight:400}
+.squadGrid .bar{display:grid;grid-template-columns:minmax(100px,1fr) auto auto;gap:8px;margin:0}
+.bar select,.bar input{min-width:0;width:100%;max-width:100%}
+.controls{grid-column:1/-1;justify-content:flex-end}
+.squadGrid .opFilters{margin:-32px 0 8px;min-height:30px;pointer-events:none}
+.opFilters summary,.opFilters>div{pointer-events:auto;width:fit-content}
+.opFilters summary{padding:6px 0}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:10px;margin-top:12px}
+#cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
+#cards .card img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+#cards .card label{position:static;display:block;width:100%;padding:7px 9px 9px;line-height:1.4;font-size:14px;font-weight:600;background:#151f29;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:2px solid var(--rank)}
+#cards .card small{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#abbcc9;font-weight:400;gap:3px;margin-bottom:3px}
+.card small span{overflow:hidden;text-overflow:ellipsis}
+.card em{color:var(--rank);font:600 12px Consolas,monospace}
+#cards .card.on label{background:#123733;border-color:var(--mint)}
+#cards .card .assigned{border-radius:0 0 6px 0;padding:2px 7px}
+#cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
+#slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
+#slots .slot{aspect-ratio:.82}
+#slots .slot label{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#slots .slot button{line-height:20px;padding:0;width:20px}
+#slots .slot b{font-size:10px;padding:0 4px}
+.lineup .head{gap:8px;flex-wrap:wrap}
+.lineupToggle,.trainingToggle{display:flex;align-items:center;gap:9px;background:transparent;border:none;font-weight:600}
+.trainingToggle{width:100%;background:#20303b;padding:12px 16px}
+.trainingToggle small{margin-left:auto}
+#total{font:600 14px monospace;color:var(--mint)}
+#total:before{display:none}
+#clear{margin-left:auto}
+.help{border-radius:50%}
+.squadInfo,.hint{margin:0 14px;font-size:13px}
+.lineup :deep(#training:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:9px}
+.lineup :deep(#training select){width:100%;min-width:0}
+.lineup :deep(#training label){min-width:0}
+.lineup :deep(#trainingTools details){margin-left:0;flex-basis:100%}
+.lineup :deep(#trainingTools details button){max-width:100%;white-space:normal}
+#profiles:not([hidden]){padding:10px 12px}
+@media(min-width:1100px) and (min-height:850px){.lineup{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
+@media(max-width:600px){.squadGrid .bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}.lineup :deep(#training:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}#slots{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>

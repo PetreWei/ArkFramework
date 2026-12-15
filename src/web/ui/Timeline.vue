@@ -38,9 +38,9 @@ function select(index:number) {
 }
 </script>
 <template>
-  <section id="timeline">
+  <section id="timeline" style="margin-top:0">
     <div class="head">
-      <h2>{{ t("出兵时间轴","Spawn timeline") }}</h2>
+
       <small>{{ t("片段内相对秒数 · 橙色为条件出兵","Seconds within fragment · Amber = conditional") }}</small>
       <select id="groups" :aria-label="t('出兵片段','Spawn fragment')" :value="ui.group" @change="chooseGroup">
         <option value="*">{{ t("全部片段","All fragments") }}</option>

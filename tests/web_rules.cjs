@@ -66,6 +66,13 @@ async function test() {
     builds = checked(team.map(id => promote(defaults(id),true)), team);
     live = {instance:"first",connected:true,ready:true,training:[]};
   `);
+  run('training.multi={...training.a,skills:Array(3).fill(training.a.skills[0]),modules:[...training.a.modules,{id:"y",gate:[2,1],max:2}]}');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(defaults("multi"))')), {
+    id:"multi",elite:2,level:90,potential:6,skill:3,skillLevel:10,module:"x",moduleLevel:3
+  });
+  assert.deepEqual(JSON.parse(run('JSON.stringify(defaults("b"))')), {
+    id:"b",elite:0,level:30,potential:6,skill:0,skillLevel:1,module:"",moduleLevel:0
+  });
   assert.equal(run('neighbours(stages,current).map(x => x.code).join()'), "0-1,0-10");
   assert.equal(run('neighbours(stages,stages[0])[1].code'),"0-3");
   assert.equal(run('neighbours(stages,stages[3])[0].code'),"0-10");

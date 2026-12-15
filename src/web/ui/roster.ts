@@ -51,5 +51,5 @@ export const roster = shallowRef<Roster>(null!)
 export function updateRoster(view:Roster) { roster.value = view }
 export const filters = reactive({branch:"",position:"",factions:"",query:"",role:"",stars:"",page:0})
 export const preferences = reactive({skill:"",module:"",potential:6})
-export const t = (zh:string,en:string) => roster.value.english ? en : zh
+export {t} from "./i18n"
 export const nameOf = (id:string) => roster.value.ops.find(o=>o.id===id)?.name || id

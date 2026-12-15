@@ -68,11 +68,11 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
       <button v-if="r.canUndo" id="undoTraining" @click="apply('undo')">{{ t("撤销","Undo") }}</button>
       <details><summary>{{ t("批量调整与满练度偏好","Batch & build preferences") }}</summary>
         <select id="preferredSkill" v-model="pref.skill" :aria-label="t('优先技能','Preferred skill')">
-          <option value="">{{ t("保留技能，默认 S1","Keep skill or S1") }}</option>
+          <option value="">{{ t("保留技能，默认末项","Keep skill or last") }}</option>
           <option v-for="i in 3" :value="String(i)" :key="i">S{{ i }}</option>
         </select>
         <select id="preferredModule" v-model="pref.module" :aria-label="t('优先模组','Preferred module')">
-          <option value="">{{ t("保留模组，优先 X","Keep module or X") }}</option>
+          <option value="">{{ t("保留模组，默认首项","Keep module or first") }}</option>
           <option>X</option><option>Y</option><option>Z</option><option value="none">{{ t("不装备","Unequip") }}</option>
         </select>
         <button :disabled="!r.canSave||(!pref.skill&&!pref.module)" @click="apply('equipment')">{{ t("仅切换全队已解锁技能与模组","Switch unlocked skills and modules") }}</button>

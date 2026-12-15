@@ -1,3 +1,4 @@
+#include "../native_ui.h"
 #include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -118,7 +119,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             if (!ark::runtime::inspect_files(root).missing.empty()) return State::Missing;
             if (!start) return failed ? State::Failed : State::Ready;
             if (running_framework_pid()) {
-                notice(L"当前游戏已加载框架，请在 Web 工作台的系统页查看连接状态。", 0);
+                notice(ark::ui::alreadyLoaded(), 0);
                 return State::Running;
             }
             const auto exe = module_path(nullptr);
@@ -138,16 +139,16 @@ int run(bool check) {
     const auto files = ark::runtime::inspect_files(root);
     if (check) return files.missing.empty() ? 0 : 2;
     if (!files.missing.empty()) {
-        std::wstring message = L"缺少原生运行文件：";
+        std::wstring message = ark::ui::missingFiles();
         for (const auto& file : files.missing) message += L"\n" + (root / file).wstring();
         return notice(message, 2);
     }
     const auto session = current_session();
     if (session.game && running_framework_pid()) {
-        return notice(L"框架已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
+        return notice(ark::ui::coreRunning(), 0);
     }
     if (session.legacy_loader) {
-        return notice(L"加载器已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
+        return notice(ark::ui::loaderRunning(), 0);
     }
 
     // Only the elevated interactive instance owns the lifetime lock. The
@@ -156,24 +157,24 @@ int run(bool check) {
     if (!is_elevated()) {
         ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, name));
         if (existing.valid() || GetLastError() == ERROR_ACCESS_DENIED) {
-            return notice(L"ArkFramework 已在运行，请查看任务栏或从鹰角启动器开始游戏。", 0);
+            return notice(ark::ui::checkTray(), 0);
         }
         DWORD error = 0;
         if (relaunch_elevated(error, L"--loader")) {
             return 0;
         }
-        return notice(L"未启动加载器。Windows 错误 " + std::to_wstring(error), 3);
+        return notice(std::wstring(ark::ui::launchError()) + std::to_wstring(error), 3);
     }
     ScopedHandle lock(CreateMutexW(nullptr, FALSE, name));
     const DWORD status = GetLastError();
     if (!lock.valid()) {
-        return notice(L"无法确认当前运行状态。", 4);
+        return notice(ark::ui::unknown(), 4);
     }
     if (status == ERROR_ALREADY_EXISTS) {
-        return notice(L"ArkFramework 已在运行。", 0);
+        return notice(ark::ui::alreadyRunning(), 0);
     }
     if (const DWORD error = ensure_status_console()) {
-        return notice(L"无法创建启动状态窗口。Windows 错误 " + std::to_wstring(error), 5);
+        return notice(std::wstring(ark::ui::windowError()) + std::to_wstring(error), 5);
     }
     return run_interactive_session(root);
 }
@@ -182,6 +183,7 @@ int run(bool check) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     const bool check = args && !wcscmp(args, L"--check");
     try {
+        if (!check) ark::ui::load_language(ark::paths::config(runtime_directory(),"workspace.ini"));
         if (!args || !*args || !wcscmp(args, L"--web")) {
             const auto base = loader_directory();
             if (fs::is_regular_file(base / ".tools/consolidate-runtime")) {
@@ -193,7 +195,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
                 if (offline && !loader.valid() && GetLastError()==ERROR_FILE_NOT_FOUND) {
                     const auto current = current_session();
                     if (!current.game && !current.legacy_loader && !ark::layout::consolidate(base))
-                        return notice(L"运行目录迁移未完成。原文件已保留，请检查目录冲突。", 6);
+                        return notice(ark::ui::migrationError(), 6);
                 }
             }
             auto root = runtime_directory();
@@ -207,12 +209,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
             auto result = ark::web::serve_single(root, open_browser,
                 L"Local\\ArkFramework.Web.Activate", native_launcher(root), [] {
                     return MessageBoxW(nullptr,
-                        L"工作台程序已更换。切换到本次启动的版本？\n\n"
-                        L"切换会断开旧页面，游戏不会重启。已写入磁盘的草稿可恢复，请先备份重要编队。",
-                        L"ArkFramework · 切换版本", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+                        ark::ui::switchPrompt(),
+                        ark::ui::switchTitle(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
                 });
-            if (result == 6) return notice(L"旧工作台仍在退出。请稍后重新打开。", result);
-            return result ? notice(L"无法启动本地服务或默认浏览器。", result) : 0;
+            if (result == 6) return notice(ark::ui::exiting(), result);
+            return result ? notice(ark::ui::openFailed(), result) : 0;
         }
         if (args && !wcscmp(args, L"--check-console")) {
             // Verify the linked binary too. A console build could otherwise pass by reusing stdout.
@@ -233,6 +234,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
         }
         return run(check);
     } catch (...) {
-        return check ? 6 : notice(L"无法读取运行目录或桌面会话。请检查文件和访问权限。", 6);
+        return check ? 6 : notice(ark::ui::directoryError(), 6);
     }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {controls as c} from "./controls"
-const t=(zh:string,en:string)=>c.value?.english?en:zh
+import {t} from "./i18n"
 </script>
 <template>
   <div v-if="c" id="battle" :title="c.mode==='live'?'':c.state">

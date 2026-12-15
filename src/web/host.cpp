@@ -244,6 +244,20 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         res.set_header("Cache-Control", "no-store");
         res.set_content(data.status, json);
     });
+    server.Get(R"(/api/v1/labels/(zh-CN|zh-TW|en|ja|ko))", [&](const Request& req, Response& res) {
+        const auto path = index.parent_path() / "i18n" / (req.matches[1].str() + ".json");
+        std::error_code ec;
+        const auto length = std::filesystem::file_size(path, ec);
+        if (ec || !length || length > 4 * 1024 * 1024 ||
+            !std::filesystem::is_regular_file(std::filesystem::symlink_status(path, ec))) {
+            res.status = 404;
+            return;
+        }
+        std::ifstream input(path, std::ios::binary);
+        std::string body(static_cast<size_t>(length), 0);
+        if (!input.read(body.data(), length)) { res.status = 500; return; }
+        respond_cached(req, res, body, json, entity_tag(body));
+    });
     server.Get("/api/v1/stages", static_json(data.stages));
     server.Get("/api/v1/operators", static_json(data.operators));
     server.Get(R"(/api/v1/stages/([A-Za-z0-9_#-]+))", [&](const Request& r, Response& s) {
@@ -459,7 +473,7 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         loader::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
         loader::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
         if (closing.valid()) ResetEvent(closing.get());
-        Tray tray(launcher);
+        Tray tray(launcher, root);
         int result;
         do {
             result = serve_impl(root, open, 60, activation.get(), &tray, launcher,

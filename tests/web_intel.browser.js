@@ -7,6 +7,8 @@ async page=>{
   const check=(ok,message)=>{if(!ok)throw Error(message)}
   const stats={}
   async function stage(code) {
+    await page.locator("#toggleResults").waitFor()
+    await page.keyboard.press("Control+k")
     await el("#search").fill(code)
     await el("#search").press("Enter")
     await el(".pick b").getByText(code,{exact:true}).or(page.getByText(code,{exact:true}).first()).first().waitFor()
@@ -45,12 +47,12 @@ async page=>{
   await el("#events button").last().click()
   check(await el("#grid polyline").count()===1,"checkpoints")
   await el("#showSquad").click()
-  check(await el("#slots .slot").count()===12,"squad")
-  await el("#showEnemies").click()
-  await button("EN").click()
+  await el("#query").waitFor()
+  await el("#stageTab").click()
+  await el("#lang").selectOption("en")
   await page.getByRole("heading",{name:"Tactical map"}).waitFor()
   check(await el("#events .group").count()===1 && await el(".tile.sel").count()===1,"language lost map state")
-  await button("简中").click()
+  await el("#lang").selectOption("zh-CN")
   await button("系统").click()
   await el("#system").waitFor()
   await button("关卡").click()

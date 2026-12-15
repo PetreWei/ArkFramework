@@ -51,7 +51,10 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
     }
     enriched.push(next)
   }
-  return {stages:enriched, training:ops as Record<string, Training>}
+  // Provider iteration order can differ from the numeric equipment sequence.
+  const training = Object.fromEntries(Object.entries(ops as Record<string, Training>).map(([id,op]) =>
+    [id, {...op, modules:[...op.modules].sort((a,b)=>a.id.localeCompare(b.id,"en",{numeric:true}))}]))
+  return {stages:enriched, training}
 }
 
 function slotList(value:unknown):value is Slots {

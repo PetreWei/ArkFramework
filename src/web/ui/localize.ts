@@ -1,0 +1,63 @@
+import {catalog,preferences} from "./stores"
+import {filters} from "./roster"
+import {languages,t} from "./i18n"
+import {changeSystem,json} from "./api"
+import {flash} from "./pages"
+import type {Intel} from "./intel"
+
+type Labels = Partial<Record<"ops"|"areas"|"stages"|"modules"|"filters"|"enemies",Record<string,string>>>
+const packs=new Map<string,Labels>()
+let source:Pick<typeof catalog,"ops"|"training"|"stages">|undefined
+let selected:Labels={}, en:Labels={}
+let generation=0
+const safe=(value:string|undefined)=>value && !/\p{Script=Han}/u.test(value) ? value : ""
+async function pack(code:string):Promise<Labels> {
+  if(packs.has(code))return packs.get(code)!
+  try {
+    const labels=await json("labels/"+code)
+    if(labels && typeof labels==="object" && Object.values(labels).every(group=>
+      group && typeof group==="object" && Object.values(group).every(v=>typeof v==="string"))) {
+      packs.set(code,labels)
+      return labels
+    }
+  } catch { /* Offline catalogs can be installed without language packs. */ }
+  return {}
+}
+function label(group:keyof Labels,id:string,original:string,fallback=id) {
+  if(preferences.locale==="zh-CN")return original || selected[group]?.[id] || fallback
+  const local=selected[group]?.[id]
+  return (preferences.locale==="en"?safe(local):local) || safe(en[group]?.[id]) || safe(original) || safe(fallback) || "—"
+}
+export async function localize(code:string,persist=false) {
+  if(!Object.hasOwn(languages,code))code="zh-CN"
+  const ticket=++generation
+  source??={ops:catalog.ops,training:catalog.training,stages:catalog.stages}
+  const [local,english]=await Promise.all([pack(code),code==="en"||code==="zh-CN"?{}:pack("en")])
+  if(ticket!==generation)return
+  selected=local
+  en=code==="en"?local:english
+  preferences.locale=code
+  preferences.en=code==="en"
+  catalog.variant=""
+  filters.branch=filters.factions=filters.query=""
+  filters.page=0
+  const id=catalog.current?.id
+  catalog.stages=source.stages.map(s=>({
+    ...s,name:label("stages",s.id,s.name,s.code===s.id?"—":s.id),
+    area:s.zone?label("areas",s.zone,s.area||""):s.area
+  }))
+  if(id)catalog.current=catalog.stages.find(s=>s.id===id)
+  catalog.ops=source.ops.map(o=>({...o,name:label("ops",o.id,o.name,o.code||o.id)}))
+  catalog.training=Object.fromEntries(Object.entries(source.training).map(([id,op])=>[id,{
+    ...op,branch:op.branch?label("filters",op.branch,op.branch):"",
+    factions:op.factions?.map(key=>label("filters",key,key)),
+    modules:op.modules.map(m=>({...m,name:label("modules",m.id,m.name,m.code)}))
+  }]))
+  if(persist) {
+    try {await changeSystem("locale="+code)}
+    catch {flash(t("语言设置保存失败","Language preference not saved"))}
+  }
+}
+export function localizedIntel(data:Intel|null|false) {
+  return data && {...data,enemies:data.enemies.map(e=>({...e,name:label("enemies",e.id,e.name)}))}
+}

@@ -66,7 +66,7 @@ def run(exe, root, real, offline=False):
         form = {**auth, "Origin": "http://" + url.netloc, "Content-Type": "text/plain"}
         request(system, 403, auth, "POST", "english=1")
         request(system, 403, dict(form, Origin="https://example.org"), "POST", "english=1")
-        for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1"):
+        for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1", "locale=../../test", "locale=xx"):
             request(system, 400, form, "POST", invalid)
         if not real:
             assert settings["missingFiles"] == ["ArkFramework.dll", "ArkBootstrap.dll"]
@@ -75,6 +75,9 @@ def run(exe, root, real, offline=False):
             request(system, 503, form, "POST", "plugin:1:1:1")
             request(system, 204, form, "POST", "english=1")
             assert read("system")["english"] == 1
+            for locale in ("en", "zh-TW", "zh-CN", "ja", "ko"):
+                request(system, 204, form, "POST", "locale=" + locale)
+                assert read("system")["locale"] == locale
         draft = "/api/v1/draft"
         request(draft, 401, {})
         request(draft, 403, auth, "POST", "{}")

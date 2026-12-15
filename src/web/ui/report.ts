@@ -1,3 +1,4 @@
+import {t} from "./i18n"
 import {enemyStats,plot,rate,total,type Meter,type AnalysisView} from "./metrics"
 
 export const formats = ["CSV","JSON","PNG"] as const
@@ -14,7 +15,7 @@ export function report(m:Meter,view:AnalysisView,format:typeof formats[number]) 
   const fmt=(n:number)=>Number.isFinite(n)?String(+n.toFixed(2)):"—"
   const damage=total(m)
   const rows=m.rows.map(r=>[view.name(r.id),fmt(r.actual),fmt(rate(r.actual,m.elapsed)),fmt(rate(100*r.actual,damage))+"%",...r.types.map(fmt)])
-  const labels=view.english?["Operator","Damage","DPS","Share","Physical","Arts","True","Elemental"]:["干员","伤害","DPS","占比","物理","法术","真实","元素"]
+  const labels=[t("干员","Operator"),t("伤害","Damage"),"DPS",t("占比","Share"),t("物理","Physical"),t("法术","Arts"),t("真实","True"),t("元素","Elemental")]
   if(format==="CSV"){
     const quote=(s:string)=>'"'+(/^\s*[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"'
     const csv=[labels,...rows].map(row=>row.map(quote).join(",")).join("\r\n")
@@ -34,7 +35,7 @@ export function report(m:Meter,view:AnalysisView,format:typeof formats[number]) 
   ctx.font="22px sans-serif"
   ctx.fillStyle="#e2ebf5"
   ctx.fillText(labels[1]+"  "+fmt(damage)+"     DPS  "+fmt(rate(damage,m.elapsed))+
-    (counts?(view.english?"     Kills / Leaks  ":"     击杀 / 漏怪  ")+(stats.estimate?"≈ ":"")+counts.kills+" / "+counts.leaks:""),40,101)
+    (counts?("     "+t("击杀 / 漏怪","Kills / Leaks")+"  ")+(stats.estimate?"≈ ":"")+counts.kills+" / "+counts.leaks:""),40,101)
   ctx.save()
   ctx.translate(40,136)
   ctx.scale(1.54,1.15)

@@ -12,10 +12,10 @@ async page=>{
   await page.locator("#categories").selectOption("INTERMEZZI")
   const dm=await page.locator("#area option").filter({hasText:"生于黑夜"}).first().getAttribute("value")
   await page.locator("#area").selectOption(dm)
-  const id=await page.locator("#quest option").filter({hasText:/^DM-1 · 埋藏 · 普通/}).first().getAttribute("value")
+  const id=await page.locator("#quest option").filter({hasText:/^DM-1 · 埋藏/}).first().getAttribute("value")
   await quest.selectOption(id)
   const event=await active(id)
-  if(!(await page.locator(".stagePath").innerText()).includes("生于黑夜"))throw Error("wrong event")
+  if(!(await page.locator("#area option:checked").innerText()).includes("生于黑夜"))throw Error("wrong event")
   await page.keyboard.press("Control+k")
   await page.locator("#search").fill("0-1")
   await page.locator("#search").press("Enter")
@@ -28,9 +28,11 @@ async page=>{
   if(await page.locator("#area").inputValue()===area)throw Error("chapter unchanged")
   await button("上一关").click()
   await active("main_00-11")
-  await quest.selectOption("main_00-01#f#")
+  await quest.selectOption("main_00-01")
+  await page.locator("#difficulty").selectOption("main_00-01#f#")
   await button("下一关").click()
   await active("main_00-02#f#")
+  await page.locator("#difficulty").selectOption("main_00-02")
   await page.locator("#area").selectOption(area)
   await quest.selectOption("main_00-01")
   await active("main_00-01")
@@ -48,7 +50,7 @@ async page=>{
   await query
   await button("0-1 × 显示全部").click()
   await page.locator("#stageTab").click()
-  await page.locator("#lang").click()
+  await page.locator("#lang").selectOption("en")
   await page.getByLabel("Select stage",{exact:true}).waitFor()
   await quest.selectOption("main_00-11")
   await active("main_00-11")
@@ -61,6 +63,6 @@ async page=>{
     if(!box || box.x<0 || box.x+box.width>width || box.width<100)throw Error("Stage layout "+width)
     sizes.push([width,Math.round(box.width)])
   }
-  await page.locator("#lang").click()
+  await page.locator("#lang").selectOption("zh-CN")
   return {event,first,last,next,area,sizes}
 }

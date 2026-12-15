@@ -43,7 +43,7 @@ const order = new Intl.Collator("en", {numeric:true})
 export function searchStages(view: StageView, f: Filters) {
   const query = f.keywords.trim().toLowerCase()
   const tokens = query.split(/[\s/／]+/).filter(Boolean)
-  const normal = view.english ? "Normal" : "普通"
+  const normal = (s:Stage)=>!["突袭","磨难","六星","Challenge","Six-star","Adverse"].includes(s.variant||s.difficulty)
   const rank = (s:Stage) => {
     if (!query) return f.scope === "recent" ? view.recent.indexOf(s.id) : 0
     const code = s.code.toLowerCase()
@@ -58,5 +58,5 @@ export function searchStages(view: StageView, f: Filters) {
     (!f.scope || (f.scope === "star" ? view.starred.has(s.id) : view.recent.includes(s.id))) &&
     tokens.every(word => [s.code,s.name,s.id,s.path,s.difficulty].some(x => x?.toLowerCase().includes(word)))
   ).sort((a,b) => rank(a) - rank(b) || order.compare(a.code,b.code) ||
-    Number(a.difficulty !== normal) - Number(b.difficulty !== normal))
+    Number(normal(b)) - Number(normal(a)))
 }

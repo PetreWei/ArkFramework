@@ -1,4 +1,5 @@
 #pragma once
+#include "../native_ui.h"
 #include <windows.h>
 #include <shellapi.h>
 #include "host.h"
@@ -8,7 +9,8 @@ class Tray {
 public:
     enum Action { Idle, OpenPage, StartNative, Restart, Exit };
 
-    explicit Tray(const Launcher& launcher) : launcher_(launcher) {
+    explicit Tray(const Launcher& launcher, const std::filesystem::path& root)
+        : launcher_(launcher), ini_(ark::paths::config(root,"workspace.ini")) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -22,7 +24,7 @@ public:
         icon_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         icon_.uCallbackMessage = WM_APP + 1;
         icon_.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
-        wcscpy_s(icon_.szTip, L"ArkFramework 8 · 打开 Web 工作台");
+        wcscpy_s(icon_.szTip, L"ArkFramework 8");
         install();
     }
     Tray(const Tray&) = delete;
@@ -48,6 +50,7 @@ public:
 
 private:
     const Launcher& launcher_;
+    std::filesystem::path ini_;
     NOTIFYICONDATAW icon_{};
     Action action_ = Idle;
     bool installed_ = false;
@@ -69,24 +72,25 @@ private:
             if (message == WM_APP + 1) {
                 if (l == WM_LBUTTONUP || l == NIN_KEYSELECT) tray->action_ = OpenPage;
                 if (l == WM_RBUTTONUP) {
+                    ark::ui::load_language(tray->ini_);
                     POINT pos{};
                     GetCursorPos(&pos);
                     auto menu = CreatePopupMenu();
-                    AppendMenuW(menu, MF_STRING, OpenPage, L"打开工作台");
+                    AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
                     if (tray->launcher_) {
                         auto state = tray->launcher_(false);
                         if (state != LauncherState::Unavailable) {
                             const bool enabled = state == LauncherState::Ready || state == LauncherState::Failed;
-                            auto label = state == LauncherState::Connected ? L"原生核心已连接" :
-                                         state == LauncherState::Running ? L"原生加载器运行中" :
-                                         state == LauncherState::Missing ? L"原生运行文件不完整" :
-                                         L"启动原生加载器…";
+                            auto label = state == LauncherState::Connected ? ark::ui::connected() :
+                                         state == LauncherState::Running ? ark::ui::running() :
+                                         state == LauncherState::Missing ? ark::ui::missing() :
+                                         ark::ui::launch();
                             AppendMenuW(menu, MF_STRING | (enabled ? 0 : MF_GRAYED), StartNative, label);
                         }
                     }
-                    AppendMenuW(menu, MF_STRING, Restart, L"重启 Web 服务");
+                    AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                    AppendMenuW(menu, MF_STRING, Exit, L"退出 Web 服务");
+                    AppendMenuW(menu, MF_STRING, Exit, ark::ui::exitService());
                     SetForegroundWindow(hwnd);
                     const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                         pos.x, pos.y, 0, hwnd, nullptr);

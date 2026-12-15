@@ -5,7 +5,7 @@ import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
 
 const {state,api} = defineProps<{state:Snapshot;api:Bridge}>()
-const t = (zh:string,en:string) => state.english ? en : zh
+import {t} from "./i18n"
 const version = document.title.split(" · ").pop()
 const data = ref<Settings>()
 const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
@@ -103,7 +103,7 @@ function manage(index:number, action:number) {
         <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="data?.phase===3">{{ t("当前游戏未连接。加载器会等待下次启动。","The current game is offline. The launcher is waiting for the next launch.") }}</p>
         <p v-if="data && !data.phase && !state.connected && !data.native && [1,5].includes(data.launcher)">
-          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose 启动原生加载器 (Start native launcher).") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
+          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose Start native launcher.") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}

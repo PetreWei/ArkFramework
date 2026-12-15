@@ -47,5 +47,5 @@ export function sessionState() {
 
 export function preferencesState() {
   return {
-    historyStage:"",en: sessionStorage.lang==="en", mode:"stage", squadPanel:false}
+    locale:"zh-CN",historyStage:"",en: sessionStorage.lang==="en", mode:"stage", squadPanel:false}
 }

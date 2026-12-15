@@ -25,16 +25,15 @@ export function matchMeta(op:Training, filters:{branch:string;position:string;fa
 
 export const unlocked = (m:Member, [e, l]:[number,number]) => m.elite > e || (m.elite === e && m.level >= l);
 export function defaults(id:string) {
-  return {
-    id,
-    elite: 0,
-    level: catalog.training[id].levels[0],
-    potential: 1,
-    skill: 0,
-    skillLevel: 1,
-    module: "",
-    moduleLevel: 0,
-  };
+  const op=catalog.training[id]
+  const elite=op.levels.length-1
+  const m:Member={id,elite,level:op.levels[elite],potential:6,skill:0,skillLevel:1,module:"",moduleLevel:0}
+  for(let index=op.skills.length-1;index>=0;--index) {
+    if(unlocked(m,op.skills[index].gate)){m.skill=index+1;break}
+  }
+  m.module=op.modules.find(mod=>mod.max>0 && unlocked(m,mod.gate))?.id ?? ""
+  const {cap,max}=limits(m)
+  return {...m,skillLevel:cap||1,moduleLevel:max}
 }
 export function limits(m:Member) {
   const op = catalog.training[m.id],
@@ -62,9 +61,9 @@ export function promote(member:Member, full:boolean, skillChoice = "", moduleCho
     ? available.find(x => x.code.endsWith("-" + moduleChoice))
     : available.find(x => x.id === m.module);
   const wanted = Number(skillChoice) || m.skill;
-  m.skill = skills.includes(wanted) ? wanted : skills[0] || 0;
+  m.skill = skills.includes(wanted) ? wanted : skills.at(-1) || 0;
   m.module = moduleChoice === "none" ? "" :
-    (preferred || available.find(x => x.code.endsWith("-X")) || available[0])?.id || "";
+    (preferred || available[0])?.id || "";
   const {cap, max} = limits(m);
   m.skillLevel = cap || 1;
   m.moduleLevel = max;

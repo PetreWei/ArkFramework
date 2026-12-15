@@ -7,6 +7,8 @@ async page => {
     if (req.method() === "POST" && req.url().endsWith("/draft")) writes.push(req.postDataJSON())
   }
   page.on("request", capture)
+  await page.locator("#teamTab").click()
+  await page.locator("#edit-level").waitFor()
   const popup = page.waitForEvent("popup")
   await page.evaluate(() => window.open("/", "_blank") && true)
   const stale = await popup
@@ -15,6 +17,8 @@ async page => {
   try {
     await stale.locator("#edit-level").waitFor()
     await page.locator("#stageTab").click()
+    await page.locator("#toggleResults").waitFor()
+    await page.keyboard.press("Control+k")
     await page.locator("#search").fill("0-1")
     const star = tab => tab.getByRole("button",{name:/^收藏 0-1 /}).first()
     await star(page).waitFor()
@@ -23,6 +27,8 @@ async page => {
     await stale.locator("#edit-level").waitFor()
     if (await stale.locator("#edit-module").inputValue() !== "uniequip_002_bpipe") throw Error("module")
     await stale.locator("#stageTab").click()
+    await stale.locator("#toggleResults").waitFor()
+    await stale.keyboard.press("Control+k")
     await stale.locator("#search").fill("0-1")
     if (writes.length) throw Error("Navigation wrote the shared draft")
     const toggle = async (tab, status) => {

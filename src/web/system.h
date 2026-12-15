@@ -19,10 +19,11 @@ public:
     explicit System(fs::path root) : root_(std::move(root)) {}
 
     bool save(const std::string& key, const std::string& value) {
-        if (key != "english" && key != "compact") return false;
-        if (value != "0" && value != "1") return false;
+        if (key=="locale") {
+            if (value!="zh-CN" && value!="zh-TW" && value!="en" && value!="ja" && value!="ko") return false;
+        } else if ((key!="english" && key!="compact") || (value!="0" && value!="1")) return false;
         return WritePrivateProfileStringW(L"ui", std::wstring(key.begin(), key.end()).c_str(),
-                                          value == "1" ? L"1" : L"0", config().c_str());
+                                          std::wstring(value.begin(),value.end()).c_str(), config().c_str());
     }
 
     std::string describe(bool tray, int launcher = 0, const std::string& build = {}) const {
@@ -38,6 +39,11 @@ public:
         auto setting = [&](const wchar_t* key) {
             return GetPrivateProfileIntW(L"ui", key, 0, config().c_str()) == 1;
         };
+        wchar_t language[16]{};
+        GetPrivateProfileStringW(L"ui",L"locale",L"",language,16,config().c_str());
+        std::string locale;
+        for(const std::string code : {"zh-CN","zh-TW","en","ja","ko"})
+            if (std::wstring(code.begin(),code.end())==language) locale=code;
         std::string out = "{\"pid\":" + std::to_string(GetCurrentProcessId()) +
             ",\"build\":\"" + build + "\"" +
             ",\"tray\":" + std::to_string(tray) +
@@ -47,6 +53,7 @@ public:
             ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"missingFiles\":[" + missing + "]" +
+            ",\"locale\":\"" + locale + "\"" +
             ",\"english\":" + std::to_string(setting(L"english")) +
             ",\"compact\":" + std::to_string(setting(L"compact")) +
             ",\"plugins\":[";

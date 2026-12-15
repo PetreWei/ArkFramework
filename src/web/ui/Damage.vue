@@ -4,8 +4,9 @@ import {report,formats} from "./report"
 import { plot, enemyStats, rate, total, type Meter, type AnalysisView } from "./metrics"
 
 const {view,m}=defineProps<{view:AnalysisView;m:Meter}>()
-const t=(zh:string,en:string)=>view.english?en:zh
-const formatter=computed(()=>new Intl.NumberFormat(view.english?"en-US":"zh-CN",{maximumFractionDigits:2}))
+import {t} from "./i18n"
+import {preferences} from "./stores"
+const formatter=computed(()=>new Intl.NumberFormat(preferences.locale,{maximumFractionDigits:2}))
 const num=(n?:number)=>n!=null && Number.isFinite(n) && n>=0?formatter.value.format(n):"—"
 const sum=computed(()=>total(m))
 const actor=ref("")

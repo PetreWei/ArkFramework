@@ -20,7 +20,7 @@ async page => {
     const cards = page.locator("#cards .card")
     await cards.first().waitFor()
     await page.locator("#next").click()
-    const skipped = await cards.evaluateAll(nodes => nodes.map(n => n.title))
+    const skipped = await cards.evaluateAll(nodes => nodes.map(n => n.dataset.id))
     await page.locator("#next").click()
     const blocked = paths.length
     if (blocked > 2) throw Error("Portrait queue overflow: " + blocked)
@@ -32,7 +32,7 @@ async page => {
     if (paths.some(id => skipped.includes(id))) throw Error("Fetched a discarded page")
     const count = paths.length
     await page.locator("#query").fill("风笛")
-    await page.locator("#cards .card[title=char_222_bpipe]").waitFor()
+    await page.locator("#cards .card[data-id=char_222_bpipe]").waitFor()
     await page.locator("#query").clear()
     await page.locator("#next").click()
     await page.locator("#next").click()
