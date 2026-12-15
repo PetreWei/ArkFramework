@@ -21,7 +21,7 @@ export async function load(e:Stage, initial = false) {
   const v = ++ws.serial;
   ws.d = null;
   try {
-    const next = ws.info?.details ? await details(e.id) : false;
+    const next = ws.info?.catalog ? await details(e.id) : false;
     if (ws.serial !== v) return;
     ws.d = next;
   } catch {

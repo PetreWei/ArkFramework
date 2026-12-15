@@ -48,7 +48,7 @@ def generate(data, output):
         Path(temp.name).replace(output)
     finally:
         Path(temp.name).unlink(missing_ok=True)
-    print(f"{stages} stages, {chars} operators -> {output}")
+    return stages, chars
 
 
 if __name__ == "__main__":
@@ -56,4 +56,5 @@ if __name__ == "__main__":
     parser.add_argument("--data", required=True, type=Path, help="zh_CN/gamedata directory")
     parser.add_argument("--output", required=True, type=Path, help="workspace/resource-index.tsv")
     args = parser.parse_args()
-    generate(args.data, args.output)
+    stages, chars = generate(args.data, args.output)
+    print(f"{stages} stages, {chars} operators -> {args.output}")

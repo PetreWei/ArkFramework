@@ -1,4 +1,4 @@
-# 8.6 浏览器工作台
+# 8.7 浏览器工作台
 
 在 Windows x64 上双击 `ArkFramework.exe`，或使用兼容参数 `--web`。浏览器中的目录和编队编辑不要求游戏、管理员权限或 Node.js。游戏内功能仍依赖原生插件。完整安装可通过 `ArkFramework.exe --loader` 启动原生加载器。单独发布的 Web 组件不含原生运行库。
 
@@ -9,6 +9,20 @@
 工作台同时保留最多两条事件流。额外标签页每五秒检查一次服务和资料索引，空出连接后会自动切回事件流。隐藏标签页暂停周期性的战斗、系统与日志查询，重新可见时立即刷新。连接状态和操作确认分开处理，恢复连接不会重发命令。
 
 每个标签页最多保留最近八个关卡的详情。重复选择同一关卡会复用尚未结束的请求。刷新页面清空缓存。更新本地资源索引后，如出现索引变更提示，请重新启动工作台服务。
+
+## 离线资料
+
+8.7 起，公开版可直接读取预先生成的地图、敌人、出兵片段、关卡分类和干员练度资料。仅有资源索引时仍能浏览基础列表。配套版优先使用自己的提供程序。离线资料不启用战斗控制、历史记录或五个编队槽。
+
+在源码根目录用 Python 3.9+ 读取本地 ArknightsGameData，输出到尚不存在的目录。此命令已经生成资源索引，无需再运行 build_resource_index.py。
+
+```powershell
+python tools/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
+```
+
+退出工作台，备份原数据，将生成的 `resource-index.tsv` 和整个 `catalog-v1` 文件夹一起放到完整安装的 `runtime/data` 下。单独安装 Web 组件时放在原索引所在目录。双击 EXE 即可使用，无需运行 Python 服务。更新数据时请用同一批次的两份输出，避免关卡编号和地图不一致。头像和立绘仍从本地 ArknightsGameResource 读取。
+
+时间轴按波次和片段展示。条件事件和分支受触发条件影响，显示的延迟不能直接当作战斗中的绝对出兵时间。
 
 ## 运行与迁移
 
@@ -39,7 +53,7 @@ cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmak
 在首次启动或迁移存档前，从仓库根目录校验全新解压的公开版。路径含版本号时在 PowerShell 中保留引号。配套版需额外传入 `-Drelease_layout=local`。
 
 ```sh
-cmake "-Doutput=package/ArkFramework-browser-8.6.0" -P cmake/verify-release.cmake
+cmake "-Doutput=package/ArkFramework-browser-8.7.0" -P cmake/verify-release.cmake
 ```
 
 

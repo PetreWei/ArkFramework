@@ -38,7 +38,7 @@ export function squadState() {
 
 export function sessionState() {
   return {
-    info:undefined as {details:boolean; workspaceVersion:number}|undefined,
+    info:undefined as {catalog:boolean; details:boolean; workspaceVersion:number}|undefined,
     ready:false, connection:"loading", live:null as RuntimeSnapshot|null,
     sending:false, reading:false, requestGeneration:0, uncertain:sessionStorage.unconfirmed === "1",
   }

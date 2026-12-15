@@ -14,7 +14,7 @@ import {watch, watchEffect} from "vue"
 
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 export function shellSnapshot() {
-  return { catalogIssue: ws.ready && !!ws.info?.details && !ws.catalogReady, storageIssue: ws.storageIssue, runtimeIssue: ws.uncertain ? "unconfirmed" : ws.live?.notice || "", mode: ws.mode, draftIssue: ws.draftIssue, english: ws.en, details: !!ws.info?.details, connection: ws.connection,
+  return { catalogIssue: ws.ready && !!ws.info?.catalog && !ws.catalogReady, storageIssue: ws.storageIssue, runtimeIssue: ws.uncertain ? "unconfirmed" : ws.live?.notice || "", mode: ws.mode, draftIssue: ws.draftIssue, english: ws.en, details: !!ws.info?.details, connection: ws.connection,
     suspended: !!ws.live?.suspended, connected: !!ws.live?.connected, owned: !!(ws.live?.owned || ws.live?.queued),
     ready: !!ws.live?.ready, scene: ws.live?.scene || "", instance: ws.live?.instance || "",
     meter: !!ws.live?.damage?.available };
@@ -73,10 +73,10 @@ export async function start() {
     } catch {
       sessionStorage.removeItem("squad");
     }
-    if (ws.info.details) {
+    if (ws.info.catalog) {
       const [data, slots] = await Promise.all([
         json("catalog").catch(() => null),
-        json("squads").catch(() => null),
+        ws.info.details ? json("squads").catch(() => null) : null,
       ]);
       if (data?.ops && data?.filters) {
         for (const s of ws.stages) Object.assign(s, data.filters[s.id]);
@@ -89,7 +89,7 @@ export async function start() {
         }
       }
       if (Array.isArray(slots) && slots.length === 5) ws.presets = slots;
-      else ws.storageIssue = true;
+      else if (ws.info.details) ws.storageIssue = true;
     }
     await readDraft();
     if (ws.info.details) {

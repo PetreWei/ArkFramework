@@ -14,6 +14,7 @@
 #include <mutex>
 
 #include "provider.h"
+#include "offline_catalog.h"
 #include "tray.h"
 #include "system.h"
 #include "draft_routes.h"
@@ -76,6 +77,7 @@ std::string list(const ArkResourcesV1& api, bool stages) {
 
 struct Data {
     resources::ResourceCatalog catalog;
+    OfflineCatalog offline;
     std::unique_ptr<StageProvider> provider;
     std::string stages, operators, status;
 
@@ -89,10 +91,12 @@ struct Data {
             provider = loadProvider(root);
         }
 #endif
+        if (loaded && !provider) offline.load(root);
         status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(workspace_version) +
                  ",\"loaded\":" + std::string(loaded ? "true" : "false") +
                  ",\"stages\":" + std::to_string(a.stage_count) +
                  ",\"operators\":" + std::to_string(a.character_count) +
+                 ",\"catalog\":" + (provider || !offline.metadata().empty() ? "true" : "false") +
                  ",\"details\":" + (provider ? "true" : "false") + "}";
     }
 };
@@ -198,7 +202,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         };
     };
     server.Get("/api/v1/catalog", [&](const Request& req, Response& res) {
-        if (!data.provider) { res.status = 404; return; }
+        if (!data.provider) {
+            if (data.offline.metadata().empty()) res.status = 404;
+            else cached(req, res, data.offline.metadata(), json);
+            return;
+        }
         try { cached(req, res, data.provider->metadata(), json); }
         catch (...) { res.status = 500; }
     });
@@ -261,12 +269,12 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Get(R"(/api/v1/stages/([A-Za-z0-9_#-]+))", [&](const Request& r, Response& s) {
         auto a = data.catalog.service();
         ArkResourceEntryV1 e{};
-        if (!data.provider || !a->stage(a->context, r.matches[1].str().c_str(), &e)) {
+        if (!a->stage(a->context, r.matches[1].str().c_str(), &e)) {
             s.status = 404;
             return;
         }
         try {
-            auto body = data.provider->detail(e.id);
+            auto body = data.provider ? data.provider->detail(e.id) : data.offline.detail(e.id);
             if (body.empty()) {
                 s.status = 404;
             } else {

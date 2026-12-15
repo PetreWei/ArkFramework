@@ -1,4 +1,4 @@
-# 工作台 8.6
+# 工作台 8.7
 
 ## 运行边界
 
@@ -15,7 +15,7 @@
 
 ## 接口与部署
 
-工作台接口见 include/ark/workspace.h。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。8.5 和 8.6 使用合约版本 4。metadata 和 detail 读取独立的 WebCatalog。slots 与 saveSquad 操作编队仓储，history 读取历史文件，status 和 edit 访问会话。training 与旧 saveSlot 请求用于兼容既有客户端。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
+工作台接口见 include/ark/workspace.h。它是源码级 C++ 接口，需与 EXE 一同构建。HTTP 路径仍使用 /api/v1。status 的 workspaceVersion 是提供程序合约版本，独立于插件 ABI 与发行版本。8.5 至 8.7 使用合约版本 4。metadata 和 detail 读取独立的 WebCatalog。slots 与 saveSquad 操作编队仓储，history 读取历史文件，status 和 edit 访问会话。training 与旧 saveSlot 请求用于兼容既有客户端。可选提供程序不匹配时拒绝启动。共享伤害模型在 include/ark/damage_stats.h。公开发行包不携带私有代码或用户数据。
 
 Web 操作与传输分开。系统状态沿用共享内存，实时业务请求由提供程序适配。只缓存查询。发送操作前在当前标签页记录未确认标记，不保存操作内容。若响应丢失或发送过程中刷新，自动查询只更新状态，不解除操作锁。连接恢复并取得实例标识后，用户核对状态并手动解锁。解锁不发送操作。事件流仅重连读取，不重新执行应用初始化。场景等待超过 30 秒时显示诊断，保留活动会话。回到已确认的空闲主页后才允许恢复编辑。
 
@@ -24,6 +24,12 @@ Web 操作与传输分开。系统状态沿用共享内存，实时业务请求�
 ## 回归检查
 
 运行 cmake --preset browser、cmake --build --preset browser 和 ctest --preset browser。独立目录夹具验证真实 Windows 目录联接、配置冲突和旧命令隔离。完整构建在相邻关卡数据可用时还运行 workspace_mock。该测试只创建临时运行目录，用模拟响应验证并发保存、损坏文件、响应丢失、请求计数和重连，不加载游戏或 DLL。可运行 `python tests/workspace_mock.py build/web-only/web_host_tests.exe build/web-only --soak`，额外执行 1,000 次状态轮询和 50 次目录读取，记录工作集变化。
+
+## 8.7 离线目录
+
+status.catalog 表示可获取资料，status.details 沿用旧接口含义，表示配套提供程序可用。公开版只读取索引旁的 catalog-v1。启动时加载 metadata.json，按索引中的关卡 ID 读取单张地图，分别限制为 8 MiB 和 1 MiB。前端通过相同的 catalog、stages 接口和缓存读取两种来源，只有配套版会请求编队槽与实时状态。公开版的本地编辑沿用草稿机制。
+
+公开版 CTest 的 offline_catalog 使用临时数据验证敌人属性继承、条件分支、缓存和文件大小限制。完整资料测试可在隔离运行目录上用 tests/web_host.py 传入 web_host_tests.exe 与该目录的绝对路径进行。浏览器测试在独立中文预览页面依次运行 tests/web_intel.browser.js 和 tests/web_offline.browser.js。
 
 ## 8.6 通信与缓存
 

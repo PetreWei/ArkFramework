@@ -24,7 +24,7 @@ def usage(process):
     return counters[2]/1048576, (times[2]+times[3])/1e7
 
 
-def run(exe, root, real):
+def run(exe, root, real, offline=False):
     start = time.perf_counter()
     proc = subprocess.Popen([exe, root], stdout=subprocess.PIPE, text=True)
     try:
@@ -108,7 +108,18 @@ def run(exe, root, real):
             request(battle, 403, auth, "POST")
             request(battle, 403, dict(auth, Origin="http://" + url.netloc), "POST")
         else:
-            request("/api/v1/catalog", 404)
+            assert status["catalog"] == (offline or (root/"data/catalog-v1/metadata.json").is_file())
+            if not status["catalog"]:
+                request("/api/v1/catalog", 404)
+            if offline:
+                assert read("catalog") == {"ops": {}, "filters": {}}
+                path = "/api/v1/stages/main"
+                body, headers = request(path)
+                assert json.loads(body)["total"] == 2
+                request(path, 304, dict(auth, **{"If-None-Match": headers["ETag"]}))
+                request("/api/v1/stages/unindexed", 404)
+                (root/"data/catalog-v1/stage-main.json").write_bytes(b"x" * 1048577)
+                request(path, 404)
             request("/api/v1/squads", 404)
             request(battle, 404)
             request("/api/v1/training", 404)
@@ -134,12 +145,14 @@ def run(exe, root, real):
         avatar = "char_286_cast3" if real else "char_test"
         png, h = request("/api/v1/avatars/" + avatar)
         assert h["Content-Type"] == "image/png" and png.startswith(b"\x89PNG")
-        if real and status["details"]:
+        if real and status["catalog"]:
             body, meta = request("/api/v1/catalog")
             request("/api/v1/catalog", 304, dict(auth, **{"If-None-Match":meta["ETag"]}))
-            training = read("training")
-            assert training == dict(json.loads(body), slots=read("squads"))
-            assert len(training["slots"]) == 5
+            training = json.loads(body)
+            if status["details"]:
+                assert read("training") == dict(training, slots=read("squads"))
+                assert len(read("squads")) == 5
+                assert isinstance(read("history"), list)
             filters = training["filters"]
             assert filters["main_00-01"]["zone"] == "main_0"
             expected = {
@@ -159,7 +172,6 @@ def run(exe, root, real):
             for item in filters.values():
                 assert item["area"] and item["area"] == labels.setdefault(item["zone"], item["area"]), item
             assert training["filters"]["main_01-07#f#"]["variant"] == "突袭"
-            assert isinstance(read("history"), list)
             bagpipe = training["ops"]["char_222_bpipe"]
             assert bagpipe["position"] == "MELEE" and bagpipe["branch"] == "冲锋手"
             assert "维多利亚" in bagpipe["factions"]
@@ -214,24 +226,28 @@ def run(exe, root, real):
             proc.wait()
 
 
+def fixture(root):
+    (root/"data").mkdir()
+    (root/"config").mkdir()
+    (root/"data/resource-index.tsv").write_text(
+        "ark-resources-v1\t1\t1\nS\tmain\tTest\t0-1\tMAIN\t0\n"
+        "C\tchar_test\tTest unit\tT1\tMEDIC\t2\n", encoding="utf8")
+    images = root/"ArknightsGameResource/avatar"
+    images.mkdir(parents=True)
+    (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
+    portraits = images.parent / "portrait"
+    portraits.mkdir()
+    (portraits/"char_promoted_2.png").write_bytes((images/"char_test.png").read_bytes())
+    enemies = images.parent / "enemy"
+    enemies.mkdir()
+    (enemies/"enemy_fixture.png").write_bytes((images/"char_test.png").read_bytes())
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3:
         run(sys.argv[1], Path(sys.argv[2]), True)
     else:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root/"data").mkdir()
-            (root/"config").mkdir()
-            (root/"data/resource-index.tsv").write_text(
-                "ark-resources-v1\t1\t1\nS\tmain\tTest\t0-1\tMAIN\t0\n"
-                "C\tchar_test\tTest unit\tT1\tMEDIC\t2\n", encoding="utf8")
-            images = root/"ArknightsGameResource/avatar"
-            images.mkdir(parents=True)
-            (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
-            portraits = images.parent / "portrait"
-            portraits.mkdir()
-            (portraits/"char_promoted_2.png").write_bytes((images/"char_test.png").read_bytes())
-            enemies = images.parent / "enemy"
-            enemies.mkdir()
-            (enemies/"enemy_fixture.png").write_bytes((images/"char_test.png").read_bytes())
+            fixture(root)
             run(sys.argv[1], root, False)
