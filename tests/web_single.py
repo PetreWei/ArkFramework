@@ -1,5 +1,6 @@
 """Check concurrent launch, reactivation and clean restart without opening a browser."""
 import http.client
+import json
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,12 @@ with tempfile.TemporaryDirectory() as root:
         children.append(owner)
         url = owner.stdout.readline().strip()
         assert url
+        parts = urllib.parse.urlsplit(url)
+        client = http.client.HTTPConnection(parts.hostname, parts.port, timeout=4)
+        client.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
+        settings = json.loads(client.getresponse().read())
+        assert settings["browser"] == 1 and settings["pid"] == owner.pid
+        client.close()
         time.sleep(1.7)
         for _ in range(5):
             children.append(subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True))

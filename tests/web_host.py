@@ -32,10 +32,10 @@ def run(exe, root, real):
         assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
         auth = {"Authorization": "Bearer " + url.fragment}
 
-        def request(path, expected=200, headers=None, method="GET"):
+        def request(path, expected=200, headers=None, method="GET", body=None):
             c = http.client.HTTPConnection(url.hostname, url.port, timeout=6)
             try:
-                c.request(method, path, headers=auth if headers is None else headers)
+                c.request(method, path, body=body, headers=auth if headers is None else headers)
                 r = c.getresponse()
                 assert r.status == expected, (path, r.status, expected)
                 return r.read(), r.headers
@@ -54,6 +54,21 @@ def run(exe, root, real):
         request("/api/v1/status", 401, {})
         request("/api/v1/status", 403, dict(auth, Host="localhost"))
         request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))
+        system = "/api/v1/system"
+        request(system, 401, {})
+        request("/api/v1/logs", 401, {})
+        assert len(request("/api/v1/logs")[0]) <= 96 * 1024
+        settings = read("system")
+        assert settings["pid"] == proc.pid and len(settings["plugins"]) == 3
+        form = {**auth, "Origin": "http://" + url.netloc, "Content-Type": "text/plain"}
+        request(system, 403, auth, "POST", "english=1")
+        request(system, 403, dict(form, Origin="https://example.org"), "POST", "english=1")
+        for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1"):
+            request(system, 400, form, "POST", invalid)
+        if not real:
+            request(system, 503, form, "POST", "plugin:1:1:1")
+            request(system, 204, form, "POST", "english=1")
+            assert read("system")["english"] == 1
         battle = "/api/v1/battle"
         request("/api/v1/history", 401, {})
         request("/api/v1/history", 405, auth, "POST")

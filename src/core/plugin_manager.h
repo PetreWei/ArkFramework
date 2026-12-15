@@ -156,6 +156,7 @@ public:
     UiPreferenceStore& preferences() { return preferences_; }
 
     bool test_host() const { return test_host_; }
+    bool browser_only() const { return browser_only_; }
 
     std::atomic<bool> auto_reload{false};
 
@@ -253,6 +254,7 @@ private:
     size_t process_reload_batch(const std::deque<Request>& requests, size_t begin);
     void poll_plugin_directory(DirectoryWatch& watch);
 
+    bool browser_only_ = false;
     std::filesystem::path root_;
     std::string root_utf8_;
     bool test_host_;

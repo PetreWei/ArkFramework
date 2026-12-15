@@ -37,55 +37,51 @@ function pictures(root) {
   for (const img of root.querySelectorAll("img[data-id]"))
     image(img, img.dataset.id, img.hasAttribute("data-large"));
 }
-function status() {
-  $("status").textContent = {
-    online: t("本地在线", "Local online"),
-    loading: t("正在连接", "Connecting"),
-    off: t("服务已断开", "Disconnected"),
-    changed: t("索引已变更，请重启", "Index changed · Restart"),
-  }[connection];
+function shellSnapshot() {
+  return { mode, english: en, details: !!info?.details, connection,
+    connected: !!live?.connected, owned: !!(live?.owned || live?.queued),
+    ready: !!live?.ready, scene: live?.scene || "", instance: live?.instance || "",
+    meter: !!live?.damage?.available };
 }
+async function changeSystem(body) {
+  const response = await fetch("/api/v1/system", {
+    method: "POST", headers: { ...headers, "Content-Type": "text/plain" },
+    body, signal: AbortSignal.timeout(8500),
+  });
+  if (!response.ok) throw Error(String(response.status));
+}
+const updateShell = ArkUI.mount({
+  navigate(name) { mode = name; render(); },
+  async language() {
+    variant = "";
+    en = !en;
+    sessionStorage.lang = en ? "en" : "zh";
+    render();
+    try { await changeSystem("english=" + Number(en)); }
+    catch { flash(t("语言设置保存失败", "Language preference not saved")); }
+  },
+  async stop() {
+    if (!confirm(t("关闭本地服务？请先保存编队。", "Stop local service? Save your squad first."))) return;
+    try {
+      await api("stop", "POST");
+      sessionStorage.removeItem("session");
+      connection = "off";
+      status();
+    } catch { flash(t("关闭失败", "Could not stop service")); }
+  },
+  read: () => json("system"),
+  logs: async () => (await api("logs")).text(),
+  change: changeSystem,
+}, shellSnapshot());
+function status() { updateShell(shellSnapshot()); }
 function nav() {
   document.documentElement.lang = en ? "en" : "zh-CN";
-  $("lang").textContent = en ? "简中" : "EN";
-  $("stop").title = t("关闭本地服务", "Stop local service");
-  $("stop").setAttribute("aria-label", $("stop").title);
   status();
-  $("nav").innerHTML =
-    '<button id="stageTab">' +
-    t("关卡情报", "Stage intel") +
-    '</button><button id="teamTab">' +
-    t("编队管理", "Squad") +
-    "</button>" +
-    (info?.details
-      ? '<button id="liveTab">' +
-        t("实时战斗", "Live") +
-        '</button><button id="historyTab">' +
-        t("战斗记录", "History") +
-        "</button>"
-      : "");
-  if ($("liveTab")) {
-    $("liveTab").onclick = () => {
-      mode = "live";
-      render();
-    };
-    $("historyTab").onclick = () => {
-      mode = "history";
-      render();
-    };
-  }
-  $(mode + "Tab").className = "on";
-  $("stageTab").onclick = () => {
-    mode = "stage";
-    render();
-  };
-  $("teamTab").onclick = () => {
-    mode = "team";
-    render();
-  };
 }
 function render() {
   nav();
+  $("app").hidden = mode === "system";
+  if ($("app").hidden) { $("app").replaceChildren(); return; }
   if (!ready) return;
   if (mode === "team") roster();
   else if (mode === "history") historyPage();
@@ -95,23 +91,6 @@ function render() {
   } else stage();
   battleBar();
 }
-$("lang").onclick = () => {
-  variant = "";
-  en = !en;
-  sessionStorage.lang = en ? "en" : "zh";
-  render();
-};
-$("stop").onclick = async () => {
-  if (!confirm(t("关闭服务？请先导出需要保留的编队。", "Stop service? Export your squad first to keep it.")))
-    return;
-  try {
-    await api("stop", "POST");
-  } finally {
-    sessionStorage.removeItem("session");
-    connection = "off";
-    status();
-  }
-};
 function stagePath(s) {
   const name = categories[s.category] ? t(...categories[s.category]) : s.category;
   return s.area ? name + " / " + s.area : name;
@@ -125,6 +104,9 @@ function coordName(row, col) {
 async function start() {
   nav();
   try {
+    const prefs = await json("system");
+    en = !!prefs.english;
+    document.body.classList.toggle("compact", !!prefs.compact);
     [info, stages, ops] = await Promise.all(["status", "stages", "operators"].map(json));
     try {
       const saved = JSON.parse(sessionStorage.squad || "[]");
@@ -162,7 +144,8 @@ async function start() {
     }
     ready = true;
     connection = "online";
-    load(stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || stages[0]);
+    const first = stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || stages[0];
+    if (first) load(first); else render();
     let events;
     for (let i = 0; i < 6; i++) {
       events = await fetch("/api/v1/events", { headers });

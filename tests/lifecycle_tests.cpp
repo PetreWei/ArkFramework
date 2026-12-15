@@ -19,6 +19,7 @@
 #include <imgui.h>
 
 #include "lifecycle_service_fixture.h"
+#include "../src/web/system.h"
 #include "plugin_manager.h"
 
 namespace {
@@ -990,6 +991,19 @@ void check_plugin_reload(const fs::path& input) {
         ARK_CHECK(result.serial == cycle && result.state == State::Succeeded);
         ARK_CHECK(!GetModuleHandleW(previous.c_str()));
         ARK_CHECK(loaded_module(root, stem.c_str()));
+    }
+    for (size_t i = 0; i < ark::runtime::names.size(); ++i) {
+        if (name != ark::runtime::names[i]) continue;
+        ark::web::System console(root);
+        const auto pid = std::to_string(GetCurrentProcessId());
+        ARK_CHECK(console.change(i, ark::runtime::Unload, "0") == 409);
+        ARK_CHECK(console.change(i, ark::runtime::Reload, pid) == 204);
+        ARK_CHECK(loaded_module(root, stem.c_str()));
+        ARK_CHECK(console.change(i, ark::runtime::Unload, pid) == 204);
+        ARK_CHECK(!loaded_module(root, stem.c_str()));
+        ARK_CHECK(console.change(i, ark::runtime::Load, pid) == 204);
+        ARK_CHECK(loaded_module(root, stem.c_str()));
+        puts("PASS Web management: stale PID, reload, unload, load");
     }
     manager.stop();
     ARK_CHECK(!loaded_module(root, stem.c_str()));

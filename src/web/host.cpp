@@ -12,6 +12,8 @@
 #include <thread>
 
 #include "provider.h"
+#include "tray.h"
+#include "system.h"
 #include "resource_catalog.h"
 
 namespace ark::web {
@@ -102,7 +104,7 @@ constexpr auto json = "application/json; charset=utf-8";
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
-                      HANDLE activation) {
+                      HANDLE activation, Tray* tray) {
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -112,6 +114,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     std::error_code ec;
     auto stamp = std::filesystem::last_write_time(index, ec);
     Data data(base);
+    System system(base);
+    if (tray && GetPrivateProfileIntW(L"ui", L"browser", 2, (base / "workspace.ini").c_str()) == 2)
+        system.save("browser", "1");
+    std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false};
     std::atomic_int streams{0};
     std::atomic<Clock::duration::rep> last{Clock::now().time_since_epoch().count()};
@@ -152,7 +158,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             res.status = 401;
             return R::Handled;
         }
-        if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" || req.path == "/api/v1/battle"))) {
+        if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" ||
+            req.path == "/api/v1/battle" || req.path == "/api/v1/system"))) {
             res.status = 405;
             return R::Handled;
         }
@@ -186,6 +193,30 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Get("/api/v1/training", battle);
     server.Get("/api/v1/battle", battle);
     server.Post("/api/v1/battle", battle);
+    server.Get("/api/v1/system", [&](const Request&, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(system.describe(trayReady.load()), json);
+    });
+    server.Get("/api/v1/logs", [&](const Request&, Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        res.set_content(system.logs(), "text/plain; charset=utf-8");
+    });
+    server.Post("/api/v1/system", [&](const Request& req, Response& res) {
+        if (req.get_header_value("Origin") != origin ||
+            req.get_header_value("Content-Type") != "text/plain") {
+            res.status = 403;
+            return;
+        }
+        const auto& body = req.body;
+        if (body.size() > 32) { res.status = 400; return; }
+        if (body.starts_with("plugin:") && body.size() >= 12 && body[8] == ':' && body[10] == ':') {
+            res.status = system.change(body[7] - '0', body[9] - '0', body.substr(11));
+            return;
+        }
+        auto sep = body.find('=');
+        res.status = sep != std::string::npos && system.save(body.substr(0, sep), body.substr(sep+1))
+                     ? 204 : 400;
+    });
     server.Get("/api/v1/status", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
         res.set_content(data.status, json);
@@ -305,14 +336,21 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         // A launch burst while loading the catalog is covered by the initial open.
         auto lastOpen = Clock::now();
         while (!code && !stopping) {
-            if (activation && WaitForSingleObject(activation, 0) == WAIT_OBJECT_0) {
+            const auto action = tray ? tray->pump() : Tray::Idle;
+            if (tray) trayReady = tray->installed();
+            if (action == Tray::Exit || action == Tray::Restart) {
+                code = action == Tray::Restart ? -1 : 0;
+                break;
+            }
+            if (action == Tray::OpenPage ||
+                (activation && WaitForSingleObject(activation, 0) == WAIT_OBJECT_0)) {
                 touch();
                 if (Clock::now() - lastOpen >= 1500ms) {
                     open(origin + "/#" + key);
                     lastOpen = Clock::now();
                 }
             }
-            if (Clock::now() - Clock::time_point(Clock::duration(last.load())) >=
+            if (!tray && Clock::now() - Clock::time_point(Clock::duration(last.load())) >=
                 std::chrono::seconds(idleSeconds)) break;
             std::this_thread::sleep_for(100ms);
         }
@@ -326,7 +364,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
 }
 
 int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
-    return serve_impl(root, open, idleSeconds, nullptr);
+    return serve_impl(root, open, idleSeconds, nullptr, nullptr);
 }
 
 int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName) {
@@ -335,6 +373,11 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
     const auto error = GetLastError();
     if (!activation.valid()) return 5;
     if (error == ERROR_ALREADY_EXISTS) return SetEvent(activation.get()) ? 0 : 5;
-    return serve_impl(root, open, 60, activation.get());
+    Tray tray;
+    int result;
+    do {
+        result = serve_impl(root, open, 60, activation.get(), &tray);
+    } while (result == -1);
+    return result;
 }
 } // namespace ark::web

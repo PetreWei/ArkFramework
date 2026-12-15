@@ -1,0 +1,90 @@
+#pragma once
+#include <windows.h>
+#include <shellapi.h>
+
+namespace ark::web {
+class Tray {
+public:
+    enum Action { Idle, OpenPage, Restart, Exit };
+
+    Tray() {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = procedure;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"ArkFramework.Web.Tray";
+        if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+        icon_.cbSize = sizeof(icon_);
+        icon_.hWnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"ArkFramework", WS_POPUP,
+                                     0, 0, 0, 0, nullptr, nullptr, wc.hInstance, this);
+        if (!icon_.hWnd) return;
+        icon_.uID = 1;
+        icon_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        icon_.uCallbackMessage = WM_APP + 1;
+        icon_.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+        wcscpy_s(icon_.szTip, L"ArkFramework 8 · 打开 Web 工作台");
+        install();
+    }
+    Tray(const Tray&) = delete;
+    Tray& operator=(const Tray&) = delete;
+    ~Tray() {
+        if (icon_.hWnd) {
+            Shell_NotifyIconW(NIM_DELETE, &icon_);
+            DestroyWindow(icon_.hWnd);
+        }
+    }
+    Action pump() {
+        MSG msg{};
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        if (!installed_ && GetTickCount64() >= retry_) install();
+        const auto result = action_;
+        action_ = Idle;
+        return result;
+    }
+    bool installed() const { return installed_; }
+
+private:
+    NOTIFYICONDATAW icon_{};
+    Action action_ = Idle;
+    bool installed_ = false;
+    ULONGLONG retry_ = 0;
+    UINT restore_ = RegisterWindowMessageW(L"TaskbarCreated");
+    void install() {
+        installed_ = icon_.hWnd && Shell_NotifyIconW(NIM_ADD, &icon_);
+        retry_ = GetTickCount64() + 5000;
+    }
+    static LRESULT CALLBACK procedure(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
+        if (message == WM_NCCREATE) {
+            auto* cs = reinterpret_cast<CREATESTRUCTW*>(l);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+        }
+        auto* tray = reinterpret_cast<Tray*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (tray) {
+            if (message == tray->restore_ && message) tray->install();
+            if (message == WM_ENDSESSION && w) tray->action_ = Exit;
+            if (message == WM_APP + 1) {
+                if (l == WM_LBUTTONUP || l == NIN_KEYSELECT) tray->action_ = OpenPage;
+                if (l == WM_RBUTTONUP) {
+                    POINT pos{};
+                    GetCursorPos(&pos);
+                    auto menu = CreatePopupMenu();
+                    AppendMenuW(menu, MF_STRING, OpenPage, L"打开工作台");
+                    AppendMenuW(menu, MF_STRING, Restart, L"重启 Web 服务");
+                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                    AppendMenuW(menu, MF_STRING, Exit, L"退出 Web 服务");
+                    SetForegroundWindow(hwnd);
+                    const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                        pos.x, pos.y, 0, hwnd, nullptr);
+                    DestroyMenu(menu);
+                    PostMessageW(hwnd, WM_NULL, 0, 0);
+                    if (choice) tray->action_ = static_cast<Action>(choice);
+                }
+                return 0;
+            }
+        }
+        return DefWindowProcW(hwnd, message, w, l);
+    }
+};
+} // namespace ark::web

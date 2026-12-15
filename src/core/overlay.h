@@ -24,7 +24,12 @@ namespace ark::core {
 class Overlay {
 public:
     explicit Overlay(PluginManager& plugins)
-        : plugins_(plugins), preferences_(plugins.preferences().get()) {}
+        : plugins_(plugins), preferences_(plugins.preferences().get()) {
+        if (plugins.browser_only()) {
+            preferences_.desktop = false;
+            overlay_visible_ = menu_visible_ = false;
+        }
+    }
 
     // Probes the IDXGISwapChain vtable with a throwaway device and installs the
     // Present/ResizeBuffers hooks.

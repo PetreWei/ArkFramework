@@ -52,7 +52,7 @@ LRESULT Overlay::handle_window_message(HWND window, UINT message, WPARAM wparam,
         return forward_message(previous, window, message, wparam, lparam);
     }
 
-    const bool toggle = message == WM_KEYUP && wparam == kOverlayToggleKey;
+    const bool toggle = !plugins_.browser_only() && message == WM_KEYUP && wparam == kOverlayToggleKey;
     if (toggle) {
         overlay_visible_ = !overlay_visible_;
         if (overlay_visible_) {

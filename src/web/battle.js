@@ -1,5 +1,6 @@
 const renderedControls = new WeakMap();
 function battleBar() {
+  if (mode === "system") status();
   const bar = $("battle");
   if (!info?.details || !bar) return;
   updateLive();

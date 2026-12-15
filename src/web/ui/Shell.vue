@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { computed } from "vue"
+import System from "./System.vue"
+import type { Bridge, Snapshot } from "./main"
+
+const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
+const t = (zh: string, en: string) => state.english ? en : zh
+const tabs = computed(() => [
+  ["stage",t("关卡","Stages")], ["team",t("编队","Squad")],
+  ...(state.details ? [["live",t("实时战斗","Live")], ["history",t("战斗记录","History")]] : []),
+  ["system",t("系统","System")],
+])
+const status = computed(() => ({
+  online:t("本地在线","Local online"), loading:t("正在连接","Connecting"),
+  off:t("服务已断开","Disconnected"), changed:t("索引已更新，请重启服务","Index changed · Restart"),
+}[state.connection]))
+</script>
+
+<template>
+  <header><div class="wrap">
+    <strong><svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path fill="#5be2cf" d="M1 31 17 2l4 8-11 21zm12 0 5-9h8l5 9z"/><path fill="white" d="m20 19 4-7 11 19h-3l-7-12z"/></svg>ArkFramework</strong>
+    <nav :aria-label="t('工作台','Workspace')">
+      <button v-for="[key,label] in tabs" :key="key" :id="key+'Tab'" :class="{on:state.mode===key}"
+        :aria-current="state.mode===key?'page':undefined" @click="api.navigate(key)">{{ label }}</button>
+    </nav>
+    <div class="tools">
+      <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
+      <button id="lang" @click="api.language">{{ t("EN","简中") }}</button>
+      <button id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
+    </div>
+  </div></header>
+  <System v-if="state.mode==='system'" :state="state" :api="api" />
+</template>
