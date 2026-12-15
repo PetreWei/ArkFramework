@@ -8,7 +8,7 @@ import {tactics} from "./tactics"
 import BattleControls from "./BattleControls.vue"
 import { computed, ref } from "vue"
 import {preferences} from "./stores"
-import { roster, nameOf, categories } from "./roster"
+import { roster, nameOf, categories, rarityColors } from "./roster"
 import StagePicker from "./StagePicker.vue"
 import type { StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
@@ -67,7 +67,8 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
           <div class="faces" :class="{full:roster.team.length>6}">
-            <button v-for="id in roster.team" :key="id" class="member" :aria-label="nameOf(id)" :title="nameOf(id)"
+            <button v-for="id in roster.team" :key="id" class="member" :class="{editing:roster.member?.id===id}" :style="{'--rank':rarityColors.get(id)}"
+              :aria-label="nameOf(id)" :title="nameOf(id)"
               @click="roster.edit(id);preferences.mode='team'">
               <span class="facePhoto"><img v-face="id" class="portrait" alt=""><SkillBadge :id="id"/></span>
               <ClassBadge :category="categories.get(id) || ''"/>
@@ -119,7 +120,9 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .faces .add{display:grid;align-content:center;gap:6px;border:1px dashed #425668;background:#111b24;color:var(--soft);min-height:120px}
 .faces .add:only-child{grid-column:1/-1}
 .add span{font-size:28px}
-.faces button:hover{border-color:var(--mint);color:var(--mint);background:#1a3136}
+.faces .member:hover{border-color:var(--rank)}
+.faces .member:is(.editing,:focus-visible,:active){border-color:var(--rank);outline:2px solid var(--rank);outline-offset:-2px}
+.faces .add:hover{border-color:var(--mint);color:var(--mint);background:#1a3136}
 .counts{flex-wrap:wrap;color:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}
 .counts b{color:white;margin-left:4px}
 .intelPanel :deep(.line){padding:8px 12px}

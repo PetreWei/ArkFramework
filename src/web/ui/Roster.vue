@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
-import {roster as r,filters as f,t,nameOf,categories} from "./roster"
+import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./roster"
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byRelease,internalOrder} from "./roster"
@@ -21,9 +21,8 @@ watch(current, p=>{note.value={name:p?.name||"",tags:p?.tags||"",notes:p?.notes|
 const choices = computed(()=>r.value.presets.map((p,i)=>({p,i})).filter(({p,i}) =>
   i===r.value.slotIndex || !filter.value || [p?.name,p?.label,p?.tags,p?.notes,p?.stage,...(p?.members||[]).map(m=>nameOf(m.id))]
     .join(" ").toLowerCase().includes(filter.value.toLowerCase())).sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
-const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
-  mounted(el,{value}) { r.value.image(el,value,true) }
+  mounted(el,{value}) { r.value.image(el,value,el.hasAttribute("data-bust")) }
 }
 const pool = computed(()=>r.value.ops.filter(o=>!f.role || o.category===f.role))
 const branches=computed(()=>{
@@ -130,7 +129,7 @@ function readFile() {
     </div>
     <div v-show="showTeam">
     <div class="slots" id="slots">
-      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
+      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
         :aria-pressed="r.chosen===i" :draggable="!!r.team[i]" @click="r.chooseSlot(i)"
         @keydown.enter.self.prevent="r.chooseSlot(i)" @keydown.space.self.prevent="r.chooseSlot(i)"
@@ -138,7 +137,7 @@ function readFile() {
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
         <template v-if="r.team[i]">
-          <img v-portrait="r.team[i]" draggable="false" alt="">
+          <img data-bust v-portrait="r.team[i]" draggable="false" alt="">
           <ClassBadge :category="categories.get(r.team[i]) || ''"/>
           <SkillBadge :id="r.team[i]"/>
           <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">×</button>
@@ -189,6 +188,7 @@ function readFile() {
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
       :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
       <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></div>
+      <span class="operatorName">{{ o.name }}</span>
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
@@ -196,9 +196,6 @@ function readFile() {
   </div>
 </template>
 <style>
-.slot.editing {border:1px solid var(--mint)}
-.slot:focus-visible {outline:2px solid white;outline-offset:2px}
-.slot.over {box-shadow:0 0 0 2px var(--mint)}
 </style>
 <style scoped>
 #teamOptions{width:min(380px,90vw);padding:16px;color:white;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 36px #0009}
@@ -237,10 +234,14 @@ function readFile() {
 .quickFilters button:hover{border-color:var(--mint)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content;gap:8px;margin-top:8px}
 #cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
-#cards .card .photo{position:relative;width:100%;aspect-ratio:1/2;background:linear-gradient(155deg,color-mix(in srgb,var(--rank) 44%,#263441),#15202c 82%)}
+#cards .card .photo{position:relative;width:100%;aspect-ratio:1;background:linear-gradient(155deg,color-mix(in srgb,var(--rank) 44%,#263441),#15202c 82%)}
 #cards .card .photo>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
-#cards .card.on{border-color:var(--mint)}
-#cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
+#cards .operatorName{width:100%;flex:1 0 auto;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.2;padding:5px 6px;border-top:2px solid var(--rank);background:#141e28}
+#cards .card.on .operatorName{background:color-mix(in srgb,var(--rank) 22%,#101923)}
+#cards .card:hover,#slots .slot.filled:hover{border-color:var(--rank)}
+#cards .card:is(.on,:focus-visible),#slots .slot:is(.editing,.over,:focus-visible){
+  border-color:var(--rank,var(--mint));outline:2px solid var(--rank,var(--mint));outline-offset:-2px
+}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
 #slots .slot{aspect-ratio:1/2;max-height:clamp(128px,23vh,240px);width:100%;align-items:center;overflow:hidden}
 #slots .slot.filled{background:linear-gradient(150deg,#394e5d,#141d26)}

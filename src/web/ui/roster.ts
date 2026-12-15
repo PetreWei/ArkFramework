@@ -55,6 +55,8 @@ export const roster = shallowRef<Roster>(null!)
 export function updateRoster(view:Roster) { roster.value = view }
 export const filters = reactive({branch:"",position:"",factions:"",query:"",role:"",stars:"",page:0})
 export {t} from "./i18n"
+export const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
+export const rarityColors=computed(()=>new Map(roster.value.ops.map(o=>[o.id,rank[o.rarity]])))
 export const categories=computed(()=>new Map(roster.value.ops.map(o=>[o.id,o.category])))
 export const nameOf = (id:string) => roster.value.ops.find(o=>o.id===id)?.name || id
 

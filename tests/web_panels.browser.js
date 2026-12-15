@@ -19,6 +19,20 @@ async page=>{
   await el("#panel-timeline").waitFor()
   await el("#tab-timeline").press("Home")
   await el("#panel-squad").waitFor()
+  const checkSelection=async selector=>{
+    const colors=await el(selector).evaluateAll(nodes=>nodes.map(node=>{
+      const probe=document.createElement("span")
+      probe.style.color="var(--rank)"
+      node.append(probe)
+      const color=getComputedStyle(probe).color
+      probe.remove()
+      const css=getComputedStyle(node)
+      if(css.borderColor!==color || css.outlineColor!==color || css.outlineStyle==="none")throw Error("Missing rarity highlight")
+      return color
+    }))
+    if(!colors.length)throw Error("No selected card in "+selector)
+    return colors[0]
+  }
   const results=[]
   for(const tab of ["stage","team"]){
     await el("#"+tab+"Tab").click()
@@ -85,9 +99,16 @@ async page=>{
     if(await el("#slots .filled").count()===12)break
     if(await card.getAttribute("aria-pressed")==="false")await card.click()
   }
+  if(await el("#cards .card").evaluateAll(nodes=>nodes.some(node=>{
+    const photo=node.querySelector(".photo")
+    return Math.abs(photo.clientHeight-photo.clientWidth)>1 || /\bR[1-6]\b/.test(node.innerText) || node.querySelector(".operatorName")?.textContent!==node.getAttribute("aria-label")
+  })))throw Error("Expected compact operator cards with names only")
+  await checkSelection("#cards .card.on")
+  const selected=await checkSelection("#slots .editing")
   await el("#stageTab").click()
   await page.waitForFunction(()=>document.querySelectorAll(".faces .member").length===12 &&
     [...document.querySelectorAll(".faces .portrait")].every(img=>img.naturalWidth))
+  if(await checkSelection(".faces .editing")!==selected)throw Error("Stage selection color changed")
   for(const width of [390,1280,1440,1920]){
     await page.setViewportSize({width,height:width===1920?1080:width===1440?900:720})
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth ||
