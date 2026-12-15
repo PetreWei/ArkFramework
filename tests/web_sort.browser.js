@@ -15,8 +15,18 @@ async page=>{
   const pages=Math.ceil(total/50)
   const current=el(".library .head #pages [role=status]")
   if(await el("#pages input").count() || !await el("#prev").isDisabled())throw Error("Page controls")
-  await el("#next").click()
+  const picker=el("#pages select")
+  const labels=await picker.locator("option").allTextContents()
+  if(labels.join()!==Array.from({length:pages},(_,i)=>i+1).join())throw Error("Page choices")
+  if(!await current.evaluate(node=>{
+    const box=node.getBoundingClientRect()
+    return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===node.nextElementSibling
+  }))throw Error("Fraction is not clickable")
+  await picker.selectOption({label:String(pages)})
+  if(await current.innerText()!==pages+" / "+pages || !await el("#next").isDisabled())throw Error("Jump to last page")
   await el("#prev").click()
+  if(await picker.inputValue()!==String(pages-2))throw Error("Previous page did not update picker")
+  await picker.selectOption({label:"1"})
   const seen=new Set()
   for(let i=0;i<pages;i++){
     const ids=await el("#cards .card").evaluateAll(nodes=>nodes.map(n=>n.dataset.id))
@@ -26,7 +36,7 @@ async page=>{
   }
   if(seen.size!==total || !await el("#next").isDisabled())throw Error("Operator coverage")
   await el("#query").fill("char_222_bpipe")
-  if(!await el("#next").isDisabled() || await current.innerText()!=="1 / 1" || await el("#cards .card").count()!==1)throw Error("Filtered pagination")
+  if(await picker.count() || !await el("#next").isDisabled() || await current.innerText()!=="1 / 1" || await el("#cards .card").count()!==1)throw Error("Filtered pagination")
   await el("#query").clear()
   const rank=async()=>"R"+await el("#cards .card").first().getAttribute("data-rarity")
   if(await el("#operatorSort").inputValue()!=="release")throw Error("Default release order")

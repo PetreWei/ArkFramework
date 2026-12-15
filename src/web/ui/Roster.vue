@@ -135,7 +135,12 @@ function readFile() {
     </select>
     <div id="pages" role="group" :aria-label="t('干员分页','Operator pages')">
       <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
-      <span role="status">{{ pageCount ? f.page+1 : 0 }} / {{ pageCount }}</span>
+      <div class="pagePicker">
+        <span role="status">{{ pageCount ? f.page+1 : 0 }} / {{ pageCount }}</span>
+        <select v-if="pageCount>1" v-model.number="f.page" :aria-label="t('跳转到页','Go to page')" :title="t('跳转到页','Go to page')">
+          <option v-for="page in pageCount" :key="page" :value="page-1">{{ page }}</option>
+        </select>
+      </div>
       <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
     </div>
   </div>
@@ -195,6 +200,10 @@ function readFile() {
 #query{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
 #operatorSort{max-width:138px}
 #pages{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+.pagePicker{position:relative;display:grid;align-items:center;height:34px}
+.pagePicker select{position:absolute;inset:0;width:100%;padding:0;opacity:0;cursor:pointer}
+.pagePicker:has(select):hover,.pagePicker:focus-within{color:var(--mint)}
+.pagePicker:focus-within{outline:2px solid var(--mint);outline-offset:2px;border-radius:3px}
 #pages button{width:27px;padding:0;font-size:18px;line-height:1}
 @container (max-width:490px){
   .library .head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
