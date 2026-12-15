@@ -1,8 +1,10 @@
 import {catalog,preferences} from "./stores"
 import {filters} from "./roster"
+import {operationOrder} from "./startup"
 import {languages,roles,t} from "./i18n"
 import {changeSystem,json} from "./api"
 import {flash} from "./pages"
+import {trainingGrounds} from "./trainingGrounds"
 import type {Intel} from "./intel"
 
 type Labels = Partial<Record<"branchIds"|"icons"|"skills"|"codes"|"ops"|"areas"|"stages"|"modules"|"filters"|"enemies",Record<string,string>>>
@@ -47,6 +49,15 @@ export async function localize(code:string,persist=false) {
     ...s,code:label("codes",s.id,s.code,s.id),name:label("stages",s.id,s.name,s.code===s.id?"—":s.id),
     area:s.zone?label("areas",s.zone,s.area||""):s.area
   }))
+  if(source.stages.length) {
+    const ids=new Set(source.stages.map(s=>s.id))
+    for(const [order,lesson] of trainingGrounds.entries()) {
+      if(ids.has(lesson.id))continue
+      catalog.stages.push({id:lesson.id,code:lesson.code,name:lesson.names[code]||lesson.names.en||lesson.code,
+        category:"TRAINING",zone:"training_camp",area:t("训练场","Training Grounds"),
+        order:operationOrder("TRAINING",order),path:"",difficulty:"",previewOnly:true})
+    }
+  }
   if(id)catalog.current=catalog.stages.find(s=>s.id===id)
   catalog.ops=source.ops.map(o=>{
     const name=label("ops",o.id,o.name,o.code||o.id)

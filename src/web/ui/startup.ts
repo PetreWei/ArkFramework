@@ -71,6 +71,13 @@ async function optional(path:string) {
   }
 }
 
+const sequenceSize=stageSequence.reduce((n,[,ids])=>n+ids.split(" ").length,0)
+export function operationOrder(category:string,position=sequenceSize) {
+  const groups=Object.keys(categories)
+  const index=groups.indexOf(category)
+  return (index<0 ? groups.length : index)*(sequenceSize+1)+position
+}
+
 // Attach the same CN release order to every locale, including index-only installs.
 export function orderOperations(stages:Stage[]) {
   const groups=Object.keys(categories)
@@ -89,8 +96,8 @@ export function orderOperations(stages:Stage[]) {
   for(const stage of stages) {
     const entry=ranks.get(stage.id)
     const fallback=stage.category==="SUB" ? "MAIN" : stage.category
-    stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : fallback==="GUIDE" ? "TRAINING" : "SIDE")
-    stage.order=groups.indexOf(stage.category)*(ranks.size+1)+(entry?.order ?? ranks.size)
+    stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : fallback==="GUIDE" ? fallback : "SIDE")
+    stage.order=operationOrder(stage.category,entry?.order)
     const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
     const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
     if(main) {stage.zone=main.zone;stage.area=main.area}

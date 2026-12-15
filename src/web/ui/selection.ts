@@ -1,5 +1,6 @@
 import {catalog, session} from "./stores"
 import {kind} from "./i18n"
+import {trainingGrounds} from "./trainingGrounds"
 import {stageCache} from "./stageCache"
 import {api} from "./api"
 import {saveDraft} from "./draft"
@@ -10,7 +11,7 @@ const details = stageCache(async id => (await api("stages/" + encodeURIComponent
 export async function load(e:Stage, initial = false) {
   catalog.current = e;
   catalog.followStage = true;
-  catalog.category = e.category || "";
+  catalog.category = e.category==="GUIDE" ? "" : e.category || "";
   catalog.zone = e.zone || "";
   catalog.keywords = "";
   if (catalog.variant && kind(e) !== catalog.variant) catalog.variant = "";
@@ -21,7 +22,7 @@ export async function load(e:Stage, initial = false) {
   const v = ++catalog.serial;
   catalog.d = null;
   try {
-    const next = session.info?.catalog ? await details(e.id) : false;
+    const next = e.previewOnly ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
     if (catalog.serial !== v) return;
     catalog.d = next;
   } catch {

@@ -131,6 +131,7 @@ export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|
 }
 
 export function launchBlock() {
+  if (catalog.current?.previewOnly) return t("仅供预览","Preview only");
   if (session.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
   if (session.sending) return t("请求处理中", "Request pending");
   switch (runtimePhase(session.live)) {
