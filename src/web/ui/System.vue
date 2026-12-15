@@ -72,7 +72,7 @@ function manage(index:number, action:number) {
 <template>
   <main id="system" class="wrap">
     <div class="title">
-      <h1>{{ t("系统","System") }} <small>8.0</small></h1>
+      <h1>{{ t("系统","System") }} <small>8.0</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
       <span role="status">{{ error || feedback }}</span>
     </div>
     <div class="sysgrid">

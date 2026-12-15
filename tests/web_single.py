@@ -1,4 +1,8 @@
 """Check concurrent launch, reactivation and clean restart without opening a browser."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
 import http.client
 import json
 import subprocess
@@ -70,9 +74,47 @@ with tempfile.TemporaryDirectory() as root:
         for peer in children[-5:]:
             assert peer.wait(timeout=4) == 0 and not peer.stdout.read()
         assert owner.stdout.readline().strip() == url
-        stop(url)
-        assert owner.wait(timeout=5) == 0
-        assert not owner.stdout.read()
+        # A second, distinguishable copy of the isolated test host. The marker
+        # is test data appended to our own unsigned test executable.
+        exe = Path(sys.argv[1])
+        assert settings["build"] == hashlib.sha256(exe.read_bytes()).hexdigest()[:10]
+        replacement = Path(root) / "updated-test.exe"
+        shutil.copyfile(exe, replacement)
+        with replacement.open("ab") as f:
+            f.write(b"second-test-build")
+        update = [str(replacement), root, cmd[2]]
+        accept = dict(os.environ, ARK_TEST_ACCEPT_UPDATE="1")
+        decline = {k:v for k,v in os.environ.items() if k != "ARK_TEST_ACCEPT_UPDATE"}
+        with tempfile.TemporaryDirectory() as other:
+            for folder, env in [(other, accept), (root, decline)]:
+                peer = subprocess.Popen([str(replacement), folder, cmd[2]], env=env,
+                                        stdout=subprocess.PIPE, text=True)
+                children.append(peer)
+                assert peer.wait(timeout=5) == 0
+                assert owner.poll() is None and status() == (0, 0, 0)
+        saved = Path(root) / "web-squad-1.json"
+        saved.write_bytes(b'{"test":"saved"}')
+        ini = Path(root) / "workspace.ini"
+        previous = ini.read_bytes()
+        updated = subprocess.Popen(update, stdout=subprocess.PIPE, text=True, env=accept)
+        children.append(updated)
+        assert owner.wait(timeout=10) == 0
+        newer = updated.stdout.readline().strip()
+        assert newer and newer != url
+        next_parts = urllib.parse.urlsplit(newer)
+        c = http.client.HTTPConnection(next_parts.hostname, next_parts.port, timeout=5)
+        c.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
+        assert c.getresponse().status == 401
+        c.close()
+        c.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + next_parts.fragment})
+        after = json.loads(c.getresponse().read())
+        c.close()
+        assert after["build"] == hashlib.sha256(replacement.read_bytes()).hexdigest()[:10]
+        assert after["pid"] == updated.pid and ini.read_bytes() == previous
+        assert saved.read_bytes() == b'{"test":"saved"}'
+        stop(newer)
+        assert updated.wait(timeout=5) == 0
+        assert all(line.strip() == url for line in owner.stdout)
         restarted = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
         children.append(restarted)
         fresh = restarted.stdout.readline().strip()

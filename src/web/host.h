@@ -13,5 +13,6 @@ using Launcher = std::function<LauncherState(bool start)>;
 // One host per Windows session. A repeated launch signals the owner and exits.
 int serve_single(const std::filesystem::path& root, const Open& open,
                  const wchar_t* eventName = L"Local\\ArkFramework.Web.Activate",
-                 const Launcher& launcher = {});
+                 const Launcher& launcher = {},
+                 const std::function<bool()>& confirmUpdate = {});
 } // namespace ark::web

@@ -1,4 +1,5 @@
 #include <iostream>
+#include <cstdlib>
 
 #include "host.h"
 #include "../src/launcher_status.h"
@@ -32,7 +33,7 @@ int main(int argc, char** argv) {
             // No Web request or activation may dispatch a native launch.
             if (start) return ark::web::LauncherState::Failed;
             return ark::web::LauncherState::Ready;
-        });
+        }, [] { return std::getenv("ARK_TEST_ACCEPT_UPDATE") != nullptr; });
     }
     return ark::web::serve(
         argv[1],

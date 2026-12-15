@@ -22,7 +22,7 @@ public:
                                           value == "1" ? L"1" : L"0", config().c_str());
     }
 
-    std::string describe(bool tray, int launcher = 0) const {
+    std::string describe(bool tray, int launcher = 0, const std::string& build = {}) const {
         const auto session = ark::launcher::read(root_);
         runtime::Channel channel(root_, false);
         const auto* s = channel.fresh() ? channel.get() : nullptr;
@@ -30,6 +30,7 @@ public:
             return GetPrivateProfileIntW(L"ui", key, 0, config().c_str()) == 1;
         };
         std::string out = "{\"pid\":" + std::to_string(GetCurrentProcessId()) +
+            ",\"build\":\"" + build + "\"" +
             ",\"tray\":" + std::to_string(tray) +
             ",\"phase\":" + std::to_string(static_cast<DWORD>(session.phase)) +
             ",\"launchFailed\":" + std::to_string(session.failed) +

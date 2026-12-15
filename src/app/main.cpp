@@ -225,7 +225,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
                 }
             }
             auto result = ark::web::serve_single(root, open_browser,
-                L"Local\\ArkFramework.Web.Activate", native_launcher(root));
+                L"Local\\ArkFramework.Web.Activate", native_launcher(root), [] {
+                    return MessageBoxW(nullptr,
+                        L"工作台程序已更换。切换到本次启动的版本？\n\n"
+                        L"切换会断开旧页面。请先保存编队，未保存的草稿不会迁移。游戏不会重启。",
+                        L"ArkFramework · 切换版本", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+                });
+            if (result == 6) return notice(L"旧工作台仍在退出。请稍后重新打开。", result);
             return result ? notice(L"无法启动本地服务或默认浏览器。", result) : 0;
         }
         if (args && !wcscmp(args, L"--check-console")) {

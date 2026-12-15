@@ -14,6 +14,7 @@
 #include "provider.h"
 #include "tray.h"
 #include "system.h"
+#include "handoff.h"
 #include "resource_catalog.h"
 
 namespace ark::web {
@@ -104,7 +105,8 @@ constexpr auto json = "application/json; charset=utf-8";
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
-                      HANDLE activation, Tray* tray, const Launcher& launcher = {}) {
+                      HANDLE activation, Tray* tray, const Launcher& launcher = {},
+                      HANDLE handoff = nullptr) {
     auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
     std::atomic<LauncherState> launcherState{inspect()};
     auto nextCheck = Clock::now() + 1s;
@@ -198,7 +200,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Post("/api/v1/battle", battle);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
-        res.set_content(system.describe(trayReady.load(), static_cast<int>(launcherState.load())), json);
+        res.set_content(system.describe(trayReady.load(), static_cast<int>(launcherState.load()), build_id().substr(0, 10)), json);
     });
     server.Get("/api/v1/logs", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
@@ -339,6 +341,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         // A launch burst while loading the catalog is covered by the initial open.
         auto lastOpen = Clock::now();
         while (!code && !stopping) {
+            if (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0) break;
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
             if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
@@ -375,17 +378,50 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
 }
 
 int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName,
-                 const Launcher& launcher) {
-    // The kernel owns the lifetime. No stale PID file, port or token survives a crash.
-    loader::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
-    const auto error = GetLastError();
-    if (!activation.valid()) return 5;
-    if (error == ERROR_ALREADY_EXISTS) return SetEvent(activation.get()) ? 0 : 5;
-    Tray tray(launcher);
-    int result;
-    do {
-        result = serve_impl(root, open, 60, activation.get(), &tray, launcher);
-    } while (result == -1);
-    return result;
+                 const Launcher& launcher, const std::function<bool()>& confirmUpdate) {
+    const auto directory = runtime::directory_id(root);
+    const auto& digest = build_id();
+    const auto scope = std::wstring(eventName) + L".Update." + directory;
+    const auto version = scope + L"." + std::wstring(digest.begin(), digest.end());
+    const bool eligible = !directory.empty() && !digest.empty();
+    ULONGLONG deadline = 0;
+    for (;;) {
+        // Release our activation handle before waiting for the former owner.
+        if (deadline) {
+            if (GetTickCount64() >= deadline) return 6;
+            Sleep(100);
+        }
+        loader::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
+        const auto error = GetLastError();
+        if (!activation.valid()) return 5;
+        if (error == ERROR_ALREADY_EXISTS) {
+            if (deadline) {
+                loader::ScopedHandle same(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
+                if (same.valid()) return SetEvent(activation.get()) ? 0 : 5;
+                continue;
+            }
+            loader::ScopedHandle current(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
+            if (eligible && !current.valid() && confirmUpdate) {
+                loader::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
+                if (request.valid()) {
+                    if (!confirmUpdate()) return SetEvent(activation.get()) ? 0 : 5;
+                    if (!SetEvent(request.get())) return 5;
+                    deadline = GetTickCount64() + 12000;
+                    continue;
+                }
+            }
+            // Older builds and different runtime directories retain the old behavior.
+            return SetEvent(activation.get()) ? 0 : 5;
+        }
+        loader::ScopedHandle marker(eligible ? CreateEventW(nullptr, TRUE, FALSE, version.c_str()) : nullptr);
+        loader::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
+        Tray tray(launcher);
+        int result;
+        do {
+            result = serve_impl(root, open, 60, activation.get(), &tray, launcher,
+                                handoff.valid() ? handoff.get() : nullptr);
+        } while (result == -1);
+        return result;
+    }
 }
 } // namespace ark::web

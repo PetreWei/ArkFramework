@@ -14,6 +14,7 @@ export interface Snapshot {
   meter: boolean
 }
 export interface Settings {
+  build: string
   pid: number
   launcher: number
   phase: number
