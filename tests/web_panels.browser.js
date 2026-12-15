@@ -45,6 +45,7 @@ async page=>{
       const box=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight,...[...document.querySelectorAll("#cards,#events,#enemies .table")].map(e=>[e.clientHeight,e.scrollHeight])])
       if(box[0]>width||box[1]>height+2)throw Error(JSON.stringify({tab,width,height,box}))
       if(tab==="team" && await el("#cards .card").evaluateAll(cards=>cards.some(card=>card.scrollHeight>card.clientHeight+1)))throw Error("Clipped operator name")
+      if(await el(".teamTitle,.squadHead,#cards .card label,#cards .assigned,#cards em").count())throw Error("Unexpected title or text")
       const valid=await page.evaluate(tab=>{
         const cards=document.querySelectorAll(tab==="team"?"#slots .filled,#cards .card":".faces .member")
         return [...cards].every(card=>{
@@ -91,11 +92,9 @@ async page=>{
     await page.setViewportSize({width,height:width===1920?1080:width===1440?900:720})
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth ||
       [...document.querySelectorAll(".faces .member")].some(card=>{
-        const name=card.querySelector(".caption")
         const face=card.querySelector(".portrait")
-        return card.scrollWidth>card.clientWidth+1 || card.scrollHeight>card.clientHeight+1 ||
-          name.getBoundingClientRect().top<face.getBoundingClientRect().bottom-1 ||
-          name.getBoundingClientRect().bottom>card.getBoundingClientRect().bottom+1
+        return card.querySelector(".caption") || face.clientHeight<=face.clientWidth ||
+          card.scrollWidth>card.clientWidth+1 || card.scrollHeight>card.clientHeight+1
       }))
     if(width===1280)await page.screenshot({path:"build/full720.png"})
     if(width>=1280 && await el(".faces").evaluate(node=>node.lastElementChild.getBoundingClientRect().bottom>node.getBoundingClientRect().bottom+1))throw Error("Last row below panel at "+width)

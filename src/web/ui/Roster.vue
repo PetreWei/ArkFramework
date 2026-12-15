@@ -23,7 +23,7 @@ const choices = computed(()=>r.value.presets.map((p,i)=>({p,i})).filter(({p,i}) 
     .join(" ").toLowerCase().includes(filter.value.toLowerCase())).sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
 const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
-  mounted(el,{value}) { r.value.image(el,value,false) }
+  mounted(el,{value}) { r.value.image(el,value,true) }
 }
 const pool = computed(()=>r.value.ops.filter(o=>!f.role || o.category===f.role))
 const branches=computed(()=>{
@@ -91,15 +91,6 @@ function readFile() {
 }
 </script>
 <template>
-  <div class="title teamTitle">
-    <h1>{{ r.title }}</h1>
-    <div class="flex">
-      <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
-      <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
-      <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
-    </div>
-    <BattleControls/>
-  </div>
   <div class="squadGrid">
   <section class="lineup">
     <div class="head teamBar">
@@ -122,6 +113,12 @@ function readFile() {
       <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam(byRelease)">{{ t("实装时间","Release date") }} ↓</button>
       <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeamId" :disabled="r.team.length<2" @click="r.sortTeam(internalOrder)">{{ t("内部编号","Internal ID") }} ↑</button>
       </div>
+    <div class="flex">
+      <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
+      <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
+      <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
+    </div>
+    <BattleControls/>
       <p>{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
       <div v-if="r.presets.length" class="slotFields">
         <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
@@ -190,10 +187,8 @@ function readFile() {
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
-      :data-id="o.id" :title="[o.name,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
-      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></div>
-      <b v-if="r.team.includes(o.id)" class="assigned">✓ {{ r.team.indexOf(o.id)+1 }}</b>
-      <label>{{ o.name }}</label>
+      :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
+      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></div>
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
@@ -242,27 +237,22 @@ function readFile() {
 .quickFilters button:hover{border-color:var(--mint)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content;gap:8px;margin-top:8px}
 #cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
-#cards .card .photo{position:relative;width:100%}
-#cards .card .photo>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-#cards .card label{position:static;display:block;width:100%;padding:4px 6px 6px;line-height:1.4;font-size:13px;font-weight:600;background:#151f29;white-space:normal;overflow-wrap:anywhere;border-top:2px solid var(--rank)}
-.card em{position:absolute;right:0;bottom:0;padding:2px 5px;border-radius:4px 0 0;background:#09111de6;color:var(--rank);font:600 12px Consolas,monospace}
-#cards .card.on label{background:#123733;border-color:var(--mint)}
-#cards .card .assigned{left:auto;right:0;border-radius:0 0 0 6px;padding:2px 7px}
+#cards .card .photo{position:relative;width:100%;aspect-ratio:1/2;background:linear-gradient(155deg,color-mix(in srgb,var(--rank) 44%,#263441),#15202c 82%)}
+#cards .card .photo>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+#cards .card.on{border-color:var(--mint)}
 #cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
-#slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:52px;align-items:center;gap:0}
-#slots .slot.filled{justify-content:flex-start;background:#1b2833}
-#slots .slot>img{width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-.photo :deep(.skillBadge)~em{left:0;right:auto;border-radius:0 4px 0 0}
-#slots .slot>img{max-height:clamp(56px,10vh,108px)}
+#slots .slot{aspect-ratio:1/2;max-height:clamp(128px,23vh,240px);width:100%;align-items:center;overflow:hidden}
+#slots .slot.filled{background:linear-gradient(150deg,#394e5d,#141d26)}
+#slots .slot>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+@media(hover:hover){#slots .slot:not(:hover):not(:focus-within) button{opacity:0}}
 .collapse{color:var(--mint)}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
 #cards .card{justify-content:flex-start;padding:0}
-#cards .card label{flex:1 0 auto}
 #cards .card .photo{flex:none}
 @media(min-width:901px){
- .squadGrid{grid-template-columns:repeat(2,minmax(0,1fr));height:max(500px,calc(100dvh - 146px));align-items:stretch;padding-bottom:12px}
+ .squadGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;height:max(500px,calc(100dvh - 98px));align-items:stretch;padding-bottom:12px}
  .squadGrid .lineup,.squadGrid .library{overflow:auto;max-height:none;min-height:0;position:static}
  .library{display:flex;flex-direction:column}
  .library>*{flex-shrink:0}
@@ -274,7 +264,6 @@ function readFile() {
 @media(min-width:1100px) and (min-height:850px){.lineup{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 @media(min-width:901px) and (max-height:820px){
  #slots{padding-block:5px;gap:4px}
- #slots .slot>img{max-height:clamp(52px,calc(20vh - 80px),84px)}
 }
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
 @media(max-width:600px){.controls{margin-left:auto}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}

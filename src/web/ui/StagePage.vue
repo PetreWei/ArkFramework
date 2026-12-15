@@ -35,7 +35,7 @@ function navigate(e:KeyboardEvent) {
 }
 const ui=tactics(view.selection)
 const map=ref<InstanceType<typeof TacticalMap>>()
-const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,false)}}
+const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,true)}}
 </script>
 <template>
   <StagePicker :view="view"/>
@@ -61,16 +61,11 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
           </button>
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
-          <div class="squadHead">
-            <h2>{{ t("编队","Squad") }}</h2>
-            <button id="showSquad" @click="preferences.mode='team'">{{ t("编辑编队","Edit squad") }} ↗</button>
-          </div>
           <div class="faces" :class="{full:roster.team.length>6}">
-            <button v-for="id in roster.team" :key="id" class="member" :title="nameOf(id)"
+            <button v-for="id in roster.team" :key="id" class="member" :aria-label="nameOf(id)" :title="nameOf(id)"
               @click="roster.edit(id);preferences.mode='team'">
               <span class="facePhoto"><img v-face="id" class="portrait" alt=""><SkillBadge :id="id"/></span>
               <ClassBadge :category="categories.get(id) || ''"/>
-              <span class="caption">{{ nameOf(id) }}</span>
             </button>
             <button v-if="roster.team.length<12" class="add" @click="preferences.mode='team'">
               <span aria-hidden="true">＋</span>{{ t("添加干员","Add operators") }}
@@ -105,18 +100,13 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .paneTabs button:focus-visible{outline:2px solid var(--mint);outline-offset:-4px}
 .paneTabs small{font:12px Consolas,monospace}
 .intelPanel section{border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
-.squadHead,.counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
-.faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;padding:0 16px 16px}
-.faces.full{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
+.faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;overflow:auto;padding:12px}
+.faces.full{grid-template-columns:repeat(6,minmax(0,1fr))}
 .faces button{min-width:0;padding:0;overflow:hidden;white-space:normal;background:#22303e;border:1px solid #364754;border-radius:6px}
 .faces .member{position:relative;display:flex;flex-direction:column}
-.facePhoto{position:relative;display:block;width:100%;flex:none}
-.portrait{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;flex:none;background:linear-gradient(135deg,#344755,#141c26)}
-.faces.full .portrait{height:clamp(72px,calc((100cqh - 16px) / 3 - 48px),160px)}
-.faces.full .caption{font-size:12px;gap:4px;padding:4px 6px;min-height:28px}
-.faces.full .facePhoto :deep(.skillBadge){width:26px}
-.caption{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#111b25;border-top:2px solid #3a5364;padding:7px 8px;flex:1 0 auto;text-align:left;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
-
+.facePhoto{position:relative;display:block;width:100%;aspect-ratio:1/2;max-height:calc((100cqh - 8px)/2 - 2px);background:linear-gradient(150deg,#394e5d,#141d26)}
+.portrait{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .faces.full .add{min-height:88px}
 .faces .add{display:grid;align-content:center;gap:6px;border:1px dashed #425668;background:#111b24;color:var(--soft);min-height:120px}
 .faces .add:only-child{grid-column:1/-1}
@@ -141,7 +131,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
  .intelPanel{height:clamp(400px,70dvh,680px)}
 }
 @media(max-width:560px){
- .faces,.faces.full{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:10px;gap:8px}
+ .faces,.faces.full{grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:10px;gap:8px}
  .paneTabs button{flex-wrap:wrap;gap:4px;font-size:13px}
 }
 </style>

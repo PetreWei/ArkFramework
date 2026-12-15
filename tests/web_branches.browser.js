@@ -24,7 +24,7 @@ async page=>{
       const charger=el('#branches button[aria-label="Charger"]')
       await charger.click()
       await el('[data-id="char_222_bpipe"]').waitFor()
-      if(await el("#cards .card").evaluateAll(cards=>cards.some(card=>!card.title.includes("Charger") || card.querySelector("em").innerText!=="R6")))throw Error("Combined filters")
+      if(await el("#cards .card").evaluateAll(cards=>cards.some(card=>!card.title.includes("Charger") || card.dataset.rarity!=="6")))throw Error("Combined filters")
       await page.waitForFunction(()=>[...document.querySelectorAll("#cards .photo>img")].every(i=>i.naturalWidth))
       await page.screenshot({path:"build/branch-filter.png"})
       await charger.click()

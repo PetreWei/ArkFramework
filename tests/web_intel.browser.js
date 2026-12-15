@@ -49,7 +49,7 @@ async page=>{
   await el("#events button").last().click()
   check(await el("#grid polyline").count()===1,"checkpoints")
   await el("#tab-squad").click()
-  await el("#showSquad").click()
+  await el("#teamTab").click()
   await el("#query").waitFor()
   await el("#stageTab").click()
   await el("#lang").selectOption("en")
