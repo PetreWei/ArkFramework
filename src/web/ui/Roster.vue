@@ -52,6 +52,14 @@ const matches = computed(()=>{
 })
 const pageSize=50
 const pageCount = computed(()=>Math.ceil(matches.value.length/pageSize))
+const currentPage=computed(()=>pageCount.value ? f.page+1 : 0)
+function jumpToPage(event:FocusEvent){
+  const input=event.target as HTMLInputElement
+  const value=input.value.trim()
+  const page=Number(value)
+  if(/^\d+$/.test(value) && page>=1 && page<=pageCount.value)f.page=page-1
+  input.value=String(currentPage.value)
+}
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
 const queryInput=ref<HTMLInputElement>()
@@ -133,6 +141,16 @@ function readFile() {
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
       <option v-for="[key,zh,en,arrow] in sortOptions" :key="key" :value="key">{{ t(zh,en) }} {{ arrow }}</option>
     </select>
+    <div id="pages" role="group" :aria-label="t('干员分页','Operator pages')">
+      <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
+      <input id="pageNumber" type="text" inputmode="numeric" autocomplete="off" :value="currentPage"
+        :aria-label="t('跳转到页','Go to page')" :title="t('跳转到页','Go to page')" :disabled="pageCount<2"
+        @focus="($event.target as HTMLInputElement).select()" @blur="jumpToPage"
+        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+        @keydown.esc.prevent="($event.target as HTMLInputElement).value=String(currentPage); ($event.target as HTMLInputElement).blur()">
+      <span>/ {{ pageCount }}</span>
+      <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
+    </div>
   </div>
   <div class="quickFilters">
   <div class="chips" id="role" role="group" :aria-label="t('职业','Class')">
@@ -158,12 +176,6 @@ function readFile() {
       <span v-else>{{ name }}</span>
     </button>
   </div>
-  <div v-if="pageCount>1" id="pages" role="group" :aria-label="t('干员分页','Operator pages')">
-    <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
-    <button v-for="page in pageCount" :key="page" :aria-current="page===f.page+1?'page':undefined"
-      @click="f.page=page-1">{{ page }}</button>
-    <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
-  </div>
   <div class="cards" id="cards" ref="cards">
     <button v-for="o in matches.slice(f.page*pageSize,(f.page+1)*pageSize)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
@@ -185,7 +197,7 @@ function readFile() {
 #clear:enabled:hover{color:var(--mint);border-color:currentColor}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
-.library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
+.library{container-type:inline-size;grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
 .squadGrid .head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;height:auto;min-height:54px;padding:9px 0}
 .squadGrid .teamBar{padding-inline:12px}
 .head h2{white-space:nowrap;gap:6px;font-size:15px}
@@ -195,11 +207,16 @@ function readFile() {
 .head select{padding-right:25px}
 #query{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
 #operatorSort{max-width:138px}
-#pages{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:8px}
-#pages button{flex:1 1 22px;min-width:22px;max-width:32px;height:30px;padding:0 2px;font-size:13px;font-variant-numeric:tabular-nums}
-#pages button[aria-current]{background:var(--mint);border-color:var(--mint);color:#0b171b;font-weight:700}
-#pages :is(#prev,#next){font-size:18px;line-height:1}
-
+#pages{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+#pages button{width:27px;padding:0;font-size:18px;line-height:1}
+#pageNumber{width:30px;padding:0;text-align:center;font:inherit;color:inherit;background:transparent;border:1px solid transparent}
+#pageNumber:enabled:hover,#pageNumber:focus{background:#101923;border-color:var(--mint)}
+#pageNumber:disabled{opacity:1}
+@container (max-width:490px){
+  .library .head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #query{flex-basis:60px;min-width:60px}
+  #operatorSort{max-width:min(138px,calc(100% - 184px))}
+}
 .quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .chips button,.chips button[aria-pressed=true],.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
