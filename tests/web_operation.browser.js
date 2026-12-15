@@ -10,7 +10,15 @@ async page=>{
   await el("#cards .card").first().waitFor()
   for(let i=0;i<12;i++)await el("#cards .card").nth(i).dblclick()
   await page.waitForFunction(()=>document.querySelectorAll("#slots .filled").length===12 && !document.querySelector("#newSlot").disabled)
+  const checkHeaders=async()=>{
+    const gaps=await page.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect()
+      return [box("#sortTeam").left-box(".lineup h2").right,box(".stage h2").left-box("#launch").right]
+    })
+    check(gaps.every(g=>g>=0 && g<=10),"Header action gaps "+gaps)
+  }
   const layout=async selectors=>{
+    await checkHeaders()
     const [a,b,c,d]=await page.evaluate(list=>list.map(s=>{
       const {x,y,right,bottom}=document.querySelector(s).getBoundingClientRect()
       return {x,y,right,bottom}
@@ -25,6 +33,7 @@ async page=>{
   for(const [width,height] of [[1920,1080],[1280,720],[1024,680],[768,640],[375,720]]){
     await page.setViewportSize({width,height})
     await page.waitForTimeout(120)
+    await checkHeaders()
     const metrics=await page.evaluate(()=>{
       const [a,b]=[...document.querySelectorAll(".operationBar")].map(x=>x.getBoundingClientRect())
       return [a.y===b.y && a.right<b.x,document.querySelector(".intelPanel").getBoundingClientRect().top,

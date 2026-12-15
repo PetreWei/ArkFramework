@@ -825,7 +825,7 @@ button[aria-pressed="true"] {
 /* Operation workspace */
 .wrap:has(.operation),body:has(.operation) header .wrap{width:96%;max-width:1920px}
 .operation .operationBar{flex:none;height:54px;flex-wrap:nowrap;justify-content:flex-end;gap:7px;padding:8px 12px;white-space:nowrap;overflow-x:auto}
-.operationBar h2{margin-right:auto}
+.lineup .operationBar h2:not(:has(+ #sortTeam)),.operationBar #sortTeam{margin-right:auto}
 .operationBar button{height:34px}
 .operationBar button[aria-controls][aria-expanded=true]{color:var(--mint);border-color:var(--mint)}
 .operationBar button span[aria-hidden]{font-size:18px;line-height:0;vertical-align:-1px}

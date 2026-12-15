@@ -152,8 +152,8 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 #stageCatalog{grid-area:catalog}
 #stageCatalog .head{flex:none;flex-wrap:nowrap}
 .stage .operationBar{justify-content:flex-start}
-.stage .operationBar h2{margin:0 0 0 auto;flex-direction:row-reverse}
-.quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
+.stage .operationBar h2{margin:0;flex-direction:row-reverse}
+.quickStage{margin-right:auto;position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #search{flex:1;min-width:70px;max-width:550px}

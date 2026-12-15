@@ -122,10 +122,10 @@ function readFile() {
   <section v-else class="lineup">
     <div class="head operationBar">
       <h2>{{ t("编队","Squad") }}</h2>
-      <SquadPicker v-if="r.presets.length" :manage="expanded"/>
       <button id="sortTeam" :title="t('稀有度','Rarity')+' ↓'" :aria-label="t('稀有度降序','Rarity descending')" :disabled="r.team.length<2" @click="r.sortTeam">
         {{ t("排序","Sort") }}
       </button>
+      <SquadPicker v-if="r.presets.length" :manage="expanded"/>
       <button id="selectSquad" aria-controls="operators" :aria-expanded="expanded" :title="t('选择干员','Select operators')" @click="emit('expand',!expanded)">
         {{ expanded?t("关闭","Close"):t("选择","Select") }} <span aria-hidden="true">{{ expanded?'‹':'›' }}</span>
       </button>
