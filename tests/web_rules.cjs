@@ -35,8 +35,10 @@ for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
 });
 context.ws = workspace;
+context.preferences = workspace;
+context.catalog = context.squad = context.session = workspace;
 // Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
-for (const name of ["i18n", "rules", "draft", "training", "squads", "battle", "analysis"]) {
+for (const name of ["i18n", "rules", "startup", "draft", "training", "squads", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web/ui", name + ".ts");
   const source = fs.readFileSync(file, "utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
   vm.runInContext(ts.transpile(source, {target:ts.ScriptTarget.ES2022}), context, {filename:file});
@@ -174,6 +176,62 @@ async function test() {
   await run("storeTeam()");
   assert.equal(run("presets[0].stage"),"other");
   assert.equal(run("team.join()"),"a");
+  await startupChecks();
   console.log("Web rules, reconnect and dispatch checks passed");
 }
 test().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function startupChecks() {
+  const index = [{id:"main", category:"MAIN"}];
+  const profile = {levels:[50], skills:[], modules:[]};
+  const metadata = {ops:{a:profile}, filters:{main:{id:"other", area:"Chapter"}}};
+  const slots = Array(5).fill(null);
+  const reads = [];
+  context.expired = e => [401,403].includes(e.status);
+  context.sessionStorage = {removeItem(key) { delete this[key] }};
+  async function start(data, saved, details=true, catalog=true) {
+    Object.assign(workspace, context.exports.catalogState(), context.exports.squadState(),
+      {stages:index, ops:[{id:"a",code:"A"}]});
+    reads.length = 0;
+    context.json = async path => {
+      reads.push(path);
+      const value = path === "catalog" ? data : saved;
+      if (value instanceof Error) throw value;
+      return value;
+    };
+    await context.restoreEditor({catalog,details});
+  }
+  await start(metadata, slots, false, false);
+  assert.deepEqual(reads, []);
+  await start(metadata, slots, false);
+  assert.deepEqual(reads, ["catalog"]);
+  assert.equal(workspace.stages[0].id, "main");
+  assert.equal(workspace.stages[0].area, "Chapter");
+  assert.equal(index[0].area, undefined);
+  assert.ok(workspace.catalogReady && !workspace.storageIssue);
+  await start({...metadata, filters:{main:{area:12}}}, slots);
+  assert.ok(!workspace.catalogReady && workspace.presets.length === 5);
+  await start({...metadata, ops:{a:{...profile, skills:[{}]}}}, slots);
+  assert.ok(!workspace.catalogReady);
+  await start(metadata, [null,null,null,null,{}]);
+  assert.ok(workspace.catalogReady && workspace.storageIssue && !workspace.presets.length);
+  await start(Error("offline"), slots);
+  assert.ok(!workspace.catalogReady && !workspace.storageIssue);
+  const auth = status => Object.assign(Error(), {status});
+  await assert.rejects(start(auth(401), slots), {status:401});
+  await assert.rejects(start(metadata, auth(403)), {status:403});
+  assert.ok(!workspace.catalogReady && !workspace.storageIssue);
+  context.sessionStorage.squad = '["removed"]';
+  await start(metadata, slots);
+  workspace.live = {connected:true, members:["a"]};
+  context.restoreLiveTeam();
+  assert.equal(context.sessionStorage.stage, undefined);
+  workspace.live.stage = "main";
+  context.sessionStorage.stage = "existing";
+  context.restoreLiveTeam();
+  assert.equal(workspace.team.length, 0);
+  delete context.sessionStorage.stage;
+  context.restoreLiveTeam();
+  assert.equal(workspace.team.join(), "a");
+  assert.equal(context.sessionStorage.stage, "main");
+}

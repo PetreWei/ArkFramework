@@ -25,6 +25,14 @@ Web 操作与传输分开。系统状态沿用共享内存，实时业务请求�
 
 运行 cmake --preset browser、cmake --build --preset browser 和 ctest --preset browser。独立目录夹具验证真实 Windows 目录联接、配置冲突和旧命令隔离。完整构建在相邻关卡数据可用时还运行 workspace_mock。该测试只创建临时运行目录，用模拟响应验证并发保存、损坏文件、响应丢失、请求计数和重连，不加载游戏或 DLL。可运行 `python tests/workspace_mock.py build/web-only/web_host_tests.exe build/web-only --soak`，额外执行 1,000 次状态轮询和 50 次目录读取，记录工作集变化。
 
+## 8.7 启动与状态恢复
+
+stores.ts 创建四个独立的 Pinia store。关卡选择仅访问目录和会话，翻译仅读取语言偏好。跨领域控制器继续使用指向同一组引用的 workspace。
+
+startup.ts 并行读取可用的目录和编队槽。筛选信息只允许补充分类、分区、名称、难度和预设标记。练度格式不合法时保留基础索引。单独的编队槽读取失败不影响练度。资料、槽位或草稿请求返回 401 或 403 时中止启动并提示会话过期。恢复原生编队前先检查已有选关和草稿，忽略缺少有效关卡的快照。
+
+tests/web_startup.browser.js 在隔离的中文预览中模拟目录不可用和会话失效。tests/web_tabs.browser.js 检查每个关卡最多请求一次，并验证第三个标签页能从轮询恢复到事件流。
+
 ## 8.7 离线目录
 
 status.catalog 表示可获取资料，status.details 沿用旧接口含义，表示配套提供程序可用。公开版只读取索引旁的 catalog-v1。启动时加载 metadata.json，按索引中的关卡 ID 读取单张地图，分别限制为 8 MiB 和 1 MiB。前端通过相同的 catalog、stages 接口和缓存读取两种来源，只有配套版会请求编队槽与实时状态。公开版的本地编辑沿用草稿机制。

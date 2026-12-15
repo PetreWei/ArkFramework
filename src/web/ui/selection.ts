@@ -1,4 +1,4 @@
-import {workspace as ws} from "./main"
+import {catalog, session} from "./stores"
 import {kind} from "./i18n"
 import {stageCache} from "./stageCache"
 import {api} from "./api"
@@ -8,24 +8,24 @@ import type {Stage} from "./stages"
 const details = stageCache(async id => (await api("stages/" + encodeURIComponent(id))).text())
 
 export async function load(e:Stage, initial = false) {
-  ws.current = e;
-  ws.followStage = true;
-  ws.category = e.category || "";
-  ws.zone = e.zone || "";
-  ws.keywords = "";
-  if (ws.variant && kind(e) !== ws.variant) ws.variant = "";
-  if (ws.restriction && e.preset !== (ws.restriction === "preset")) ws.restriction = "";
-  if (ws.scope === "star" && !ws.starred.has(e.id)) ws.scope = "";
+  catalog.current = e;
+  catalog.followStage = true;
+  catalog.category = e.category || "";
+  catalog.zone = e.zone || "";
+  catalog.keywords = "";
+  if (catalog.variant && kind(e) !== catalog.variant) catalog.variant = "";
+  if (catalog.restriction && e.preset !== (catalog.restriction === "preset")) catalog.restriction = "";
+  if (catalog.scope === "star" && !catalog.starred.has(e.id)) catalog.scope = "";
   sessionStorage.stage = e.id;
   if (!initial) saveDraft();
-  const v = ++ws.serial;
-  ws.d = null;
+  const v = ++catalog.serial;
+  catalog.d = null;
   try {
-    const next = ws.info?.catalog ? await details(e.id) : false;
-    if (ws.serial !== v) return;
-    ws.d = next;
+    const next = session.info?.catalog ? await details(e.id) : false;
+    if (catalog.serial !== v) return;
+    catalog.d = next;
   } catch {
-    if (ws.serial !== v) return;
-    ws.d = false;
+    if (catalog.serial !== v) return;
+    catalog.d = false;
   }
 }

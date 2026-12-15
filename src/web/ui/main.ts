@@ -1,15 +1,6 @@
-import {createApp, proxyRefs, shallowReactive, toRefs, watchEffect} from "vue"
-import {createPinia, defineStore, storeToRefs} from "pinia"
-import {catalogState, squadState, sessionState, preferencesState} from "./workspace"
-
-const pinia = createPinia()
-// Each key belongs to one store. The controller view shares refs, never copies state.
-export const workspace = proxyRefs({
-  ...storeToRefs(defineStore("catalog", () => toRefs(shallowReactive(catalogState())))(pinia)),
-  ...storeToRefs(defineStore("squad", () => toRefs(shallowReactive(squadState())))(pinia)),
-  ...storeToRefs(defineStore("session", () => toRefs(shallowReactive(sessionState())))(pinia)),
-  ...storeToRefs(defineStore("preferences", () => toRefs(shallowReactive(preferencesState())))(pinia)),
-})
+import {createApp, shallowReactive, watchEffect} from "vue"
+import {pinia} from "./stores"
+export {workspace} from "./stores"
 export {api, json, postBattle, headers, changeSystem, watchService} from "./api"
 import Shell from "./Shell.vue"
 export {updateControls} from "./controls"

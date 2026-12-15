@@ -1,9 +1,9 @@
 import {workspace as ws, flash} from "./main"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
-import {api, json, changeSystem, HttpError} from "./api"
+import {api, json, changeSystem, expired} from "./api"
+import {restoreEditor, restoreLiveTeam} from "./startup"
 import {roster} from "./squads"
-import {checked, valid} from "./rules"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
 import {analysisPage} from "./analysis"
 import {stage} from "./stage"
@@ -67,49 +67,11 @@ export async function start() {
       ws.connection = "incompatible";
       return;
     }
-    try {
-      const saved = JSON.parse(sessionStorage.squad || "[]");
-      if (valid(saved)) ws.team = saved;
-    } catch {
-      sessionStorage.removeItem("squad");
-    }
-    if (ws.info.catalog) {
-      const [data, slots] = await Promise.all([
-        json("catalog").catch(() => null),
-        ws.info.details ? json("squads").catch(() => null) : null,
-      ]);
-      if (data?.ops && data?.filters) {
-        for (const s of ws.stages) Object.assign(s, data.filters[s.id]);
-        ws.training = data.ops;
-        ws.catalogReady = true;
-        try {
-          if (sessionStorage.training) ws.builds = checked(JSON.parse(sessionStorage.training), ws.team);
-        } catch {
-          sessionStorage.removeItem("training");
-        }
-      }
-      if (Array.isArray(slots) && slots.length === 5) ws.presets = slots;
-      else if (ws.info.details) ws.storageIssue = true;
-    }
+    await restoreEditor(ws.info);
     await readDraft();
     if (ws.info.details) {
       await pollBattle(true);
-      if (!sessionStorage.squad && !sessionStorage.stage && ws.live?.connected && !ws.live.suspended && valid(ws.live.members)) {
-        if (ws.live.training && ws.catalogReady) {
-          try {
-            ws.builds = checked(ws.live.training, ws.live.members);
-            sessionStorage.training = JSON.stringify(ws.live.training);
-          } catch {
-            flash(t("原生练度无效", "Invalid training"));
-            ws.live = null;
-          }
-        }
-        if (ws.live) {
-          ws.team = ws.live.members!;
-          sessionStorage.stage = ws.live.stage!;
-          sessionStorage.squad = JSON.stringify(ws.team);
-        }
-      }
+      restoreLiveTeam();
     }
     ws.ready = true;
     ws.connection = "online";
@@ -123,7 +85,7 @@ export async function start() {
     }
     return;
   } catch (error) {
-    if (error instanceof HttpError && [401,403].includes(error.status)) {
+    if (expired(error)) {
       ws.connection = "expired";
       return;
     }

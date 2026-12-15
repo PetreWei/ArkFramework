@@ -12,10 +12,18 @@ export const headers = { Authorization: "Bearer " + token };
 export class HttpError extends Error {
   constructor(readonly status:number) { super("HTTP " + status); }
 }
+export function expired(error:unknown) {
+  return error instanceof HttpError && (error.status === 401 || error.status === 403)
+}
+
+function requireSuccess(response:Response) {
+  if (!response.ok) throw new HttpError(response.status)
+  return response
+}
+
 export async function api(path:string, method = "GET") {
   const r = await fetch("/api/v1/" + path, { headers, method, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new HttpError(r.status);
-  return r;
+  return requireSuccess(r);
 }
 type SlotReply = (Squad|null)[] | {error:string; slots?:(Squad|null)[]}
 export function saveSlot(payload:SlotEdit):Promise<SlotReply> {
@@ -29,8 +37,7 @@ async function post(path:string, payload:Edit|SlotEdit) {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(payload), signal: AbortSignal.timeout(8000),
   });
-  if (!r.ok) throw new HttpError(r.status);
-  return r.json();
+  return requireSuccess(r).json();
 }
 export async function json(path:string) {
   return (await api(path)).json();
@@ -40,7 +47,7 @@ export async function changeSystem(body:string) {
     method: "POST", headers: { ...headers, "Content-Type": "text/plain" },
     body, signal: AbortSignal.timeout(8500),
   });
-  if (!response.ok) throw new HttpError(response.status);
+  requireSuccess(response);
 }
 
 // A stream slot is optional. Excess tabs receive a single authenticated
@@ -59,11 +66,8 @@ export async function watchService(update:(state:string)=>void) {
     let timer = setTimeout(expire, 15000)
     try {
       const response = await fetch("/api/v1/events?fallback=1", {headers, signal:controller.signal})
-      if (response.status === 401 || response.status === 403) {
-        update("expired")
-        return
-      }
-      if (!response.ok || !response.body) throw new HttpError(response.status)
+      requireSuccess(response)
+      if (!response.body) throw Error("Empty event stream")
       if (response.headers.get("Content-Type")?.startsWith("application/json")) {
         const heartbeat = await response.json()
         if (typeof heartbeat.changed !== "boolean") throw Error("Invalid heartbeat")
@@ -87,7 +91,13 @@ export async function watchService(update:(state:string)=>void) {
           report(frames.some(f => f.startsWith("event: index-changed")))
         }
       } finally { reader.releaseLock() }
-    } catch { /* transient disconnect, retry reads only */ }
+    } catch (error) {
+      if (expired(error)) {
+        update("expired")
+        return
+      }
+      // Transient disconnect. Only the event stream is retried.
+    }
     finally {
       clearTimeout(timer)
       controller.abort()

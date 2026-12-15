@@ -1,7 +1,7 @@
-import {workspace as ws} from "./main"
+import {preferences} from "./stores"
 import type {Stage} from "./stages"
 
-export const t = (zh:string, english:string) => (ws.en ? english : zh);
+export const t = (zh:string, english:string) => (preferences.en ? english : zh);
 export const roles: Record<string,[string,string]> = {
   PIONEER: ["先锋", "Vanguard"],
   WARRIOR: ["近卫", "Guard"],
@@ -15,7 +15,7 @@ export const roles: Record<string,[string,string]> = {
 
 export function kind(e:Stage) {
   if (e.variant)
-    return ws.en
+    return preferences.en
       ? { 普通: "Normal", 磨难: "Adverse", 六星: "Six-star", 突袭: "Challenge" }[e.variant as "普通"|"磨难"|"六星"|"突袭"] || e.variant
       : e.variant;
   return e.id.endsWith("#f#")

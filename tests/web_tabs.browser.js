@@ -21,7 +21,8 @@ async page=>{
    await tab.locator(".pick b").waitFor({timeout:8000})
  }
  const statuses=await Promise.all([page,...tabs].map(t=>t.locator("#status").innerText()))
- if(requests.length>1 || statuses.some(text=>text!=="本地在线")) throw Error(JSON.stringify({requests,statuses}))
+ // The restored draft may start on a third stage. Each tested stage can be cold once.
+ if(new Set(requests).size!==requests.length || requests.some(id=>!["main_01-07","main_00-01"].includes(id)) || statuses.some(text=>text!=="本地在线")) throw Error(JSON.stringify({requests,statuses}))
  if(!events.some(e=>e.type==="application/json") || events.some(e=>e.status!==200))
    throw Error("No heartbeat fallback: "+JSON.stringify(events))
  const resumed=tabs[1].waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/events" &&

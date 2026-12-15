@@ -1,5 +1,5 @@
 import {workspace as ws, flash} from "./main"
-import {api, headers} from "./api"
+import {api, headers, expired} from "./api"
 import {t} from "./i18n"
 import {valid, lookup} from "./rules"
 import {defaults, checked} from "./rules"
@@ -46,7 +46,8 @@ export async function readDraft() {
     const data = await response.json();
     if (data !== null) applyDraft(data);
     draftTag = response.headers.get("ETag");
-  } catch {
+  } catch (error) {
+    if (expired(error)) throw error;
     ws.draftIssue = "read";
   }
 }

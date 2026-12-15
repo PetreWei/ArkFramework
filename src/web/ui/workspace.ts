@@ -36,9 +36,15 @@ export function squadState() {
   }
 }
 
+export interface WorkspaceInfo {
+  catalog:boolean
+  details:boolean
+  workspaceVersion:number
+}
+
 export function sessionState() {
   return {
-    info:undefined as {catalog:boolean; details:boolean; workspaceVersion:number}|undefined,
+    info:undefined as WorkspaceInfo|undefined,
     ready:false, connection:"loading", live:null as RuntimeSnapshot|null,
     sending:false, reading:false, requestGeneration:0, uncertain:sessionStorage.unconfirmed === "1",
   }
