@@ -1,3 +1,4 @@
+import type {Intel} from "./intel"
 export interface Stage {
   id: string
   code: string
@@ -29,7 +30,7 @@ export interface StageView {
   starred: Set<string>
   recent: string[]
   squad: boolean
-  details: null | false | { waves: number; total: number; branchCount: number; enemies: unknown[] }
+  details: null | false | Intel
   change: (filters: Filters) => void
   select: (id: string) => void
   mark: (id: string) => void

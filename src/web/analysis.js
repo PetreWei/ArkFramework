@@ -3,7 +3,7 @@ function analysisPage() {
   const meter = history || live?.queued ? undefined : live?.damage;
   const count = meter && meter.stage === current?.id && d && !d.conditional && !d.branchCount
     ? d.total : undefined;
-  ArkUI.analysisPage($("app"), {
+  ArkUI.analysisPage({
     history, english: en, code: current?.code || "", connected: !!live?.connected,
     meter, count,
     name: id => lookup(id)?.name || id,

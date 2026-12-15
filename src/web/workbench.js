@@ -1,11 +1,5 @@
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
-const $ = (id) => document.getElementById(id),
-  esc = (v) => String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-function flash(msg) {
-  $("toast").textContent = msg;
-  clearTimeout(flash.timer);
-  flash.timer = setTimeout(() => ($("toast").textContent = ""), 2300);
-}
+const flash = ArkUI.flash;
 const urls = new Map();
 async function image(img, id, portrait) {
   const path = (portrait ? "images/" : "avatars/") + encodeURIComponent(id);
@@ -32,10 +26,6 @@ async function image(img, id, portrait) {
     if (portrait && id.startsWith("char_")) return image(img, id, false);
     img.hidden = true;
   }
-}
-function pictures(root) {
-  for (const img of root.querySelectorAll("img[data-id]"))
-    image(img, img.dataset.id, img.hasAttribute("data-large"));
 }
 function shellSnapshot() {
   return { mode, english: en, details: !!info?.details, connection,
@@ -80,16 +70,10 @@ function nav() {
 }
 function render() {
   nav();
-  const root = $("app");
-  root.hidden = mode === "system";
-  if (root.hidden) {
-    ArkUI.clearPage(root);
-    return;
-  }
-  if (!ready) return;
+  if (mode === "system" || !ready) return;
   if (mode === "team") {
     roster();
-    ArkUI.teamPage(root);
+    ArkUI.teamPage();
   } else if (mode === "history") analysisPage();
   else if (mode === "stage") stage();
   battleBar();
@@ -97,12 +81,6 @@ function render() {
 function stagePath(s) {
   const name = categories[s.category] ? t(...categories[s.category]) : s.category;
   return s.area ? name + " / " + s.area : name;
-}
-function coordName(row, col) {
-  let label = "";
-  for (let n = row + 1; n; n = Math.floor((n - 1) / 26))
-    label = String.fromCharCode(65 + ((n - 1) % 26)) + label;
-  return label + (Number(col) + 1);
 }
 async function start() {
   nav();

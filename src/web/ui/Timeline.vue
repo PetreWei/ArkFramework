@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import {computed,ref,watch} from "vue"
+import {fragments,markers,type Intel,type Spawn} from "./intel"
+import type {Tactics} from "./tactics"
+import {t} from "./roster"
+const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
+const emit=defineEmits<{reveal:[]}>()
+const events=ref<HTMLElement>(),limit=ref(10)
+const groups=computed(()=>fragments(data.events,ui.filter))
+const visible=computed(()=>groups.value.filter(g=>ui.group==="*"||ui.group===g.key))
+const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
+  ...group, rows:group.indexes.map(index=>{
+    const spawn=data.events[index]
+    const dots=markers(spawn,group.duration)
+    return {index,spawn,dots,left:dots[0]||0,width:dots.length?dots[dots.length-1]-dots[0]:0}
+  })
+})))
+function label(a:Spawn) {
+  return (a.branch?t("分支 ","Branch ")+a.branch:t("波次 ","Wave ")+a.wave)+" / "+t("片段 ","Fragment ")+a.fragment
+}
+function chooseGroup(e:Event) {
+  ui.group=(e.target as HTMLSelectElement).value
+  ui.selected=visible.value[0]?.indexes[0]??-1
+  ui.route=true
+}
+watch(()=>[ui.filter,ui.group],()=>{
+  limit.value=10
+  if(events.value)events.value.scrollTop=0
+})
+function more(){
+  const el=events.value
+  if(el && limit.value<visible.value.length && el.scrollTop+el.clientHeight>=el.scrollHeight-100)limit.value+=10
+}
+function select(index:number) {
+  ui.selected=index
+  ui.route=true
+  emit("reveal")
+}
+</script>
+<template>
+  <section id="timeline">
+    <div class="head">
+      <h2>{{ t("出兵时间轴","Spawn timeline") }}</h2>
+      <small>{{ t("片段内相对秒数 · 橙色为条件出兵","Seconds within fragment · Amber = conditional") }}</small>
+      <select id="groups" :aria-label="t('出兵片段','Spawn fragment')" :value="ui.group" @change="chooseGroup">
+        <option value="*">{{ t("全部片段","All fragments") }}</option>
+        <option v-for="g in groups" :key="g.key" :value="g.key">{{ label(g.first) }}</option>
+      </select>
+    </div>
+    <div class="scroll" ref="events" id="events" @scroll="more">
+      <p v-if="!sections.length">{{ t("无出兵记录","No spawns") }}</p>
+      <template v-for="g in sections" :key="g.key">
+        <div class="group">{{ label(g.first) }}　<small>{{ t("波次 / 片段前延迟","Wave / fragment delay") }}　{{ g.first.waveDelay }}s / {{ g.first.fragmentDelay }}s</small></div>
+        <div class="event" aria-hidden="true"><small></small><div class="track">
+          <span v-for="(_,i) in 6" :key="i" class="tick" :style="{left:i*20+'%'}">{{ g.duration*i/5 }}s</span>
+        </div></div>
+        <button v-for="{index,spawn,dots,left,width} in g.rows" :key="index" class="event"
+          :class="{on:index===ui.selected,conditional:spawn.conditional}" :aria-pressed="index===ui.selected"
+          :data-event="index" :title="t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
+          <span>{{ data.enemies[spawn.enemy]?.name||"—" }} × {{ spawn.count }}</span>
+          <span class="track" aria-hidden="true"><em :style="{left:left+'%',width:width+'%'}"></em>
+            <i v-for="(position,k) in dots" :key="k" :style="{left:position+'%'}"></i>
+          </span>
+          <small>+{{ spawn.delay }}s　{{ spawn.conditional?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}</small>
+        </button>
+      </template>
+      <button v-if="limit<visible.length" class="moreEvents" @click="limit+=10">{{ t("更多片段","More fragments") }}</button>
+    </div>
+  </section>
+</template>
+<style>
+.moreEvents {width:100%}
+#timeline .conditional small {color:#ffbb65}
+#events>p,#enemies p,#field>p {padding:14px 18px;color:var(--soft)}
+</style>

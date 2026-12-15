@@ -1,13 +1,8 @@
-import { createApp, reactive, h, render } from "vue"
-import Analysis from "./Analysis.vue"
-import type {AnalysisView} from "./metrics"
-export {updateControls} from "./controls"
+import { createApp, reactive } from "vue"
 import Shell from "./Shell.vue"
-
-import Roster from "./Roster.vue"
+export {updateControls} from "./controls"
 export {updateRoster} from "./roster"
-import StagePage from "./StagePage.vue"
-import type {StageView} from "./stages"
+export {stage,teamPage,analysisPage,flash} from "./pages"
 
 export interface Snapshot {
   mode: string
@@ -49,19 +44,4 @@ export function mount(api: Bridge, initial: Snapshot) {
   const state = reactive(initial)
   createApp(Shell, { api, state }).mount("#shell")
   return (next: Snapshot) => Object.assign(state, next)
-}
-
-// Keep the picker mounted while the async stage details arrive.
-export function stage(root: HTMLElement, view: StageView | null) {
-  render(view ? h(StagePage, {view, key:view.selection+":"+view.english}) : null, root)
-}
-
-export function teamPage(root: HTMLElement) {
-  render(h(Roster), root)
-}
-export function analysisPage(root: HTMLElement, view: AnalysisView) {
-  render(h(Analysis, {view, key:view.history?"history":"live"}), root)
-}
-export function clearPage(root: HTMLElement) {
-  render(null, root)
 }

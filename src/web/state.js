@@ -9,18 +9,8 @@ let en = sessionStorage.lang === "en",
   ready = false,
   connection = "loading",
   serial = 0;
-let filter = -1,
-  selected = -1,
-  group = "*",
-  zoom = 1,
-  dx = 0,
-  dy = 0,
-  cell = null,
-  showRoute = true;
-
 let category = "",
-  squadPanel = false,
-  showLabels = true;
+  squadPanel = false;
 
 let zone = "",
   variant = "",

@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue"
+import {page,toast} from "./pages"
+import Analysis from "./Analysis.vue"
+import Roster from "./Roster.vue"
+import StagePage from "./StagePage.vue"
 import System from "./System.vue"
 import type { Bridge, Snapshot } from "./main"
 
@@ -30,4 +34,13 @@ const status = computed(() => ({
     </div>
   </div></header>
   <System v-if="state.mode==='system'" :state="state" :api="api" />
+  <main v-else id="app" class="wrap">
+    <template v-if="page?.kind==='stage'">
+      <StagePage v-if="page.view" :key="page.view.selection+':'+state.english" :view="page.view"/>
+      <p v-else role="status">{{ t("未找到本地资源索引","Local index unavailable") }}</p>
+    </template>
+    <Roster v-else-if="page?.kind==='team'"/>
+    <Analysis v-else-if="page?.kind==='analysis'" :key="page.view.history?'history':'live'" :view="page.view"/>
+  </main>
+  <div id="toast" role="status">{{ toast }}</div>
 </template>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import TacticalMap from "./TacticalMap.vue"
+import Enemies from "./Enemies.vue"
+import Timeline from "./Timeline.vue"
+import {tactics} from "./tactics"
 import BattleControls from "./BattleControls.vue"
 import { ref } from "vue"
 import Roster from "./Roster.vue"
@@ -9,10 +13,8 @@ const {view} = defineProps<{view:StageView}>()
 const t = (zh:string,en:string) => view.english ? en : zh
 const squad = ref(view.squad)
 const step = (i:number) => i ? t("下一关","Next stage") : t("上一关","Previous stage")
-const legend = [
-  ["#ff7565",t("入口","Entry")], ["#61adff",t("目标点","Goal")],
-  ["#8899aa",t("高台","High ground")], ["#ffd071",t("检查点连线","Checkpoints")],
-]
+const ui=tactics(view.selection)
+const map=ref<InstanceType<typeof TacticalMap>>()
 function panel(value:boolean) {
   squad.value = value
   view.panel(value)
@@ -38,31 +40,17 @@ function panel(value:boolean) {
   </div>
   <template v-if="view.details">
     <div class="layout">
-      <section>
-        <div class="head">
-          <h2>{{ t("战术地图","Tactical map") }}</h2>
-          <div class="controls">
-            <button id="coords"></button><button id="route"></button>
-            <button id="minus" :aria-label="t('缩小','Zoom out')">−</button>
-            <button id="fit" :title="t('重置缩放','Reset zoom')"></button>
-            <button id="plus" :aria-label="t('放大','Zoom in')">+</button>
-          </div>
-        </div>
-        <div id="field"></div>
-        <div class="legend">
-          <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
-          <span id="coord"></span>
-        </div>
-      </section>
+      <TacticalMap ref="map" :data="view.details" :ui="ui"/>
       <section id="side">
         <div id="switches">
           <button id="showEnemies" :aria-pressed="!squad" @click="panel(false)">{{ t("敌人情报","Enemies") }} · {{ view.details.enemies.length }}</button>
           <button id="showSquad" :aria-pressed="squad" @click="panel(true)">{{ t("编队","Squad") }} <span id="badge">{{ roster.team.length }}/12</span></button>
         </div>
-        <div id="enemies" :hidden="squad"></div><div id="dock" v-if="squad"><Roster dock /></div>
+        <Enemies v-show="!squad" :data="view.details" :ui="ui"/>
+        <div id="dock" v-if="squad"><Roster dock /></div>
       </section>
     </div>
-    <section id="timeline"></section>
+    <Timeline :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
   </template>
   <p v-else role="status">{{ view.details === null ? t("加载中…","Loading…") : t("此关卡详情不可用，请检查本地关卡数据和提供程序。","Stage detail unavailable. Check local data and provider.") }}</p>
 </template>

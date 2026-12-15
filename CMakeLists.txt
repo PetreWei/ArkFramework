@@ -188,6 +188,8 @@ if(BUILD_TESTING)
   find_program(ARK_NODE_EXECUTABLE node)
   if(ARK_NODE_EXECUTABLE)
     add_test(NAME web_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_rules.cjs")
+    add_test(NAME web_intel COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_intel.mjs")
     add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_metrics.mjs")
     add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types

@@ -88,7 +88,7 @@ async function test() {
   assert.ok(run("canReturn(live) && launchBlock()"));
   assert.ok(!run("canReturn({connected:true,owned:true,phase:3})"));
 
-  context.ArkUI.analysisPage = (_,view) => { context.analysis = view; };
+  context.ArkUI.analysisPage = (view) => { context.analysis = view; };
   run('d = {total:11}; mode="live"; live={connected:true,damage:{battle:1,stage:"stage"}}; analysisPage()');
   assert.equal(context.analysis.count, 11);
   run('d.conditional=true; analysisPage()');
