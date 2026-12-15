@@ -12,6 +12,7 @@ async page=>{
   await page.setViewportSize({width:1280,height:720})
   await el("#training .skillBadge img").waitFor()
   await el("#training .moduleBadge").waitFor()
+  if(await el("#trainingTools,#maxLevel,#maxMember,#maxSquad,#preferredSkill,#preferredModule").count())throw Error("Unexpected bulk controls")
   const icons=el(".moduleBadge img")
   await page.waitForFunction(()=>[...document.querySelectorAll(".moduleBadge img")].every(img=>img.hidden || img.naturalWidth>0))
   if(await icons.count() && await el("#training .moduleBadge img.ready").count()){

@@ -263,8 +263,6 @@ function readFile() {
 .squadInfo,.hint{margin:0 14px;font-size:13px}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
-.lineup :deep(#trainingTools details){margin-left:0;flex-basis:100%}
-.lineup :deep(#trainingTools details button){max-width:100%;white-space:normal}
 #profiles:not([hidden]){padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px}
 #profiles #squadSlot{min-width:110px;flex:1}
 #profiles button{padding:6px 9px}

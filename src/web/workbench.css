@@ -911,17 +911,15 @@ button[aria-pressed="true"] {
   margin-left: auto;
 }
 
-.stepper, #trainingTools:not([hidden]), .opFilters > div {
+.stepper, .opFilters > div {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 .stepper button { padding: 4px 10px; font-size: 20px; }
-#trainingTools:not([hidden]) { padding: 0 16px 12px; background: #111920; }
-#trainingTools :is(select,button), .opFilters select { padding: 5px 9px; font-size: 13px; max-width: 100%; }
-#trainingTools details { margin-left: auto; }
-#trainingTools summary, .opFilters summary { cursor:pointer; color:var(--soft); font-size:13px; }
-#trainingTools details[open] summary, .opFilters[open] summary { margin-bottom: 8px; color:var(--mint); }
+.opFilters select { padding: 5px 9px; font-size: 13px; max-width: 100%; }
+.opFilters summary { cursor:pointer; color:var(--soft); font-size:13px; }
+.opFilters[open] summary { margin-bottom: 8px; color:var(--mint); }
 .opFilters { margin: 0 0 12px; }
 #battle small { color:var(--soft); }
