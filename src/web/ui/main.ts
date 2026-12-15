@@ -1,5 +1,8 @@
-import { createApp, reactive } from "vue"
+import { createApp, reactive, h, render } from "vue"
 import Shell from "./Shell.vue"
+
+import StagePage from "./StagePage.vue"
+import type {StageView} from "./stages"
 
 export interface Snapshot {
   mode: string
@@ -41,4 +44,9 @@ export function mount(api: Bridge, initial: Snapshot) {
   const state = reactive(initial)
   createApp(Shell, { api, state }).mount("#shell")
   return (next: Snapshot) => Object.assign(state, next)
+}
+
+// Keep the picker mounted while the async stage details arrive.
+export function stage(root: HTMLElement, view: StageView | null) {
+  render(view ? h(StagePage, {view, key:view.selection+":"+view.english}) : null, root)
 }

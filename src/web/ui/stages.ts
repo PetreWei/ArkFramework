@@ -1,0 +1,60 @@
+export interface Stage {
+  id: string
+  code: string
+  name: string
+  category: string
+  zone?: string
+  area?: string
+  preset?: boolean
+  path: string
+  difficulty: string
+}
+export interface Filters {
+  category: string
+  zone: string
+  variant: string
+  restriction: string
+  scope: string
+  keywords: string
+  followStage: boolean
+}
+export interface StageView {
+  selection: number
+  english: boolean
+  catalog: Stage[]
+  categories: Record<string,string>
+  current: Stage
+  adjacent: (Stage|undefined)[]
+  filters: Filters
+  starred: Set<string>
+  recent: string[]
+  squad: boolean
+  count: number
+  details: null | false | { waves: number; total: number; branchCount: number; enemies: unknown[] }
+  change: (filters: Filters) => void
+  select: (id: string) => void
+  mark: (id: string) => void
+  panel: (squad: boolean) => void
+}
+
+const order = new Intl.Collator("en", {numeric:true})
+export function searchStages(view: StageView, f: Filters) {
+  const query = f.keywords.trim().toLowerCase()
+  const tokens = query.split(/[\s/／]+/).filter(Boolean)
+  const normal = view.english ? "Normal" : "普通"
+  const rank = (s:Stage) => {
+    if (!query) return f.scope === "recent" ? view.recent.indexOf(s.id) : 0
+    const code = s.code.toLowerCase()
+    if (code === query || s.id.toLowerCase() === query) return 0
+    return code.startsWith(query) ? 1 : 2
+  }
+  return view.catalog.filter(s =>
+    (!f.category || f.category === s.category) &&
+    (!f.zone || s.zone === f.zone) &&
+    (!f.variant || s.difficulty === f.variant) &&
+    (!f.restriction || s.preset === (f.restriction === "preset")) &&
+    (!f.scope || (f.scope === "star" ? view.starred.has(s.id) : view.recent.includes(s.id))) &&
+    tokens.every(word => [s.code,s.name,s.id,s.path,s.difficulty].some(x => x?.toLowerCase().includes(word)))
+  ).sort((a,b) => rank(a) - rank(b) || order.compare(a.code,b.code) ||
+    Number(a.difficulty !== normal) - Number(b.difficulty !== normal))
+}

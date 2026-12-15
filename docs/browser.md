@@ -19,7 +19,7 @@
 
 「系统」读取当前运行目录的 workspace.ini 和 logs/ArkFramework.log。可筛选、暂停或导出最近 96 KiB 日志，分享前请检查本机路径等信息。设置和插件命令使用同源、带会话凭证的 POST /api/v1/system。核心通过当前 Windows 会话内按运行目录区分的共享内存提供状态。仅支持核心已识别的 workspace.dll、local_battle.dll 和 damage_meter.dll。浏览器无法指定插件路径。战斗期间界面禁用操作。命令超时时应先检查状态和日志。
 
-构建前安装 Node.js 22.12+ 和 npm。CMake 配置时会在 src/web/ui 安装锁定依赖并运行类型检查与 Vite 构建，首次安装需要访问 npm 仓库或本地缓存。Vue 管理导航和系统页，关卡、编队、实时战斗和记录保留原有 JS。生成的 JS 和 CSS 随 EXE 分发。
+构建前安装 Node.js 22.12+ 和 npm。CMake 配置时会在 src/web/ui 安装锁定依赖并运行类型检查与 Vite 构建，首次安装需要访问 npm 仓库或本地缓存。Vue 管理导航、系统页、关卡筛选和关卡页面布局。地图、敌人、时间轴、编队、实时战斗和记录继续使用原有 JS。生成的 JS 和 CSS 随 EXE 分发。
 
 ### 关卡和编队
 

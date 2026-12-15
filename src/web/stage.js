@@ -27,90 +27,49 @@ async function load(e) {
   if (d?.events.length) selected = 0;
   if (mode === "stage") render();
 }
+let stageCatalog, stageMounted = false;
+function leaveStage() {
+  if (stageMounted) ArkUI.stage($("app"), null);
+  stageMounted = false;
+}
 function stage() {
   const app = $("app");
   if (!current) {
+    leaveStage();
     app.textContent = t("未找到本地资源索引", "Local index unavailable");
     return;
   }
-  app.innerHTML =
-    '<div id="picker"></div><div class="title stageTitle"><div class="stepper"></div><div><div class="stagePath">' +
-    esc(stagePath(current)) +
-    '</div><h1 class="pick"><b>' +
-    esc(current.code) +
-    "</b>" +
-    esc(current.name) +
-    "<small>" +
-    esc(kind(current)) +
-    '</small></h1></div><div class="stats"></div><div id="battle"></div></div>';
-  stagePicker();
-  neighbours(stages, current).forEach((e, index) => {
-    const b = document.createElement("button");
-    b.textContent = index ? "›" : "‹";
-    const label = index ? t("下一关", "Next stage") : t("上一关", "Previous stage");
-    b.setAttribute("aria-label", label);
-    b.title = e ? label + " · " + e.code + " " + e.name : label;
-    b.disabled = !e;
-    if (e) b.onclick = () => selectStage(e);
-    app.querySelector(".stepper").append(b);
-  });
-  if (!d) {
-    app.append(
-      d === null
-        ? t("加载中…", "Loading…")
-        : t(
-            "此关卡详情不可用，请检查本地关卡数据和提供程序。",
-            "Stage detail unavailable. Check local data and provider.",
-          ),
-    );
-    return;
+  if (!stageMounted) app.replaceChildren();
+  if (stageCatalog?.source !== stages || stageCatalog.english !== en) {
+    const catalog = stages.map(s => ({...s, path: stagePath(s), difficulty: kind(s)}));
+    stageCatalog = { source: stages, english: en, catalog,
+      byId: new Map(catalog.map(s => [s.id, s])), originals: new Map(stages.map(s => [s.id,s])) };
   }
-  document.querySelector(".stats").innerHTML = [
-    [t("波次", "Waves"), d.waves],
-    [t("主线声明", "Main spawns"), d.total],
-    [t("分支声明", "Branch spawns"), d.branchCount],
-  ]
-    .map(([a, b]) => "<span>" + a + "<b>" + b + "</b></span>")
-    .join("");
-  app.insertAdjacentHTML(
-    "beforeend",
-    '<div class="layout"><section><div class="head"><h2>' +
-      t("战术地图", "Tactical map") +
-      '</h2><div class="controls"><button id="coords"></button><button id="route"></button><button id="minus">−</button><button id="fit"></button><button id="plus">+</button></div></div><div id="field"></div><div class="legend">' +
-      [
-        ["#ff7565", t("入口", "Entry")],
-        ["#61adff", t("目标点", "Goal")],
-        ["#8899aa", t("高台", "High ground")],
-        ["#ffd071", t("检查点连线", "Checkpoints")],
-      ]
-        .map(([c, n]) => '<span><i style="background:' + c + '"></i>' + n + "</span>")
-        .join("") +
-      '<span id="coord"></span></div></section><section id="side"><div id="switches"></div><div id="enemies"></div><div id="dock"></div></section></div><section id="timeline"></section>',
-  );
-  const toggle = () => {
-    $("enemies").hidden = squadPanel;
-    $("dock").hidden = !squadPanel;
-    $("switches").innerHTML =
-      '<button id="showEnemies">' +
-      t("敌人情报", "Enemies") +
-      " · " +
-      d.enemies.length +
-      '</button><button id="showSquad">' +
-      t("编队", "Squad") +
-      ' <span id="badge">' +
-      team.length +
-      "/12</span></button>";
-    for (const id of ["showEnemies", "showSquad"]) {
-      const squad = id === "showSquad";
-      $(id).setAttribute("aria-pressed", squad === squadPanel);
-      $(id).onclick = () => {
-        squadPanel = squad;
-        toggle();
-      };
-    }
-    if (squadPanel && !$("slots")) roster($("dock"));
-  };
-  toggle();
+  function panel(value) {
+    squadPanel = value;
+    if (value && !$("slots")) roster($("dock"));
+  }
+  ArkUI.stage(app, {
+    selection: serial, english: en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(current.id),
+    categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),
+    adjacent: neighbours(stages, current).map(s => s && stageCatalog.byId.get(s.id)),
+    filters: {category,zone,variant,restriction,scope,keywords,followStage},
+    change(f) { ({category,zone,variant,restriction,scope,keywords,followStage} = f); },
+    starred, recent: recentStages, squad: squadPanel, count: team.length, details: d, panel,
+    mark(id) {
+      if (starred.has(id)) starred.delete(id);
+      else starred.add(id);
+      sessionStorage.starred = JSON.stringify([...starred]);
+    },
+    select(id) {
+      recentStages = [id, ...recentStages.filter(x => x !== id)].slice(0, 24);
+      sessionStorage.recentStages = JSON.stringify(recentStages);
+      load(stageCatalog.originals.get(id));
+    },
+  });
+  stageMounted = true;
+  if (!d) return;
+  panel(squadPanel);
   enemies();
   timeline();
   map();

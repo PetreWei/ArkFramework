@@ -80,6 +80,7 @@ function nav() {
 }
 function render() {
   nav();
+  if (mode !== "stage") leaveStage();
   $("app").hidden = mode === "system";
   if ($("app").hidden) { $("app").replaceChildren(); return; }
   if (!ready) return;
