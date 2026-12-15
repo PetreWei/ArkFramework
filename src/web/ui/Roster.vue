@@ -230,9 +230,9 @@ function readFile() {
 #teamMenu{margin-left:auto;font-size:18px}
 .quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
-.chips button,.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
+.chips button,.chips button[aria-pressed=true],.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
 #role :deep(.classBadge){position:static;background:none;width:24px;height:24px}
-.chips button[aria-pressed=true]{background:#16403e;color:white;border-color:var(--mint)}
+.quickFilters .chips button[aria-pressed=true],#branches button[aria-pressed=true]{border-color:var(--rank,var(--mint));outline:2px solid var(--rank,var(--mint));outline-offset:-2px}
 .quickFilters .reset{font-size:18px}
 #branches{display:flex;gap:4px;margin-top:6px;overflow-x:auto}
 #branches button{min-width:32px;flex:none;padding:0 5px}
@@ -242,11 +242,10 @@ function readFile() {
 #branches button:hover{border-color:var(--mint)}
 .quickFilters button:hover{border-color:var(--mint)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content;gap:8px;margin-top:8px}
-#cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;text-align:left}
+#cards .card{border:1px solid #354653;border-radius:5px;display:flex;flex-direction:column;aspect-ratio:auto;min-width:0;background:#202d38;color:inherit;text-align:left}
 #cards .card .photo{position:relative;width:100%;aspect-ratio:1;background:linear-gradient(155deg,color-mix(in srgb,var(--rank) 44%,#263441),#15202c 82%)}
 #cards .card .photo>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 #cards .operatorName{width:100%;flex:1 0 auto;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.2;padding:5px 6px;border-top:2px solid var(--rank);background:#141e28}
-#cards .card.on .operatorName{background:color-mix(in srgb,var(--rank) 22%,#101923)}
 #cards .card:hover,#slots .slot.filled:hover{border-color:var(--rank)}
 #cards .card:is(.on,:focus-visible),#slots .slot:is(.editing,.over,:focus-visible){
   border-color:var(--rank,var(--mint));outline:2px solid var(--rank,var(--mint));outline-offset:-2px

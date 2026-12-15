@@ -28,6 +28,21 @@ async page=>{
       probe.remove()
       const css=getComputedStyle(node)
       if(css.borderColor!==color || css.outlineColor!==color || css.outlineStyle==="none")throw Error("Missing rarity highlight")
+      const idle=node.cloneNode(true)
+      idle.classList.remove("on","editing","over")
+      idle.setAttribute("aria-pressed","false")
+      idle.style.position="absolute"
+      idle.style.pointerEvents="none"
+      node.after(idle)
+      for(const part of ["", ".operatorName", ".photo", ".facePhoto"]){
+        const source=part?node.querySelector(part):node
+        if(!source)continue
+        const normal=getComputedStyle(part?idle.querySelector(part):idle)
+        const selected=getComputedStyle(source)
+        if(normal.background!==selected.background || (part===".operatorName" && normal.color!==selected.color))
+          throw Error("Selection changed card fill or label "+part)
+      }
+      idle.remove()
       return color
     }))
     if(!colors.length)throw Error("No selected card in "+selector)
