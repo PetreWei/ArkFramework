@@ -65,10 +65,18 @@ async page=>{
   await el("#stageTab").click()
   await page.waitForFunction(()=>document.querySelectorAll(".faces .member").length===12 &&
     [...document.querySelectorAll(".faces .portrait")].every(img=>img.naturalWidth))
-  for(const width of [390,1280,1920]){
-    await page.setViewportSize({width,height:width===1920?1080:720})
+  for(const width of [390,1280,1440,1920]){
+    await page.setViewportSize({width,height:width===1920?1080:width===1440?900:720})
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth ||
-      [...document.querySelectorAll(".faces .member")].some(card=>card.scrollWidth>card.clientWidth+1))
+      [...document.querySelectorAll(".faces .member")].some(card=>{
+        const name=card.querySelector(".caption")
+        const face=card.querySelector(".portrait")
+        return card.scrollWidth>card.clientWidth+1 || card.scrollHeight>card.clientHeight+1 ||
+          name.getBoundingClientRect().top<face.getBoundingClientRect().bottom-1 ||
+          name.getBoundingClientRect().bottom>card.getBoundingClientRect().bottom+1
+      }))
+    if(width===1280)await page.screenshot({path:"build/full720.png"})
+    if(width>=1280 && await el(".faces").evaluate(node=>node.lastElementChild.getBoundingClientRect().bottom>node.getBoundingClientRect().bottom+1))throw Error("Last row below panel at "+width)
     if(overflow)throw Error("Full squad overflow at "+width)
   }
   await page.screenshot({path:"build/stage-full.png"})

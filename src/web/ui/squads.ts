@@ -1,4 +1,3 @@
-import {internalOrder} from "./roster"
 import type {SquadInfo} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
@@ -147,8 +146,8 @@ export function roster() {
     presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, canSave: !!catalog.current && !!squad.team.length && squad.team.every(id => catalog.training[id]),
     canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     builds:squad.builds,
-    sortTeam() {
-      squad.team=[...squad.team].sort(internalOrder)
+    sortTeam(compare) {
+      squad.team=[...squad.team].sort(compare)
       squad.chosen=-1
       save()
       roster()

@@ -8,7 +8,7 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 2. Open Search with Ctrl+K or Command+K. Search by code, name or ID. Enter opens the strongest match. Filter by bookmarks, recent selections, difficulty and preset restrictions.
 3. Zoom with the wheel or buttons, pan the enlarged map and click to pin a tile. Toggle coordinates and the route independently. Route lines join checkpoints and may differ from actual movement.
 4. Select an enemy to filter the timeline. Select again to clear. Times are relative to wave and fragment starts. Orange events are conditional. Branches and triggers can change the actual schedule. Switch between Squad, Enemies and Timeline above the right panel. Arrow keys, Home and End also switch tabs. The active panel and map selection stay independent.
-5. The selected skill appears beside each name below the portrait. Select a portrait or Edit squad to open Squad. Filter by name, code, ID, class or rarity. Expand More filters for branch, position and faction. The library defaults to numeric internal ID order. Sorting it by rarity, name, class or membership leaves the lineup alone. Use Internal ID in the squad header to reorder the actual team.
+5. The selected skill appears beside each name below the portrait. Select a portrait or Edit squad to open Squad. Filter by name, code, ID, class or rarity. Expand More filters for branch, position and faction. The library defaults to newest first using the [PRTS operator list](https://prts.wiki/w/%E5%B9%B2%E5%91%98%E4%B8%80%E8%A7%88) CN release order across languages. Unranked operators follow in numeric ID order in both directions. Click an active class or rarity again to clear it. Library sorting preserves the lineup. Use Release date or Internal ID in the squad header to reorder the actual team.
 6. Click a card to toggle membership or drag it onto a slot. Drag members to reorder. Select one to configure training. New operators start at maximum promotion, level and potential with the last unlocked skill and first eligible module at their highest ranks. Saved builds keep their settings.
 7. With a compatible provider, Save squad stores stage, order and builds. Expand squad management for names, tags, notes, favorites and saving a copy. Use Load to switch squads or New slot to append a copy without overwriting the selected slot. The companion store allows 256 slots. JSON export and import also work offline.
 
@@ -109,3 +109,7 @@ python tests/web_host.py build/web/web_host_tests.exe .tools/live-workspace
 ```
 
 Use an isolated directory. The test process receives a temporary service URL and measures startup and repeated requests.
+
+## Refreshing release order
+
+Save the PRTS operator list HTML with its filter data, then run `python tools/build_release_order.py path/to/list.html` and rebuild. Only operator IDs in release order are bundled. The workbench needs no wiki connection.

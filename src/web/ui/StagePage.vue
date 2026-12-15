@@ -34,7 +34,7 @@ function navigate(e:KeyboardEvent) {
 }
 const ui=tactics(view.selection)
 const map=ref<InstanceType<typeof TacticalMap>>()
-const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,true)}}
+const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,false)}}
 </script>
 <template>
   <StagePicker :view="view"/>
@@ -104,14 +104,17 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .paneTabs small{font:12px Consolas,monospace}
 .intelPanel section{border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
 .squadHead,.counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
-.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;padding:0 16px 16px}
-.faces.full{grid-template-columns:repeat(4,minmax(0,1fr))}
+.faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;padding:0 16px 16px}
+.faces.full{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .faces button{min-width:0;padding:0;overflow:hidden;white-space:normal;background:#22303e;border:1px solid #364754;border-radius:6px}
 .faces .member{display:flex;flex-direction:column}
-.portrait{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;background:linear-gradient(135deg,#344755,#141c26)}
-.faces:not(.full) .portrait{aspect-ratio:4/5}
-.caption{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#111b25;border-top:2px solid #3a5364;padding:7px 8px;flex:1;text-align:left;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.portrait{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;flex:none;background:linear-gradient(135deg,#344755,#141c26)}
+.faces.full .portrait{height:clamp(72px,calc((100cqh - 16px) / 3 - 48px),160px)}
+.faces.full .caption{font-size:12px;gap:4px;padding:4px 6px;min-height:40px}
+.faces.full .caption :deep(.skillBadge){width:26px}
+.caption{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#111b25;border-top:2px solid #3a5364;padding:7px 8px;flex:1 0 auto;text-align:left;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .caption :deep(.skillBadge){position:relative;inset:auto;flex:none;width:clamp(30px,2.5vw,42px)}
+.faces.full .add{min-height:88px}
 .faces .add{display:grid;align-content:center;gap:6px;border:1px dashed #425668;background:#111b24;color:var(--soft);min-height:120px}
 .faces .add:only-child{grid-column:1/-1}
 .add span{font-size:28px}

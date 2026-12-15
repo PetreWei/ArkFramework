@@ -8,7 +8,7 @@ async page => {
   const paths = []
   let resume
   const hold = new Promise(resolve => { resume = resolve })
-  const pattern = "**/api/v1/images/char_*"
+  const pattern = "**/api/v1/avatars/char_*"
   const delay = async route => {
     paths.push(new URL(route.request().url()).pathname.split("/").pop())
     await hold

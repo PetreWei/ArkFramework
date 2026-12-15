@@ -1,3 +1,4 @@
+import {releaseOrder} from "./releaseOrder"
 import type {SquadInfo} from "./metrics"
 import { reactive, shallowRef } from "vue"
 
@@ -32,7 +33,7 @@ interface Roster {
   canRedo:boolean
   canUndo:boolean
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
-  sortTeam:()=>void
+  sortTeam:(compare:(a:string,b:string)=>number)=>void
   builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
@@ -57,3 +58,11 @@ export {t} from "./i18n"
 export const nameOf = (id:string) => roster.value.ops.find(o=>o.id===id)?.name || id
 
 export const internalOrder=(a:string,b:string)=>a.localeCompare(b,"en",{numeric:true})
+
+const ranks = new Map(releaseOrder.map((id,i)=>[id,i]))
+export function byRelease(a:string,b:string,oldest=false) {
+  const left=ranks.get(a), right=ranks.get(b)
+  if(left===undefined || right===undefined)
+    return left===right ? internalOrder(a,b) : left===undefined ? 1 : -1
+  return oldest ? right-left : left-right
+}
