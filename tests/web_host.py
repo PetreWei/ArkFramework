@@ -133,6 +133,9 @@ def run(exe, root, real, offline=False):
         request("/api/v1/status", 405, auth, "POST")
         request("/api/v1/avatars/unknown", 404)
         if not real:
+            icon, _ = request("/api/v1/images/branch_charger")
+            assert icon.startswith(b"\x89PNG")
+            request("/api/v1/images/branch_unknown", 404)
             icon, _ = request("/api/v1/images/class_pioneer")
             assert icon.startswith(b"\x89PNG")
             request("/api/v1/images/class_unknown", 404)
@@ -266,6 +269,9 @@ def fixture(root):
     images = root/"ArknightsGameResource/avatar"
     images.mkdir(parents=True)
     (images/"char_test.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x"*16)
+    branches = root/"data/branch-icons"
+    branches.mkdir()
+    (branches/"charger.png").write_bytes((images/"char_test.png").read_bytes())
     classes = root/"data/class-icons"
     classes.mkdir()
     (classes/"pioneer.png").write_bytes((images/"char_test.png").read_bytes())

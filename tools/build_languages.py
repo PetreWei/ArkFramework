@@ -76,6 +76,8 @@ def main():
     characters = table(cn, "character_table")
     skills = table(cn, "skill_table")
     characters.update(table(cn, "char_patch_table")["patchChars"])
+    branch_ids = {key: op["subProfessionId"] for key, op in characters.items()
+                  if key.startswith("char_") and op.get("subProfessionId")}
     icons = {}
     skill_ids = {}
     for key, op in characters.items():
@@ -88,6 +90,7 @@ def main():
         aliases = names(characters, "appellation") if locale == "en" else {}
         aliases.update(SUPPLEMENT.get(locale, {}))
         data = build(args.source / region / "gamedata/excel", filters, icons, aliases, skill_ids)
+        data["branchIds"] = branch_ids
         # https://arknights.wiki.gg/wiki/Operation/Annihilation
         # Korean Annihilation rotation list on Namu Wiki.
         if locale == "en":

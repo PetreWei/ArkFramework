@@ -26,16 +26,28 @@ const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,false) }
 }
-const keys = ["branch","position","factions"] as const
-const titles = computed(()=>({branch:t("全部分支","All branches"),position:t("部署位置","Position"),factions:t("全部阵营","All factions")}))
+const keys = ["position","factions"] as const
+const titles = computed(()=>({position:t("部署位置","Position"),factions:t("全部阵营","All factions")}))
 const labels = computed<Record<string,string>>(()=>({MELEE:t("近战","Melee"),RANGED:t("远程","Ranged"),ALL:t("不限","Any tile")}))
 const pool = computed(()=>r.value.ops.filter(o=>!f.role || o.category===f.role))
+const branches=computed(()=>{
+  const items=new Map<string,string>()
+  if(f.role)for(const op of pool.value){
+    const data=r.value.training[op.id]
+    if(data?.branch)items.set(data.branchId || data.branch,data.branch)
+  }
+  return [...items].sort((a,b)=>collator.value.compare(a[1],b[1]))
+})
+const vBranch:ObjectDirective<HTMLImageElement,string>={
+  mounted(el,{value}) { r.value.image(el,"branch_"+value,true) }
+}
 const options = computed(()=>keys.map(key=>{
   const all = pool.value.flatMap(o=>r.value.training[o.id]?.[key] || [])
   return {key, choices:[...new Set(all)].sort((a,b)=>collator.value.compare(a,b))}
 }))
 const filterCount = computed(()=>keys.filter(k=>f[k]).length)
 watch(()=>f.role,()=>{
+  f.branch=""
   for (const {key,choices} of options.value) if (!choices.includes(f[key])) f[key]=""
 })
 function reset() { Object.assign(f,{query:"",role:"",stars:"",branch:"",position:"",factions:"",page:0}) }
@@ -180,6 +192,13 @@ function readFile() {
   </div>
   <button class="reset" :aria-label="t('重置筛选','Reset filters')" :title="t('重置筛选','Reset filters')" @click="reset">↺</button>
   </div>
+  <div v-if="branches.length" id="branches" class="chips" role="group" :aria-label="t('分支','Branch')">
+    <button v-for="[key,name] in branches" :key="key" :title="name" :aria-label="name"
+      :aria-pressed="f.branch===key" @click="f.branch=f.branch===key?'':key">
+      <img v-if="/^[a-z]+$/.test(key)" v-branch="key" alt="" draggable="false" @load="($event.target as HTMLImageElement).classList.add('ready')">
+      <span>{{ name }}</span>
+    </button>
+  </div>
   <details v-if="options.some(x=>x.choices.length)" class="opFilters" :open="!!filterCount">
     <summary>{{ t("更多筛选","More filters") }}{{ filterCount?" · "+filterCount:"" }}</summary>
     <div>
@@ -236,6 +255,11 @@ function readFile() {
 #role :deep(.classBadge){position:static;background:none;width:24px;height:24px}
 .chips button[aria-pressed=true]{background:#16403e;color:white;border-color:var(--mint)}
 .quickFilters .reset{font-size:18px}
+#branches{display:flex;gap:4px;margin-top:6px;overflow-x:auto}
+#branches button{min-width:32px;flex:none;padding:0 5px}
+#branches img{width:24px;height:24px;object-fit:contain}
+#branches img:not(.ready),#branches img.ready+span{display:none}
+#branches button:hover{border-color:var(--mint)}
 .quickFilters button:hover{border-color:var(--mint)}
 .squadGrid .opFilters{margin:4px 0 0;min-height:26px}
 .opFilters summary,.opFilters>div{pointer-events:auto;width:fit-content}

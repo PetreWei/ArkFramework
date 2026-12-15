@@ -297,13 +297,15 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         resources = resources.parent_path();
     }
-    server.Get(R"(/api/v1/images/(class_[a-z]+|module_[a-z0-9]+-[a-z0-9]+|enemy_[a-zA-Z0-9_]+|char_[a-zA-Z0-9_]+|skill_icon_[a-zA-Z0-9_]+(?:\[[0-9]+\])?))",
+    server.Get(R"(/api/v1/images/(branch_[a-z]+|class_[a-z]+|module_[a-z0-9]+-[a-z0-9]+|enemy_[a-zA-Z0-9_]+|char_[a-zA-Z0-9_]+|skill_icon_[a-zA-Z0-9_]+(?:\[[0-9]+\])?))",
                [&](const Request& r, Response& s) {
         const auto id = r.matches[1].str();
         const bool module_icon = id.starts_with("module_");
         const bool class_icon = id.starts_with("class_");
-        if (!module_icon && !class_icon && resources.filename() != "ArknightsGameResource") { s.status = 404; return; }
-        auto file = class_icon ? index.parent_path() / "class-icons" / (id.substr(6) + ".png")
+        const bool branch_icon = id.starts_with("branch_");
+        if (!module_icon && !class_icon && !branch_icon && resources.filename() != "ArknightsGameResource") { s.status = 404; return; }
+        auto file = branch_icon ? index.parent_path() / "branch-icons" / (id.substr(7) + ".png")
+                  : class_icon ? index.parent_path() / "class-icons" / (id.substr(6) + ".png")
                   : module_icon ? index.parent_path() / "module-icons" / (id.substr(7) + ".png")
                   : id.starts_with("skill_icon_") ? resources / "skill" / (id + ".png")
                   : id.starts_with("enemy_") ? resources / "enemy" / (id + ".png")

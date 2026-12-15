@@ -18,7 +18,7 @@ export function neighbours(list:Stage[], active:Stage) {
 }
 
 export function matchMeta(op:Training, filters:{branch:string;position:string;factions:string}) {
-  return (!filters.branch || op?.branch === filters.branch) &&
+  return (!filters.branch || (op?.branchId || op?.branch) === filters.branch) &&
     (!filters.position || op?.position === filters.position) &&
     (!filters.factions || !!op?.factions?.includes(filters.factions));
 }

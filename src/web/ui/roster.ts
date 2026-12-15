@@ -9,6 +9,7 @@ export interface Training {
   skills:{name?:string;icon?:string;gate:Gate; ranks:Gate[]}[]
   modules:{id:string; name:string; code:string; gate:Gate; max:number}[]
   branch?:string
+  branchId?:string
   position?:string
   factions?:string[]
 }
