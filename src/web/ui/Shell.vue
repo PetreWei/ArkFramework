@@ -11,6 +11,8 @@ import type { Bridge, Snapshot } from "./main"
 const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
 import {t,languages} from "./i18n"
 import {preferences} from "./stores"
+import {connectionNotice} from "./rules"
+const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state) : "")
 const tabs = computed(() => [
   ["stage",t("关卡","Stages")], ["team",t("编队","Squad")],
   ...(state.details ? [["live",t("实时战斗","Live")], ["history",t("战斗记录","History")]] : []),
@@ -33,7 +35,10 @@ const status = computed(() => ({
         :aria-current="state.mode===key?'page':undefined" @click="api.navigate(key)">{{ label }}</button>
     </nav>
     <div class="tools">
-      <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
+      <div class="connection" role="status">
+        <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
+        <span v-if="notice" id="connectionNotice">{{ notice }}</span>
+      </div>
       <select id="lang" :aria-label="t('语言','Language')" :value="preferences.locale" @change="api.language(($event.target as HTMLSelectElement).value)">
         <option v-for="(label,key) in languages" :key="key" :value="key" :lang="key">{{ label }}</option>
       </select>
@@ -75,5 +80,25 @@ const status = computed(() => ({
 </template>
 
 <style scoped>
+.connection{display:grid;justify-items:end;gap:1px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
+#connectionNotice{color:#ffca74}
+@media(max-width:1250px){
+  header .wrap{gap:14px;flex-wrap:nowrap}
+  nav{gap:4px}
+  nav button{padding-inline:8px}
+  .tools{gap:7px}
+}
+@media(max-width:960px){
+  header .wrap{flex-wrap:wrap;height:auto;min-height:68px;padding-top:9px;gap:8px}
+  nav{order:3;width:100%;height:40px;justify-content:space-between}
+}
+@media(max-width:600px){
+  .tools{display:contents}
+  #lang{margin-left:auto;min-width:0;max-width:110px}
+  .connection{order:2;max-width:none;width:100%;display:flex;justify-content:space-between;gap:8px}
+  #status{white-space:nowrap}
+  header strong{font-size:16px;gap:4px}
+  nav button{font-size:13px;padding-inline:4px}
+}
 .draft-warning { padding-block: 10px; color: #ffca74; }
 </style>

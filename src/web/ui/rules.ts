@@ -124,12 +124,18 @@ export function canReturn(status:RuntimeSnapshot|null) {
   return phase === "queued" || (!!status?.owned && (phase === "starting" || phase === "active"));
 }
 
+export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null) {
+  if(status?.suspended)return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore")
+  if(!status?.connected)return t("等待插件连接", "Connecting to plugin")
+  return ""
+}
+
 export function launchBlock() {
   if (session.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
   if (session.sending) return t("请求处理中", "Request pending");
   switch (runtimePhase(session.live)) {
-    case "offline": return t("等待插件连接", "Connecting to plugin");
-    case "suspended": return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
+    case "offline":
+    case "suspended": return connectionNotice(session.live);
     case "failed":
     case "waiting": return t("请先返回游戏主页", "Return to the game home screen");
     case "ready": break;
