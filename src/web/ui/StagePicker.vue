@@ -131,17 +131,19 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
   </section>
   <section class="stage">
   <div class="head operationBar">
-    <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!expanded)">
-      <span aria-hidden="true">{{ expanded?'›':'‹' }}</span> {{ expanded?t("关闭","Close"):t("选择","Select") }}
-    </button>
-    <label class="quickStage" :title="view.current.difficulty">
-      {{ code(view.current) }}<small v-if="view.current.difficulty!==t('普通','Normal')">{{ view.current.difficulty }}</small> ▾
-      <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
-        <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
-      </select>
-    </label>
-    <BattleControls/>
+    <div class="quickControls">
+      <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!expanded)">
+        <span aria-hidden="true">{{ expanded?'›':'‹' }}</span> {{ expanded?t("关闭","Close"):t("选择","Select") }}
+      </button>
+      <label class="quickStage" :title="view.current.difficulty">
+        {{ code(view.current) }}<small v-if="view.current.difficulty!==t('普通','Normal')">{{ view.current.difficulty }}</small> ▾
+        <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
+          <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
+        </select>
+      </label>
+    </div>
     <h2>{{ t("关卡","Stage") }}</h2>
+    <BattleControls/>
   </div>
   <slot/>
   </section>
@@ -151,9 +153,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .stage{grid-area:stage}
 #stageCatalog{grid-area:catalog}
 #stageCatalog .head{flex:none;flex-wrap:nowrap}
-.stage .operationBar{justify-content:flex-start}
-.stage .operationBar h2{margin:0;flex-direction:row-reverse}
-.quickStage{margin-right:auto;position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
+.quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #search{flex:1;min-width:70px;max-width:550px}
@@ -170,5 +170,6 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .result button+button{width:38px;flex:none}
 .result b{display:inline-block;min-width:75px;color:var(--mint)}
 .result small{margin-left:8px}
+@media(max-width:960px){.quickStage{padding-inline:5px;font-size:13px}}
 @media(max-width:670px){.browser{flex-direction:column}.browser>div,#areas{width:100%;height:22%}.head{flex-wrap:nowrap}}
 </style>

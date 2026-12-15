@@ -10,17 +10,16 @@ async page=>{
   await el("#cards .card").first().waitFor()
   for(let i=0;i<12;i++)await el("#cards .card").nth(i).dblclick()
   await page.waitForFunction(()=>document.querySelectorAll("#slots .filled").length===12 && !document.querySelector("#newSlot").disabled)
-  const checkHeaders=async()=>{
-    const gaps=await page.evaluate(()=>{
-      const titles=[...document.querySelectorAll(".operationBar h2")]
-      const size=getComputedStyle(titles[0]).fontSize
-      if(parseFloat(size)<=16 || titles.some(title=>getComputedStyle(title).fontSize!==size ||
-        getComputedStyle(title,"::before").transform!=="none"))throw Error("Asymmetric operation titles")
-      const box=s=>document.querySelector(s).getBoundingClientRect()
-      return [box("#sortTeam").left-box(".lineup h2").right,box(".stage h2").left-box("#launch").right]
-    })
-    check(gaps.every(g=>g>=0 && g<=10),"Header action gaps "+gaps)
-  }
+  const checkHeaders=()=>page.evaluate(()=>{
+    for(const bar of document.querySelectorAll(".operationBar")){
+      const title=bar.querySelector("h2")
+      const style=getComputedStyle(title)
+      const box=title.getBoundingClientRect(),panel=bar.getBoundingClientRect()
+      const offset=(box.left+box.right-panel.left-panel.right)/2
+      if(style.fontSize!=="16px" || style.fontWeight!=="700" || getComputedStyle(title,"::before").content!=="none" ||
+        Math.abs(offset)>1)throw Error(title.innerText+" heading offset "+offset+" at "+innerWidth)
+    }
+  })
   const layout=async selectors=>{
     await checkHeaders()
     const [a,b,c,d]=await page.evaluate(list=>list.map(s=>{
