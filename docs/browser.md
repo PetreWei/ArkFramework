@@ -17,10 +17,11 @@ On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service.
 The header switches interface and catalog labels together. Choose Simplified Chinese, Traditional Chinese, English, Japanese or Korean. The choice persists in `config/workspace.ini`. Generate local data packs with Python 3.9+.
 
 ```powershell
+python -m pip install opencc-python-reimplemented==0.1.7
 python tools/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
 ```
 
-Use the `i18n` folder beside the installed `resource-index.tsv`. The packs also link skill slots to icons under the local `ArknightsGameResource/skill` directory. Missing images use numbered badges. Keep the five files local. Refresh after updates. Missing regional labels can fall back to English or identifiers. Names and notes entered by users stay unchanged.
+Use the `i18n` folder beside the installed `resource-index.tsv`. The packs also link skill slots to icons under the local `ArknightsGameResource/skill` directory. Missing images use numbered badges. Keep the five files local. Refresh after updates. The generator uses OpenCC (s2tw) to fill missing Traditional Chinese names from the CN tables. English, Japanese and Korean packs can fall back to English or identifiers. Names and notes entered by users stay unchanged.
 
 ## Offline catalog
 

@@ -27,6 +27,12 @@ async page=>{
     await page.waitForFunction(()=>document.querySelector(".originalBadge")?.naturalWidth>0)
     if(!await field.isDisabled() || await field.inputValue()!=="" || await el("#edit-moduleLevel").count())throw Error("Placeholder became equipment")
     labels[lang]=await label.textContent()
+    if(lang==="zh-TW"){
+      if(labels[lang]!=="ORIGINAL · 莫菲絲證章" || await el("#edit-id option:checked").textContent()!=="莫菲絲")
+        throw Error("Traditional operator or badge name missing")
+      const names=await el("#edit-skill option").allTextContents()
+      if(!names[1].includes("鬧鐘靜悄悄") || !names[2].includes("美夢無盡時"))throw Error("Traditional skill names missing")
+    }
   }
   if(labels.en!=="Original · Morpheus's Badge" || labels["zh-CN"]!=="ORIGINAL · 莫菲丝证章")throw Error(JSON.stringify(labels))
   await el("#training").screenshot({path:"build/badge.png"})
@@ -38,5 +44,8 @@ async page=>{
   await el("#edit-id").selectOption(id)
   await field.selectOption("uniequip_002_morphs")
   if(await el(".originalBadge").count() || !await el("#edit-moduleLevel").count())throw Error("Dedicated module unavailable")
+  await el("#lang").selectOption("zh-TW")
+  await page.waitForFunction(()=>document.querySelector("#edit-module option:checked")?.textContent.includes("低語時光"))
+  await el("#training").screenshot({path:"build/traditional.png"})
   return labels
 }

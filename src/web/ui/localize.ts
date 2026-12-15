@@ -26,13 +26,14 @@ async function pack(code:string):Promise<Labels> {
 function label(group:keyof Labels,id:string,original:string,fallback=id) {
   if(preferences.locale==="zh-CN")return original || selected[group]?.[id] || fallback
   const local=selected[group]?.[id]
+  if(preferences.locale==="zh-TW")return local || original || fallback
   return (preferences.locale==="en"?safe(local):local) || safe(en[group]?.[id]) || safe(original) || safe(fallback) || "—"
 }
 export async function localize(code:string,persist=false) {
   if(!Object.hasOwn(languages,code))code="zh-CN"
   const ticket=++generation
   source??={ops:catalog.ops,training:catalog.training,stages:catalog.stages}
-  const [local,english]=await Promise.all([pack(code),code==="en"||code==="zh-CN"?{}:pack("en")])
+  const [local,english]=await Promise.all([pack(code),code==="ja"||code==="ko"?pack("en"):{}])
   if(ticket!==generation)return
   selected=local
   en=code==="en"?local:english

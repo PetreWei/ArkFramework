@@ -1,7 +1,10 @@
 """Generate compact workbench labels from a local ArknightsGameData-i18n checkout."""
 import argparse
 import json
+import re
 from pathlib import Path
+
+from opencc import OpenCC
 
 
 # Only fill absent regional entries. The official tables always take precedence.
@@ -28,6 +31,7 @@ def names(rows, key="name"):
 
 def build(root, cn, icons, aliases, skill_ids):
     characters = table(root, "character_table")
+    characters.update(table(root, "char_patch_table")["patchChars"])
     skills = table(root, "skill_table")
     skill_names = {key: skills[sid]["levels"][0]["name"] for key, sid in skill_ids.items()
                    if skills.get(sid, {}).get("levels") and skills[sid]["levels"][0].get("name")}
@@ -64,6 +68,19 @@ def build(root, cn, icons, aliases, skill_ids):
     }
 
 
+def complete_traditional(tw, cn):
+    """Use Taiwan spellings for missing names without changing IDs or asset paths."""
+    convert = OpenCC("s2tw").convert
+    han = re.compile(r"[\u3400-\u9fff]")
+    for group in ("ops", "skills", "modules", "enemies", "stages", "codes", "areas", "filters"):
+        for key, source in cn[group].items():
+            if not source.strip():
+                continue
+            current = tw[group].get(key, "").strip()
+            if not current or (han.search(source) and not han.search(current)):
+                tw[group][key] = convert(source)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -91,6 +108,10 @@ def main():
         aliases.update(SUPPLEMENT.get(locale, {}))
         data = build(args.source / region / "gamedata/excel", filters, icons, aliases, skill_ids)
         data["branchIds"] = branch_ids
+        if locale == "zh-CN":
+            simplified = data
+        elif locale == "zh-TW":
+            complete_traditional(data, simplified)
         # https://arknights.wiki.gg/wiki/Operation/Annihilation
         # Korean Annihilation rotation list on Namu Wiki.
         if locale == "en":
