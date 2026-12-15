@@ -1,3 +1,4 @@
+import type {WorkspaceInfo} from "./contract"
 import type {Member, Training, Operator} from "./roster"
 import type {Stage} from "./stages"
 import type {Intel} from "./intel"
@@ -34,12 +35,6 @@ export function squadState() {
     presets:[] as (RecordEntry["squad"]|null)[], slotIndex:0, savingSlot:false, storageIssue:false,
     undoTraining:null as Member[]|null, draftIssue:"",
   }
-}
-
-export interface WorkspaceInfo {
-  catalog:boolean
-  details:boolean
-  workspaceVersion:number
 }
 
 export function sessionState() {

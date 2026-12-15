@@ -16,6 +16,7 @@ const tabs = computed(() => [
 ])
 const status = computed(() => ({
   expired:t("会话已过期，请从 EXE 重新打开","Session expired · Reopen from EXE"),
+  invalid:t("目录数据异常，请检查索引后重启工作台","Invalid catalog · Check the index and restart"),
   incompatible:t("版本不兼容，请更新工作台","Incompatible workspace version"),
   online:t("本地在线","Local online"), loading:t("正在连接","Connecting"),
   off:t("服务已断开","Disconnected"), changed:t("索引已更新，请重启服务","Index changed · Restart"),

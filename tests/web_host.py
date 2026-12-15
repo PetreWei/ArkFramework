@@ -4,6 +4,7 @@ import ctypes as ct
 import http.client
 import json
 import statistics
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -141,7 +142,13 @@ def run(exe, root, real, offline=False):
         rows, headers = request("/api/v1/stages")
         assert len(json.loads(rows)) == status["stages"]
         request("/api/v1/stages", 304, dict(auth, **{"If-None-Match": headers["ETag"]}))
-        assert len(read("operators")) == status["operators"]
+        operators = read("operators")
+        assert len(operators) == status["operators"]
+        # Run the shipped TypeScript decoder against actual host replies, including optional providers.
+        node = shutil.which("node")
+        if node:
+            subprocess.run([node, "--experimental-strip-types", Path(__file__).with_name("web_contract.mjs")],
+                           input=json.dumps([status, json.loads(rows), operators]).encode(), check=True, timeout=10)
         avatar = "char_286_cast3" if real else "char_test"
         png, h = request("/api/v1/avatars/" + avatar)
         assert h["Content-Type"] == "image/png" and png.startswith(b"\x89PNG")

@@ -24,5 +24,22 @@ async page => {
       await page.locator("#status").filter({hasText:"本地在线"}).waitFor()
     }
   }
+  for (const [patch, message] of [[{workspaceVersion:999}, "版本不兼容"], [{stages:-1}, "目录数据异常"]]) {
+    const pattern = "**/api/v1/status"
+    const corrupt = async route => {
+      const response = await route.fetch()
+      await route.fulfill({response, json:{...await response.json(), ...patch}})
+    }
+    await page.route(pattern, corrupt)
+    try {
+      await page.reload()
+      await page.locator("#status").filter({hasText:message}).waitFor()
+      checks.push(message)
+    } finally {
+      await page.unroute(pattern, corrupt)
+      await page.reload()
+      await page.locator("#status").filter({hasText:"本地在线"}).waitFor()
+    }
+  }
   return checks
 }

@@ -2,6 +2,24 @@ import assert from "node:assert/strict"
 import {visiblePoll} from "../src/web/ui/polling.ts"
 import {stageCache} from "../src/web/ui/stageCache.ts"
 
+import {parseIndex, apiVersion, workspaceVersion} from "../src/web/ui/contract.ts"
+
+const info = {version:apiVersion, workspaceVersion, loaded:true, catalog:true, details:false, stages:1, operators:1}
+const entry = {id:"main", code:"0-1", category:"MAIN", name:"Test", rarity:0}
+const op = {...entry, id:"char_a", rarity:5}
+const index = parseIndex(info, [entry], [op])
+assert.equal(index.stages[0].id, entry.id)
+assert.equal(index.ops[0].rarity, 5)
+assert.equal(parseIndex({...info, version:99}, [], []), "incompatible")
+assert.equal(parseIndex({...info, workspaceVersion:99}, [], []), "incompatible")
+for (const bad of [null, {}, {...info, catalog:"yes"}, {...info, stages:0}, {...info, loaded:false},
+                   {...info, catalog:false, details:true}]) {
+  assert.equal(parseIndex(bad, [entry], [op]), "invalid")
+}
+assert.equal(parseIndex({...info, stages:2}, [entry,entry], [op]), "invalid")
+assert.equal(parseIndex(info, [entry], [{...op, id:null}]), "invalid")
+assert.equal(parseIndex({...info, loaded:false, stages:0, operators:0, catalog:false}, [], []).ops.length, 0)
+
 const calls = []
 const details = stageCache(async id => {
   calls.push(id)

@@ -1,5 +1,5 @@
 import {workspace as ws, flash} from "./main"
-import {api, headers, expired} from "./api"
+import {api, apiBase, headers, expired} from "./api"
 import {t} from "./i18n"
 import {valid, lookup} from "./rules"
 import {defaults, checked} from "./rules"
@@ -67,7 +67,7 @@ export async function writeDraft() {
     while (pendingDraft) {
       const body = pendingDraft;
       pendingDraft = null;
-      const response = await fetch("/api/v1/draft", {
+      const response = await fetch(apiBase + "draft", {
         method:"POST", headers:{...headers, "Content-Type":"application/json", "If-Match":draftTag!},
         body, keepalive:true, signal:AbortSignal.timeout(5000),
       });

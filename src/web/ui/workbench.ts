@@ -2,6 +2,7 @@ import {workspace as ws, flash} from "./main"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
 import {api, json, changeSystem, expired} from "./api"
+import {parseIndex} from "./contract"
 import {restoreEditor, restoreLiveTeam} from "./startup"
 import {roster} from "./squads"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
@@ -62,11 +63,15 @@ export async function start() {
     const prefs = await json("system");
     ws.en = !!prefs.english;
     document.body.classList.toggle("compact", !!prefs.compact);
-    [ws.info, ws.stages, ws.ops] = await Promise.all(["status", "stages", "operators"].map(json));
-    if (ws.info?.workspaceVersion !== 4) {
-      ws.connection = "incompatible";
+    const [status, stages, operators] = await Promise.all([json("status"), json("stages"), json("operators")]);
+    const index = parseIndex(status, stages, operators);
+    if (typeof index === "string") {
+      ws.connection = index;
       return;
     }
+    ws.info = index.info;
+    ws.stages = index.stages;
+    ws.ops = index.ops;
     await restoreEditor(ws.info);
     await readDraft();
     if (ws.info.details) {
