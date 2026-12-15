@@ -15,6 +15,7 @@ export interface Snapshot {
 }
 export interface Settings {
   pid: number
+  launcher: number
   native: number
   tray: number
   headless: number

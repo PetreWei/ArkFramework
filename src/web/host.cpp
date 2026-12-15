@@ -104,7 +104,10 @@ constexpr auto json = "application/json; charset=utf-8";
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
-                      HANDLE activation, Tray* tray) {
+                      HANDLE activation, Tray* tray, const Launcher& launcher = {}) {
+    auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
+    std::atomic<LauncherState> launcherState{inspect()};
+    auto nextCheck = Clock::now() + 1s;
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -195,7 +198,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Post("/api/v1/battle", battle);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
-        res.set_content(system.describe(trayReady.load()), json);
+        res.set_content(system.describe(trayReady.load(), static_cast<int>(launcherState.load())), json);
     });
     server.Get("/api/v1/logs", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
@@ -338,6 +341,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         while (!code && !stopping) {
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
+            if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
+                launcherState = launcher(action == Tray::StartNative);
+                nextCheck = Clock::now() + 1s;
+            }
             if (action == Tray::Exit || action == Tray::Restart) {
                 code = action == Tray::Restart ? -1 : 0;
                 break;
@@ -367,16 +374,17 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
     return serve_impl(root, open, idleSeconds, nullptr, nullptr);
 }
 
-int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName) {
+int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName,
+                 const Launcher& launcher) {
     // The kernel owns the lifetime. No stale PID file, port or token survives a crash.
     loader::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
     const auto error = GetLastError();
     if (!activation.valid()) return 5;
     if (error == ERROR_ALREADY_EXISTS) return SetEvent(activation.get()) ? 0 : 5;
-    Tray tray;
+    Tray tray(launcher);
     int result;
     do {
-        result = serve_impl(root, open, 60, activation.get(), &tray);
+        result = serve_impl(root, open, 60, activation.get(), &tray, launcher);
     } while (result == -1);
     return result;
 }

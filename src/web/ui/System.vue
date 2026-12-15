@@ -34,6 +34,10 @@ function download() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href),1000)
 }
+const launcherLabel = computed(() => [
+  t("仅 Web","Web only"), t("可启动","Available"), t("已启动或正在启动","Starting or running"),
+  t("核心已连接","Core online"), t("缺少运行文件","Missing files"), t("启动失败","Launch failed"),
+][data.value?.launcher ?? 0])
 const names = computed(() => [t("桌面布局","Desktop layout"),t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
 function pluginLabel(index:number) {
   const plugin = data.value!.plugins[index]
@@ -72,10 +76,15 @@ function manage(index:number, action:number) {
         <dl>
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
+          <div v-if="data"><dt>{{ t("原生加载器","Native launcher") }}</dt><dd>{{ launcherLabel }}</dd></div>
           <div><dt>{{ t("原生核心","Native core") }}</dt><dd>{{ data?.native ? "PID "+data.native : state.connected?t("旧版已连接","Legacy connected"):t("未连接","Offline") }}</dd></div>
           <div v-if="data?.native"><dt>{{ t("当前界面","Active UI") }}</dt><dd>{{ data.headless ? t("仅浏览器","Browser only") : t("原生与浏览器","Native + browser") }}</dd></div>
           <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
         </dl>
+        <p v-if="data && !state.connected && !data.native && [1,5].includes(data.launcher)">
+          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose 启动原生加载器 (Start native launcher).") : t("托盘不可用，可运行 ArkFramework.exe --desktop。","Tray unavailable. Run ArkFramework.exe --desktop.") }}
+        </p>
+        <p v-if="data?.launcher===4">{{ t("请检查完整安装中的核心、引导库、ImGui 和 workspace 插件。","Check the core, bootstrap, ImGui and workspace plugin in the full installation.") }}</p>
         <div class="prefs" v-if="data">
           <label><input type="checkbox" :checked="!!data.browser" :disabled="pending" @change="change('browser=' + (data.browser?0:1))">{{ t("仅使用浏览器界面","Browser UI only") }}</label>
           <small>{{ t("下次启动 8.0 原生核心时生效","Applies when the 8.0 core starts next") }}</small>

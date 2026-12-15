@@ -12,6 +12,7 @@
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
 #include "host.h"
+#include "../runtime_status.h"
 
 namespace {
 using namespace ark::loader;
@@ -113,10 +114,42 @@ bool open_browser(const std::string& url) {
                nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
+constexpr const wchar_t* nativeFiles[] = {L"ArkFramework.dll", L"ArkBootstrap.dll", L"ArkImGui.dll", L"plugins\\workspace.dll"};
+
+// Reuse the existing desktop entry point. No path or arguments come from the browser.
+ark::web::Launcher native_launcher(const fs::path& root) {
+    using State = ark::web::LauncherState;
+    if (root != runtime_directory()) return {};
+    return [root, retryAt = ULONGLONG{}, failed = false](bool start) mutable {
+        try {
+            ark::runtime::Channel channel(root, false);
+            if (channel.fresh()) return State::Connected;
+            ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
+            if (existing.valid() || GetLastError() == ERROR_ACCESS_DENIED ||
+                GetTickCount64() < retryAt) return State::Running;
+            for (auto file : nativeFiles) {
+                if (!fs::is_regular_file(root / file)) return State::Missing;
+            }
+            if (!start) return failed ? State::Failed : State::Ready;
+            if (running_framework_pid()) {
+                notice(L"当前游戏已加载框架，请在 Web 工作台的系统页查看连接状态。", 0);
+                return State::Running;
+            }
+            const auto exe = module_path(nullptr);
+            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), L"--desktop",
+                                              root.c_str(), SW_SHOWNORMAL);
+            failed = reinterpret_cast<INT_PTR>(result) <= 32;
+            if (!failed) retryAt = GetTickCount64() + 5000;
+            return failed ? State::Failed : State::Running;
+        } catch (...) {
+            return State::Failed;
+        }
+    };
+}
+
 int run(bool check) {
     const auto root = runtime_directory();
-    for (auto file :
-         {L"ArkFramework.dll", L"ArkBootstrap.dll", L"ArkImGui.dll", L"plugins\\workspace.dll"}) {
+    for (auto file : nativeFiles) {
         if (!fs::is_regular_file(root / file)) {
             if (check) {
                 return 2;
@@ -191,7 +224,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
                     root = dev / L".tools/live-workspace";
                 }
             }
-            auto result = ark::web::serve_single(root, open_browser);
+            auto result = ark::web::serve_single(root, open_browser,
+                L"Local\\ArkFramework.Web.Activate", native_launcher(root));
             return result ? notice(L"无法启动本地服务或默认浏览器。", result) : 0;
         }
         if (args && !wcscmp(args, L"--check-console")) {

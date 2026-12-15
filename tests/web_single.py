@@ -31,6 +31,11 @@ with tempfile.TemporaryDirectory() as root:
         client.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
         settings = json.loads(client.getresponse().read())
         assert settings["browser"] == 1 and settings["pid"] == owner.pid
+        assert settings["launcher"] == 1
+        client.request("POST", "/api/v1/system", body="launcher=1", headers={
+            "Authorization": "Bearer " + parts.fragment, "Content-Type": "text/plain",
+            "Origin": "http://" + parts.netloc})
+        assert client.getresponse().status == 400
         client.close()
         time.sleep(1.7)
         for _ in range(5):

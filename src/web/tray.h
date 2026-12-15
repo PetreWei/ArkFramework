@@ -1,13 +1,14 @@
 #pragma once
 #include <windows.h>
 #include <shellapi.h>
+#include "host.h"
 
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, Restart, Exit };
+    enum Action { Idle, OpenPage, StartNative, Restart, Exit };
 
-    Tray() {
+    explicit Tray(const Launcher& launcher) : launcher_(launcher) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -46,6 +47,7 @@ public:
     bool installed() const { return installed_; }
 
 private:
+    const Launcher& launcher_;
     NOTIFYICONDATAW icon_{};
     Action action_ = Idle;
     bool installed_ = false;
@@ -71,6 +73,17 @@ private:
                     GetCursorPos(&pos);
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, L"打开工作台");
+                    if (tray->launcher_) {
+                        auto state = tray->launcher_(false);
+                        if (state != LauncherState::Unavailable) {
+                            const bool enabled = state == LauncherState::Ready || state == LauncherState::Failed;
+                            auto label = state == LauncherState::Connected ? L"原生核心已连接" :
+                                         state == LauncherState::Running ? L"原生加载器运行中" :
+                                         state == LauncherState::Missing ? L"原生运行文件不完整" :
+                                         L"启动原生加载器…";
+                            AppendMenuW(menu, MF_STRING | (enabled ? 0 : MF_GRAYED), StartNative, label);
+                        }
+                    }
                     AppendMenuW(menu, MF_STRING, Restart, L"重启 Web 服务");
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(menu, MF_STRING, Exit, L"退出 Web 服务");

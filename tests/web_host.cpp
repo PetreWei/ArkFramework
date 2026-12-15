@@ -12,7 +12,11 @@ int main(int argc, char** argv) {
         return ark::web::serve_single(argv[1], [](const std::string& url) {
             std::cout << url << std::endl;
             return true;
-        }, event.c_str());
+        }, event.c_str(), [](bool start) {
+            // No Web request or activation may dispatch a native launch.
+            if (start) return ark::web::LauncherState::Failed;
+            return ark::web::LauncherState::Ready;
+        });
     }
     return ark::web::serve(
         argv[1],

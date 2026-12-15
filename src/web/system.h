@@ -22,7 +22,7 @@ public:
                                           value == "1" ? L"1" : L"0", config().c_str());
     }
 
-    std::string describe(bool tray) const {
+    std::string describe(bool tray, int launcher = 0) const {
         runtime::Channel channel(root_, false);
         const auto* s = channel.fresh() ? channel.get() : nullptr;
         auto setting = [&](const wchar_t* key) {
@@ -30,6 +30,7 @@ public:
         };
         std::string out = "{\"pid\":" + std::to_string(GetCurrentProcessId()) +
             ",\"tray\":" + std::to_string(tray) +
+            ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"headless\":" + std::to_string(s && s->web) +
             ",\"browser\":" + std::to_string(setting(L"browser")) +
