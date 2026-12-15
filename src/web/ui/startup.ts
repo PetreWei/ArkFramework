@@ -1,3 +1,5 @@
+import {stageSequence} from "./stageSequence"
+import {categories} from "./i18n"
 import {expired, json} from "./api"
 import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
@@ -69,6 +71,32 @@ async function optional(path:string) {
   }
 }
 
+// Attach the same CN release order to every locale, including index-only installs.
+export function orderOperations(stages:Stage[]) {
+  const groups=Object.keys(categories)
+  const ranks=new Map<string,{category:string;order:number}>()
+  for(const [category,ids] of stageSequence)
+    for(const id of ids.split(" ")) ranks.set(id,{category,order:ranks.size})
+  const chapters=new Map(stages.filter(s=>/^main_\d+-/.test(s.id) && s.zone)
+    .map(s=>[Number(s.id.slice(5,7)),s]))
+  const tutorials=new Map<string,Stage>()
+  for(const [category,ids] of stageSequence) {
+    if(category!=="MAIN")continue
+    const chapter=ids.match(/main_(\d+)-/)
+    const main=chapter && chapters.get(Number(chapter[1]))
+    if(main)for(const id of ids.split(" "))if(id.startsWith("tr_"))tutorials.set(id,main)
+  }
+  for(const stage of stages) {
+    const entry=ranks.get(stage.id)
+    const fallback=stage.category==="SUB" ? "MAIN" : stage.category
+    stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : "OTHER")
+    stage.order=groups.indexOf(stage.category)*(ranks.size+1)+(entry?.order ?? ranks.size)
+    const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
+    const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
+    if(main) {stage.zone=main.zone;stage.area=main.area}
+  }
+}
+
 export async function restoreEditor(info:WorkspaceInfo) {
   const [metadata, slots] = await Promise.all([
     info.catalog ? optional("catalog") : null,
@@ -80,6 +108,7 @@ export async function restoreEditor(info:WorkspaceInfo) {
     catalog.training = parsed.training
     catalog.catalogReady = true
   }
+  orderOperations(catalog.stages)
   if (slotList(slots)) squad.presets = slots
   else if (info.details) squad.storageIssue = true
 

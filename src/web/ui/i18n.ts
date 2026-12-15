@@ -21,9 +21,14 @@ export const roles: Record<string,[string,string]> = {
 };
 
 export function kind(e:Stage) {
+  if(e.category==="BOSS_RUSH") {
+    if(e.id.includes("_tm"))return t("定向试炼","Orientation")
+    if(e.id.includes("_ex"))return t("恢宏试炼","Spectacular")
+    if(e.id.includes("_fin"))return t("最终试炼","Ultimate")
+  }
   if(e.variant==="突袭" || e.id.endsWith("#f#"))return t("突袭","Challenge")
-  if(e.variant==="六星" || e.id.endsWith("#s#"))return t("六星","Six-star")
-  if(e.variant==="磨难" || e.id.startsWith("tough_"))return t("磨难","Adverse")
+  if(e.variant==="六星" || /#s#?$/.test(e.id))return t("六星","Six-star")
+  if(e.variant==="磨难" || e.id.startsWith("tough_") || (e.category==="CLIMB_TOWER" && e.id.endsWith("_ex")))return t("磨难","Adverse")
   return t("普通","Normal")
 }
 
@@ -31,11 +36,13 @@ export const categories: Record<string,[string,string]> = {
   MAIN: ["主题曲", "Main Theme"],
   INTERMEZZI: ["插曲", "Intermezzi"],
   SIDE: ["别传", "Side Stories"],
-  VIGNETTE: ["故事集", "Vignettes"],
-  SUB: ["支线", "Side"],
-  ACTIVITY: ["活动关卡", "Events"],
   DAILY: ["资源收集", "Supplies"],
   CAMPAIGN: ["剿灭作战", "Annihilation"],
   CLIMB_TOWER: ["保全派驻", "SSS"],
-  GUIDE: ["教学", "Tutorial"],
+  ROGUELIKE: ["集成战略", "Integrated Strategies"],
+  CRISIS: ["危机合约", "Contingency Contract"],
+  STORY: ["悖论模拟", "Paradox Simulation"],
+  BOSS_RUSH: ["引航者试炼", "Trials for Navigator"],
+  SANDBOX: ["生息演算", "Reclamation Algorithm"],
+  OTHER: ["其他", "Other"],
 };

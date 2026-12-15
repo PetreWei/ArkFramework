@@ -1,5 +1,6 @@
 import type {Intel} from "./intel"
 export interface Stage {
+  order?: number
   id: string
   code: string
   name: string
@@ -57,6 +58,6 @@ export function searchStages(view: StageView, f: Filters) {
     (!f.restriction || s.preset === (f.restriction === "preset")) &&
     (!f.scope || (f.scope === "star" ? view.starred.has(s.id) : view.recent.includes(s.id))) &&
     tokens.every(word => [s.code,s.name,s.id,s.path,s.difficulty].some(x => x?.toLowerCase().includes(word)))
-  ).sort((a,b) => rank(a) - rank(b) || order.compare(a.code,b.code) ||
+  ).sort((a,b) => rank(a) - rank(b) || (a.order??Infinity)-(b.order??Infinity) || order.compare(a.code,b.code) ||
     Number(normal(b)) - Number(normal(a)))
 }

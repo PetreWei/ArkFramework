@@ -5,7 +5,7 @@ import {load} from "./selection"
 import {saveDraft} from "./draft"
 import {roster} from "./squads"
 import {localizedIntel} from "./localize"
-import {neighbours} from "./rules"
+import {byOperation, neighbours} from "./rules"
 import type {Stage} from "./stages"
 
 export function stagePath(s:Stage) {
@@ -16,7 +16,11 @@ let stageCatalog: {source:Stage[]; english:boolean; catalog:Stage[]; byId:Map<st
 export function stage() {
   if (!catalog.current) return ArkUI.stage(null);
   if (stageCatalog?.source !== catalog.stages || stageCatalog.english !== preferences.en) {
-    const entries = catalog.stages.map(s => ({...s, path: stagePath(s), difficulty: kind(s)}));
+    const entries = catalog.stages.map(s => {
+      const trial=s.id.match(/^act(\d+)bossrush_/)
+      const entry=trial ? {...s,area:(s.area || t(...categories.BOSS_RUSH))+" #"+trial[1]} : s
+      return {...entry,path:stagePath(entry),difficulty:kind(s)}
+    }).sort(byOperation);
     stageCatalog = { source: catalog.stages, english: preferences.en, catalog: entries,
       byId: new Map(entries.map(s => [s.id, s])), originals: new Map(catalog.stages.map(s => [s.id,s])) };
   }

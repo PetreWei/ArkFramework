@@ -5,16 +5,16 @@ import type {Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
 
 const stageOrder = new Intl.Collator("en", {numeric:true})
-export function byStageId(a:Stage,b:Stage) {
-  return stageOrder.compare(a.id,b.id) || stageOrder.compare(a.zone??"",b.zone??"") || stageOrder.compare(a.code,b.code)
+export function byOperation(a:Stage,b:Stage) {
+  return (a.order??Infinity)-(b.order??Infinity) || stageOrder.compare(a.id,b.id) || stageOrder.compare(a.zone??"",b.zone??"") || stageOrder.compare(a.code,b.code)
 }
 export function neighbours(list:Stage[], active:Stage) {
   // Match the chapter dropdown, independent of the current search and chapter.
   const difficulty = kind(active)
-  const family=(s:Stage)=>s.category==="MAIN" ? s.code.match(/^[a-z]+/i)?.[0] ?? "" : ""
+  const family=(s:Stage)=>s.category==="MAIN" ? s.code.match(/^(TR|H|S)(?=\d|-)/i)?.[0] ?? "" : ""
   const route=family(active)
   const sequence = list.filter(s => s.category === active.category && family(s) === route && kind(s) === difficulty)
-    .sort(byStageId)
+    .sort(byOperation)
   const index = sequence.indexOf(active)
   return index < 0 ? [undefined,undefined] : [sequence[index-1],sequence[index+1]]
 }

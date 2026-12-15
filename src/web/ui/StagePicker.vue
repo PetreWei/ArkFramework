@@ -3,7 +3,6 @@ import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from
 import { searchStages, type StageView } from "./stages"
 const { view } = defineProps<{view: StageView}>()
 import {t} from "./i18n"
-import {byStageId} from "./rules"
 const f = reactive({...view.filters})
 const open = ref(false), limit = ref(60)
 const input = ref<HTMLInputElement>(), toggle = ref<HTMLButtonElement>(), results = ref<HTMLElement>()
@@ -11,15 +10,15 @@ const starred = reactive(new Set(view.starred))
 const counts = computed(() => {
   const map = new Map<string,number>()
   for (const s of view.catalog) map.set(s.category,(map.get(s.category) ?? 0)+1)
-  return [...new Set([...Object.keys(view.categories),...map.keys()])].filter(k => k && map.has(k))
-    .map(k => ({id:k, title:(view.categories[k] || k)+" · "+map.get(k)}))
+  return [...new Set([...Object.keys(view.categories),...map.keys()])].filter(k => k)
+    .map(k => ({id:k, title:(view.categories[k] || k)+" · "+(map.get(k)??0), empty:!map.has(k)}))
 })
 const areas = computed(() => {
   const zones = new Map<string,string>()
   for (const s of view.catalog)
     if (s.zone && (!f.category || f.category === s.category))
       zones.set(s.zone, f.category ? s.area || s.path : s.path)
-  return [...zones].sort(([a],[b]) => a.localeCompare(b,"en",{numeric:true}))
+  return [...zones]
 })
 const variants = computed(() => [...new Set(view.catalog.map(s => s.difficulty))])
 const hasRules = computed(() => view.catalog.some(s => s.preset !== undefined))
@@ -29,9 +28,9 @@ const quests=computed(()=>{
   const distinct=new Map<string,typeof view.current>()
   for(const s of rows.value) {
     const key=family(s),old=distinct.get(key)
-    if(!old || s.id===view.current.id || (old.id!==view.current.id && s.difficulty===view.current.difficulty))distinct.set(key,s)
+    if(!old || s.id===view.current.id || (old.id!==view.current.id && old.difficulty!==view.current.difficulty && s.difficulty===view.current.difficulty))distinct.set(key,s)
   }
-  return Array.from(distinct.values()).sort(byStageId)
+  return Array.from(distinct.values())
 })
 const modes=computed(()=>view.catalog.filter(s=>family(s)===family(view.current)))
 watch(f, () => {
@@ -98,7 +97,7 @@ function first(e:KeyboardEvent) {
       <label>{{ t("分类","Category") }}
         <select id="categories" v-model="f.category" :aria-label="t('关卡分类','Stage category')" @change="f.zone='';f.followStage=false;f.keywords=''">
           <option value="">{{ t("全部","All") }}</option>
-          <option v-for="c in counts" :key="c.id" :value="c.id">{{ c.title }}</option>
+          <option v-for="c in counts" :key="c.id" :value="c.id" :disabled="c.empty">{{ c.title }}</option>
         </select>
       </label>
       <label>{{ t("章节与活动","Chapter / event") }}
