@@ -121,9 +121,11 @@ if(NOT EXISTS "${ui_dir}/node_modules/.bin/vite" OR
   execute_process(COMMAND "${ARK_NPM}" ci --ignore-scripts --no-audit --no-fund
     WORKING_DIRECTORY "${ui_dir}" COMMAND_ERROR_IS_FATAL ANY)
 endif()
-execute_process(COMMAND "${ARK_NPM}" run build WORKING_DIRECTORY "${ui_dir}" COMMAND_ERROR_IS_FATAL ANY)
-file(READ "${ui_dir}/dist/shell.js" ui_js)
-file(READ "${ui_dir}/dist/shell.css" ui_css)
+set(ui_output "${CMAKE_CURRENT_BINARY_DIR}/workbench-ui")
+execute_process(COMMAND "${ARK_NPM}" run build -- --outDir "${ui_output}"
+    WORKING_DIRECTORY "${ui_dir}" COMMAND_ERROR_IS_FATAL ANY)
+file(READ "${ui_output}/shell.js" ui_js)
+file(READ "${ui_output}/shell.css" ui_css)
 string(APPEND WEB_js "${ui_js}\n")
 string(APPEND WEB_css "\n${ui_css}")
 install(FILES "${ui_dir}/VUE-LICENSE.txt" DESTINATION licenses COMPONENT Web)
