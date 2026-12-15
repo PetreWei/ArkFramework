@@ -9,7 +9,7 @@ import {byRelease,internalOrder} from "./roster"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
 const order=ref(sessionStorage.operatorOrderV2 || "release")
-const showTeam=ref(true),showHelp=ref(false)
+const showTeam=ref(true)
 watch(order,v=>{sessionStorage.operatorOrderV2=v;f.page=0;cards.value?.scrollTo(0,0)})
 const collator=computed(()=>new Intl.Collator(preferences.locale,{numeric:true}))
 
@@ -102,35 +102,36 @@ function readFile() {
   </div>
   <div class="squadGrid">
   <section class="lineup">
-    <div class="head">
-      <strong>{{ t("编队","Squad") }}</strong>
-      <h2 id="total" aria-live="polite">{{ r.team.length }} / 12</h2>
-      <button class="help" :title="t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder')" @click="showHelp=!showHelp" :aria-expanded="showHelp">?</button>
-      <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam(byRelease)">{{ t("实装时间","Release date") }} ↓</button>
-      <button id="sortTeamId" :disabled="r.team.length<2" @click="r.sortTeam(internalOrder)">{{ t("内部编号","Internal ID") }} ↑</button>
-      <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
-      <button class="collapse" :aria-label="t('编队','Squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
-    </div>
-    <div v-show="showTeam">
-    <p v-if="showHelp" class="hint">{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
-    <div v-if="r.presets.length" id="profiles">
+    <div class="head teamBar">
+      <h2>{{ t("编队","Squad") }} <small id="total" aria-live="polite">{{ r.team.length }}/12</small></h2>
+      <template v-if="r.presets.length">
       <select id="squadSlot" :title="current?.name || current?.label" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
         <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
       </select>
-      <button id="newSlot" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋ {{ t("新槽位","New slot") }}</button>
+      <button id="newSlot" :aria-label="t('新槽位','New slot')" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam({...note,name:''},true)">＋</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
+      </template>
+      <button id="teamMenu" popovertarget="teamOptions" :title="t('排序','Sort')+' · '+t('编队','Squad')" :aria-label="t('排序','Sort')+' · '+t('编队','Squad')">⋯</button>
+      <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
+      <button class="collapse" :aria-label="t('编队','Squad')" :aria-expanded="showTeam" @click="showTeam=!showTeam">{{ showTeam?"−":"＋" }}</button>
     </div>
-    <details v-if="r.presets.length" class="squadInfo">
-      <summary>{{ t("管理编队 · 另存为","Manage squads · Save as") }}</summary>
+    <div id="teamOptions" popover="auto">
+      <strong>{{ t("排序","Sort") }}</strong>
       <div>
+      <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam(byRelease)">{{ t("实装时间","Release date") }} ↓</button>
+      <button popovertarget="teamOptions" popovertargetaction="hide" id="sortTeamId" :disabled="r.team.length<2" @click="r.sortTeam(internalOrder)">{{ t("内部编号","Internal ID") }} ↑</button>
+      </div>
+      <p>{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
+      <div v-if="r.presets.length" class="slotFields">
         <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
         <input v-for="key in (['name','tags','notes'] as const)" :key="key" :maxlength="key==='notes'?200:48"
           :aria-label="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" :placeholder="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" v-model.trim="note[key]">
         <label><input type="checkbox" v-model="note.favorite">{{ t("收藏","Star") }}</label>
-        <button :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam(note,true)">{{ t("另存为新编队","Save as new squad") }}</button>
+        <button :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" popovertarget="teamOptions" popovertargetaction="hide" @click="r.storeTeam(note,true)">{{ t("另存为新编队","Save as new squad") }}</button>
       </div>
-    </details>
+    </div>
+    <div v-show="showTeam">
     <div class="slots" id="slots">
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
@@ -153,6 +154,7 @@ function readFile() {
   </section>
   <section class="library">
   <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
+    <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
     <select id="operatorSort" v-model="order" :aria-label="t('干员排序','Sort operators')">
       <option value="release">{{ t("实装时间","Release date") }} ↓</option>
       <option value="oldest">{{ t("实装时间","Release date") }} ↑</option>
@@ -163,12 +165,9 @@ function readFile() {
       <option value="class">{{ t("职业","Class") }}</option>
       <option value="squad">{{ t("已入队优先","In squad first") }}</option>
     </select>
-  </div>
-  <div class="bar">
-    <input id="query" type="search" v-model="f.query" :aria-label="t('搜索干员','Search operators')" :placeholder="t('搜索干员、编号或 ID','Operator name, code or ID')">
     <div class="controls">
       <button id="prev" :aria-label="t('上一页','Previous page')" :disabled="!f.page" @click="f.page--">‹</button>
-      <span id="pages" role="status">{{ matches.length }} · {{ pageCount?f.page+1:0 }} / {{ pageCount }}</span>
+      <span id="pages" role="status">{{ pageCount?f.page+1:0 }} / {{ pageCount }}</span>
       <button id="next" :aria-label="t('下一页','Next page')" :disabled="f.page+1>=pageCount" @click="f.page++">›</button>
     </div>
   </div>
@@ -209,21 +208,28 @@ function readFile() {
 .slot.over {box-shadow:0 0 0 2px var(--mint)}
 </style>
 <style scoped>
-.squadInfo{margin:10px 0;color:var(--soft);font-size:13px}
-.squadInfo summary{cursor:pointer}
-.squadInfo div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px}
-.squadInfo input:not([type=checkbox]){flex:1 1 135px;min-width:0}
-</style>
-
-<style scoped>
+#teamOptions{width:min(380px,90vw);padding:16px;color:white;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 36px #0009}
+#teamOptions::backdrop{background:#0005}
+#teamOptions div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+#teamOptions p{color:var(--soft);font-size:13px}
+.slotFields{border-top:1px solid var(--line);padding-top:12px}
+.slotFields input:not([type=checkbox]){width:100%}
+.slotFields button{margin-left:auto}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
-.library .head{padding-inline:0;justify-content:space-between}
-.library .head small,.hint{color:var(--soft);font-weight:400}
-.squadGrid .bar{display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:8px;margin:0}
-.bar select,.bar input{min-width:0;width:100%;max-width:100%}
-.controls{justify-content:flex-end}
+.squadGrid .head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;height:auto;min-height:54px;padding:9px 0}
+.squadGrid .teamBar{padding-inline:12px}
+.head h2{white-space:nowrap;gap:6px;font-size:15px}
+.library .head small{color:var(--soft);font-weight:400}
+.head :is(button,input,select){height:34px;font-size:13px;min-width:0}
+.head button{padding:0 8px}
+.head select{padding-right:25px}
+#query,#squadSlot{flex:1 1 100px;width:0;min-width:90px;padding-left:9px}
+#operatorSort{max-width:138px}
+.controls{gap:4px;white-space:nowrap;font-size:12px}
+.controls button{min-width:27px}
+#teamMenu{margin-left:auto;font-size:18px}
 .quickFilters{display:grid;grid-template-columns:minmax(224px,8fr) minmax(168px,6fr) 28px;gap:8px;margin-top:8px;overflow-x:auto}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .chips button,.quickFilters .reset{display:grid;place-items:center;min-width:0;height:32px;font-size:12px;padding:0;color:var(--rank,var(--soft));background:#101923}
@@ -252,20 +258,10 @@ function readFile() {
 .loadout :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:22px;flex:none}
 .loadout :deep(.moduleBadge){width:min(48%,32px);height:24px;aspect-ratio:auto}
 #slots .slot>img{max-height:clamp(56px,10vh,108px)}
-.lineup .head{gap:8px;flex-wrap:wrap}
-#total{font:600 14px monospace;color:var(--mint)}
-#total:before{display:none}
-#sortTeam{margin-left:auto}
-.lineup .head button{padding:5px 8px}
-.lineup .head strong{font-size:15px;letter-spacing:0}
+#total{font:600 13px monospace;color:var(--mint)}
 .collapse{color:var(--mint)}
-.help{border-radius:50%}
-.squadInfo,.hint{margin:0 14px;font-size:13px}
 .lineup :deep(#training select){width:100%;min-width:0}
 .lineup :deep(#training label){min-width:0}
-#profiles:not([hidden]){padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px}
-#profiles #squadSlot{min-width:110px;flex:1}
-#profiles button{padding:6px 9px}
 #cards .card{justify-content:flex-start;padding:0}
 #cards .card label{flex:1 0 auto}
 #cards .card .photo{flex:none}
@@ -277,17 +273,14 @@ function readFile() {
  #cards{flex:1 1 auto;min-height:170px;overflow:auto;align-content:start;padding-right:4px}
 
  #slots{padding-block:8px}
- .lineup .head{position:sticky;top:0;background:var(--card);z-index:3;gap:4px;padding:8px}
+ .lineup .head{position:sticky;top:0;background:var(--card);z-index:3}
 }
 @media(min-width:1100px) and (min-height:850px){.lineup{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 @media(min-width:901px) and (max-height:820px){
- .lineup .head{padding-block:4px}
- .lineup .head button,#profiles button,#profiles select{padding-block:4px}
- #profiles:not([hidden]){padding-block:5px}
  #slots{padding-block:5px;gap:4px}
  #slots .slot>img{max-height:clamp(52px,calc(20vh - 80px),84px)}
  .loadout{min-height:24px;padding:1px}
 }
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
-@media(max-width:600px){.squadGrid .bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.controls{margin-left:auto}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>

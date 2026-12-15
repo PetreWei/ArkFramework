@@ -37,7 +37,7 @@ async page=>{
   await quest.selectOption("main_00-01")
   await active("main_00-01")
   await button("编队").click()
-  await page.locator(".squadInfo summary").click()
+  await page.locator("#teamMenu").click()
   await page.getByLabel("名称",{exact:true}).fill("Test 88")
   await button("另存为新编队").click()
   await page.waitForFunction(()=>document.querySelector("#squadSlot")?.value==="5")

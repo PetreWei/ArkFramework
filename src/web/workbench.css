@@ -702,16 +702,11 @@ button[aria-pressed="true"] {
   cursor: not-allowed;
 }
 
-#profiles:not([hidden]),
 #training:not([hidden]) {
   display: grid;
   align-items: end;
   gap: 8px;
   padding: 12px 16px;
-}
-#profiles {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  border-bottom: 1px solid var(--line);
 }
 #training {
   grid-template-columns: 1.4fr repeat(5, 1fr) 2.2fr 1fr;
@@ -723,8 +718,7 @@ button[aria-pressed="true"] {
   font-size: 12px;
   min-width: 0;
 }
-#training select,
-#profiles select {
+#training select {
   width: 100%;
   min-width: 0;
   text-overflow: clip;
