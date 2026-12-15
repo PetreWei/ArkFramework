@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ClassBadge from "./ClassBadge.vue"
+import {catalog} from "./stores"
 import Roster from "./Roster.vue"
 import StageRecords from "./StageRecords.vue"
 import TacticalMap from "./TacticalMap.vue"
@@ -10,7 +10,7 @@ import {tactics} from "./tactics"
 
 import { computed, ref } from "vue"
 
-import { roster, nameOf, categories } from "./roster"
+
 import StagePicker from "./StagePicker.vue"
 import type { StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
@@ -37,11 +37,15 @@ function navigate(e:KeyboardEvent) {
   selectPane(panes[next])
   document.getElementById("tab-"+active.value)?.focus()
 }
-const locked=computed(()=>view.current.preset || !!view.current.presetRoster)
+const fixed=computed(()=>catalog.presetBuilds[view.current.id])
+const ids=computed(()=>view.current.trainingCamp ? fixed.value?.map(m=>m.id) : view.current.presetRoster)
+const locked=computed(()=>view.current.preset || view.current.trainingCamp || !!ids.value)
+// A different data revision must never assign a build to the wrong slot.
+const builds=computed(()=>fixed.value?.length===ids.value?.length &&
+  fixed.value?.every((m,i)=>m.id===ids.value?.[i]) ? fixed.value : undefined)
 const ui=tactics(view.selection)
 const intel=ref<HTMLElement>()
 const map=ref<InstanceType<typeof TacticalMap>>()
-const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.image(img,value,true)}}
 </script>
 <template>
   <div class="operation">
@@ -51,6 +55,7 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
       <p v-else class="scripted" role="status">{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </section>
     <Roster v-if="!locked"/>
+    <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :preset="ids" :builds="builds"/>
     <section v-else id="panel-squad" class="stage">
       <div class="head operationBar"><h2>{{ t("编队","Squad") }}</h2>
         <span>{{ t("预设编队","Preset squad") }}</span>
@@ -60,15 +65,9 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
             <strong v-else-if="view.current.duel===null">{{ t("仅限多人对战","Multiplayer only") }}</strong>
             <br>{{ t("本地战斗暂不支持争锋频道的对战流程。","Local battles cannot start Showdown Channel matches yet.") }}
           </p>
-          <p class="scripted" v-else-if="view.current.presetRoster?.length===0">
+          <p class="scripted" v-else-if="view.current.trainingCamp || view.current.presetRoster?.length===0">
             {{ t("本关使用关卡预设，无干员卡牌","This operation uses a preset with no operator cards.") }}
           </p>
-          <div v-else-if="view.current.presetRoster" class="faces" :class="{full:view.current.presetRoster.length>6}">
-            <div v-for="(id,i) in view.current.presetRoster" :key="i" class="member" :title="nameOf(id)">
-              <span class="facePhoto"><img v-face="id" class="portrait" :alt="nameOf(id)"></span>
-              <ClassBadge v-if="categories.has(id)" :category="categories.get(id) || ''"/>
-            </div>
-          </div>
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
   </div>
@@ -137,11 +136,6 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .intelPanel section{border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
 .counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
 .scripted{margin:auto;padding:16px;text-align:center;color:var(--soft)}
-.faces{container-type:size;flex:1;min-height:0;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;overflow:auto;padding:12px}
-.faces.full{grid-template-columns:repeat(6,minmax(0,1fr))}
-.faces .member{position:relative;display:flex;flex-direction:column}
-.facePhoto{position:relative;display:block;width:100%;aspect-ratio:1/2;max-height:calc((100cqh - 8px)/2 - 2px);background:linear-gradient(150deg,#394e5d,#141d26)}
-.portrait{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .counts{flex-wrap:wrap;color:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}
 .counts b{color:white;margin-left:4px}
 .intelPanel :deep(.line){padding:8px 12px}

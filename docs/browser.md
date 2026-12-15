@@ -17,6 +17,18 @@ The generator reads the CN game data and optionally uses the sibling resource an
 
 Search by operator name for Paradox Simulation. Integrated Strategies groups linked emergency encounters and numbered replacement maps under the difficulty selector. File-only entries retain local IDs when no official name is available. A map-only record has no enemy or timeline panel. A record without a map remains searchable. All supplemental records disable launch. The displayed level data excludes dynamic mode effects and randomized encounter choices.
 
+## Preset training
+
+Generate the local read-only pack from the same CN data revision used for the catalog.
+
+```text
+python tools/build_preset_training.py --output runtime/data/presets-v1
+```
+
+Restart the web host after rebuilding. The pack contains fixed builds for predeployed units and deployment cards, including challenge overrides, Training Grounds and Paradox Simulation. Select a portrait or use the operator dropdown to inspect a slot. No changes are written to a custom squad. A mismatched roster shows portraits without guessed stats.
+
+Trust is derived from the level's favor points using the local favor table. The eight attributes use the same calculation as custom squads and exclude talents, battle modifiers and scripted overrides.
+
 ## Operation
 
 Stage and Squad share the first viewport. Narrow windows scroll horizontally between the two panels.

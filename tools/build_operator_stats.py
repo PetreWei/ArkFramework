@@ -13,6 +13,11 @@ def modifier(key, value):
     return [MODIFIERS.index(key.lower()), value]
 
 
+# Reserve operators can appear in scripted formations without being recruitable.
+RESERVES = {"char_508_aguard", "char_509_acast", "char_510_amedic",
+            "char_511_asnipe", "char_512_aprot", "char_513_apionr"}
+
+
 def build(excel):
     def read(name):
         return json.loads((excel / (name + ".json")).read_bytes())
@@ -20,7 +25,7 @@ def build(excel):
     operators = {}
     chars = read("character_table") | read("char_patch_table")["patchChars"]
     for key, op in sorted(chars.items()):
-        if not key.startswith("char_") or op.get("isNotObtainable"):
+        if not key.startswith("char_") or (op.get("isNotObtainable") and key not in RESERVES):
             continue
         phases = []
         for phase in op["phases"]:

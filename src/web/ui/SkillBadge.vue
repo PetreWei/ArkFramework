@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {computed,type ObjectDirective} from "vue"
 import {roster,t} from "./roster"
-const props=defineProps<{id:string}>()
-const skill=computed(()=>roster.value.builds[props.id]?.skill || 0)
+const props=defineProps<{id:string;fixedSkill?:number}>()
+const skill=computed(()=>props.fixedSkill ?? roster.value.builds[props.id]?.skill ?? 0)
 const selected=computed(()=>roster.value.training[props.id]?.skills[skill.value-1])
 const icon=computed(()=>selected.value?.icon)
 const vIcon:ObjectDirective<HTMLImageElement,string>={

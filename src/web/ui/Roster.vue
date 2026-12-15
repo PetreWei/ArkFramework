@@ -8,6 +8,9 @@ import SquadPicker from "./SquadPicker.vue"
 import {toast} from "./pages"
 import Training from "./Training.vue"
 import {preferences} from "./stores"
+import type {Member} from "./roster"
+const {preset,builds}=defineProps<{preset?:string[];builds?:Member[]}>()
+const selected=ref(0)
 const sortOptions=[
   ["release","实装时间","Release time","↓"],["oldest","实装时间","Release time","↑"],
   ["name","名称","Name","↑"],["nameDesc","名称","Name","↓"],
@@ -96,7 +99,29 @@ function readFile() {
 }
 </script>
 <template>
-  <section class="lineup">
+  <section v-if="preset" id="panel-squad" class="lineup">
+    <div class="head operationBar">
+      <h2>{{ t("编队","Squad") }}</h2>
+      <span class="presetLabel">{{ t("预设编队","Preset squad") }}</span>
+    </div>
+    <div class="formation">
+      <div class="slots" id="slots">
+        <template v-for="(_,i) in Math.max(12,preset.length)" :key="i">
+          <button v-if="preset[i]" class="slot filled member" :class="{editing:selected===i}"
+            :style="{'--rank':rarityColors.get(preset[i])}" :title="nameOf(preset[i])"
+            :aria-label="(i+1)+' '+nameOf(preset[i])" :aria-pressed="selected===i" @click="selected=i">
+            <img data-bust v-portrait="preset[i]" draggable="false" alt="">
+            <ClassBadge :category="categories.get(preset[i]) || ''"/>
+            <SkillBadge :id="preset[i]" :fixed-skill="builds?.[i]?.skill ?? 0"/>
+          </button>
+          <div v-else class="slot vacant" aria-hidden="true"></div>
+        </template>
+      </div>
+      <Training v-if="builds" :fixed="builds[selected]" :preset="preset" :index="selected" @inspect="selected=$event"/>
+      <p v-else class="missing">{{ nameOf(preset[selected]) }} · {{ t("无预设练度资料","Preset training unavailable") }}</p>
+    </div>
+  </section>
+  <section v-else class="lineup">
     <div class="head operationBar">
       <h2>{{ t("编队","Squad") }}</h2>
       <SquadPicker v-if="r.presets.length"/>
@@ -208,6 +233,12 @@ function readFile() {
   </section>
 </template>
 <style scoped>
+.presetLabel,.missing{color:var(--soft)}
+.missing{padding-inline:12px}
+#panel-squad #slots{overflow:auto;grid-auto-rows:minmax(108px,1fr)}
+#panel-squad #slots .member{padding:0;display:flex}
+#panel-squad #slots .vacant{pointer-events:none;opacity:.45}
+
 .fileActions{display:flex}
 #import{border-radius:5px 0 0 5px}
 #export{border-radius:0 5px 5px 0;margin-left:-1px}

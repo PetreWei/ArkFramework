@@ -12,6 +12,7 @@ export interface WorkspaceInfo {
   stages:number
   operators:number
   previews?:boolean
+  presets?:boolean
   catalog:boolean
   details:boolean
 }

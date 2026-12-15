@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "无预设练度资料":["無預設練度資料","固定編成の育成情報なし","고정 편성 육성 정보 없음"],
   "双击添加，拖动排序":["按兩下新增，拖動排序", "ダブルクリックで追加、ドラッグで並べ替え", "더블 클릭으로 추가, 드래그로 정렬"],
   "暂无记录":["暫無記錄", "記録なし", "기록 없음"],
   "全屏":["全螢幕", "全画面", "전체 화면"],

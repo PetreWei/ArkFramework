@@ -5,7 +5,7 @@ import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
 import type {WorkspaceInfo} from "./contract"
 import {operationKey,type DuelRules,type Stage} from "./stages"
-import type {Training} from "./roster"
+import type {Member,Training} from "./roster"
 import type {RecordEntry} from "./metrics"
 
 type Slots = (RecordEntry["squad"] | null)[]
@@ -156,11 +156,19 @@ export function appendPreviews(stages:Stage[], input:unknown) {
   }
 }
 
+function presetMember(m:unknown):m is Member {
+  if(!isRecord(m) || typeof m.id!=="string" || !m.id || typeof m.module!=="string")return false
+  const range=(n:unknown,max:number,min=0)=>typeof n==="number" && Number.isInteger(n) && n>=min && n<=max
+  return range(m.elite,2) && range(m.level,100,1) && range(m.potential,6,1) && range(m.trust,200) &&
+    range(m.skill,3) && range(m.skillLevel,10) && range(m.moduleLevel,3)
+}
+
 export async function restoreEditor(info:WorkspaceInfo) {
-  const [metadata, slots, previews] = await Promise.all([
+  const [metadata, slots, previews, presets] = await Promise.all([
     info.catalog ? optional("catalog") : null,
     info.details ? optional("squads") : null,
     info.previews ? optional("previews") : null,
+    info.presets ? optional("presets") : null,
   ])
   const parsed = parseCatalog(metadata, catalog.stages)
   if (parsed) {
@@ -170,6 +178,12 @@ export async function restoreEditor(info:WorkspaceInfo) {
   }
   orderOperations(catalog.stages)
   appendPreviews(catalog.stages,previews)
+  if(isRecord(presets)){
+    for(const [id,rows] of Object.entries(presets)){
+      if(Array.isArray(rows) && rows.length && rows.length<=100 && rows.every(presetMember))
+        catalog.presetBuilds[id]=rows
+    }
+  }
   if (slotList(slots)) squad.presets = slots
   else if (info.details) squad.storageIssue = true
 

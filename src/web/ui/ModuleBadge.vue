@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {computed,type ObjectDirective} from "vue"
-import {roster} from "./roster"
-const props=defineProps<{id:string}>()
-const member=computed(()=>roster.value.builds[props.id])
+import {roster,type Member} from "./roster"
+const props=defineProps<{id:string;fixed?:Member}>()
+const member=computed(()=>props.fixed ?? roster.value.builds[props.id])
 const mod=computed(()=>roster.value.training[props.id]?.modules.find(x=>x.id===member.value?.module))
 const symbol=computed(()=>mod.value?.code.split("-").pop()?.slice(-1))
 const key=computed(()=>mod.value?.code.toLowerCase())
