@@ -108,9 +108,6 @@ constexpr auto json = "application/json; charset=utf-8";
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
                       HANDLE activation, Tray* tray, const Launcher& launcher = {},
                       HANDLE handoff = nullptr) {
-    auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
-    std::atomic<LauncherState> launcherState{inspect()};
-    auto nextCheck = Clock::now() + 1s;
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -123,6 +120,9 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     System system(base);
     if (tray && GetPrivateProfileIntW(L"ui", L"browser", 2, (base / "workspace.ini").c_str()) == 2)
         system.save("browser", "1");
+    auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
+    std::atomic<LauncherState> launcherState{inspect()};
+    auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false};
     std::atomic_int streams{0};

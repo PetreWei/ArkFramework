@@ -28,6 +28,7 @@ export interface Settings {
   tray: number
   headless: number
   browser: number
+  missingFiles: string[]
   compact: number
   english: number
   plugins: {name: string; installed: number; state: number}[]

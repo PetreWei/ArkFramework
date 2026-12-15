@@ -12,7 +12,7 @@
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
 #include "host.h"
-#include "../runtime_status.h"
+#include "../runtime_files.h"
 
 namespace {
 using namespace ark::loader;
@@ -114,8 +114,6 @@ bool open_browser(const std::string& url) {
                nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
-constexpr const wchar_t* nativeFiles[] = {L"ArkFramework.dll", L"ArkBootstrap.dll", L"ArkImGui.dll", L"plugins\\workspace.dll"};
-
 // Reuse the existing desktop entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
@@ -127,9 +125,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
             if (existing.valid() || GetLastError() == ERROR_ACCESS_DENIED ||
                 GetTickCount64() < retryAt) return State::Running;
-            for (auto file : nativeFiles) {
-                if (!fs::is_regular_file(root / file)) return State::Missing;
-            }
+            if (!ark::runtime::inspect_files(root).missing.empty()) return State::Missing;
             if (!start) return failed ? State::Failed : State::Ready;
             if (running_framework_pid()) {
                 notice(L"当前游戏已加载框架，请在 Web 工作台的系统页查看连接状态。", 0);
@@ -149,18 +145,14 @@ ark::web::Launcher native_launcher(const fs::path& root) {
 
 int run(bool check) {
     const auto root = runtime_directory();
-    for (auto file : nativeFiles) {
-        if (!fs::is_regular_file(root / file)) {
-            if (check) {
-                return 2;
-            }
-            return notice(L"缺少运行文件，请保持程序目录完整。\n" + (root / file).wstring(), 2);
-        }
+    const auto files = ark::runtime::inspect_files(root);
+    if (check) return files.missing.empty() ? 0 : 2;
+    if (!files.missing.empty()) {
+        std::wstring message = L"缺少原生运行文件：";
+        for (const auto& file : files.missing) message += L"\n" + (root / file).wstring();
+        return notice(message, 2);
     }
     const auto session = current_session();
-    if (check) {
-        return 0;
-    }
     if (HWND w = session.workspace) {
         if (!IsWindowVisible(w)) {
             return notice(L"工作台已隐藏，请在游戏窗口按 Insert 恢复显示。", 0);
@@ -177,6 +169,8 @@ int run(bool check) {
         return notice(L"框架已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
     }
     if (session.legacy_loader) {
+        if (files.browser)
+            return notice(L"加载器已运行。请在 Web 工作台的「系统」页查看连接状态。", 0);
         return notice(session.game ? L"已有加载器运行。请等待工作台出现，或按 Insert "
                                      L"查看插件。若本次游戏未加载框架，请查看原加载器提示。"
                                    : L"加载器已在等待。请从鹰角启动器开始游戏。",
@@ -228,7 +222,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
                 L"Local\\ArkFramework.Web.Activate", native_launcher(root), [] {
                     return MessageBoxW(nullptr,
                         L"工作台程序已更换。切换到本次启动的版本？\n\n"
-                        L"切换会断开旧页面。请先保存编队，未保存的草稿不会迁移。游戏不会重启。",
+                        L"切换会断开旧页面，游戏不会重启。已写入磁盘的草稿可恢复，请先备份重要编队。",
                         L"ArkFramework · 切换版本", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
                 });
             if (result == 6) return notice(L"旧工作台仍在退出。请稍后重新打开。", result);

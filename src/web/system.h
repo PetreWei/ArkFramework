@@ -1,5 +1,6 @@
 #pragma once
 #include "../launcher_status.h"
+#include "../runtime_files.h"
 #include <fstream>
 #include <mutex>
 #include <thread>
@@ -26,6 +27,12 @@ public:
         const auto session = ark::launcher::read(root_);
         runtime::Channel channel(root_, false);
         const auto* s = channel.fresh() ? channel.get() : nullptr;
+        const auto files = runtime::inspect_files(root_);
+        std::string missing;
+        for (const auto& file : files.missing) {
+            if (!missing.empty()) missing += ',';
+            missing += '"' + file + '"';
+        }
         auto setting = [&](const wchar_t* key) {
             return GetPrivateProfileIntW(L"ui", key, 0, config().c_str()) == 1;
         };
@@ -38,7 +45,8 @@ public:
             ",\"launcher\":" + std::to_string(launcher) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"headless\":" + std::to_string(s && s->web) +
-            ",\"browser\":" + std::to_string(setting(L"browser")) +
+            ",\"browser\":" + std::to_string(files.browser) +
+            ",\"missingFiles\":[" + missing + "]" +
             ",\"english\":" + std::to_string(setting(L"english")) +
             ",\"compact\":" + std::to_string(setting(L"compact")) +
             ",\"plugins\":[";
