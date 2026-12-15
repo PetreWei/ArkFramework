@@ -8,9 +8,9 @@
 
 > 本项目仅供学习与研究。使用第三方工具可能违反游戏的用户协议，由此产生的一切后果由使用者自行承担。
 
-## 8.7 浏览器工作台
+## 8.8 浏览器工作台
 
-双击 `ArkFramework.exe` 在默认浏览器中查询关卡、筛选干员和编辑编队。公开版安装[离线资料](docs/browser.md#离线资料)后可查看地图、敌人和出兵时间轴，编辑练度、技能和模组。配套版另支持五个本地编队槽和实时伤害统计。可选原生插件支持同步编队、开始本地战斗和结束返回。参见[独立构建与运行](docs/browser.md)。
+双击 `ArkFramework.exe` 在默认浏览器中查询关卡、筛选干员和编辑编队。公开版安装[离线资料](docs/browser.md#离线资料)后可查看地图、敌人和出兵时间轴，编辑练度、技能和模组。配套版另支持命名编队、独立实时统计窗口、历史对比和报告导出。可选原生插件支持同步编队、开始本地战斗和结束返回。参见[独立构建与运行](docs/browser.md)。
 
 关闭标签页后服务保留在 Windows 托盘。完整安装可右键托盘图标，选择「启动原生加载器」。打开「系统」可查看连接、管理插件、筛选和导出日志。构建需要 Node.js 22.12+ 和 npm，运行时仅需浏览器。
 
@@ -56,7 +56,7 @@ cmake -P cmake/package.cmake
 
 同级目录还会生成 `ArkFramework-browser.zip` 和 `ArkFramework-browser.zip.sha256`。压缩包只收录发行清单中的文件、清单本身和空的运行目录。打包后会重新读取 ZIP，校验每个文件的 SHA-256。
 
-已有目录、ZIP 或校验文件都会阻止覆盖。再次打包时指定新目录，例如 `cmake "-Doutput=package/ArkFramework-browser-8.7.0-r2" -P cmake/package.cmake`。
+已有目录、ZIP 或校验文件都会阻止覆盖。再次打包时指定新目录，例如 `cmake "-Doutput=package/ArkFramework-browser-8.8.0-r2" -P cmake/package.cmake`。
 
 ### 开发构建
 

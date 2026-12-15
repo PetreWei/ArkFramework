@@ -66,7 +66,7 @@ def check(exe, root):
                 c.close()
 
         status = call("status")
-        assert status["details"] and status["workspaceVersion"] == 4
+        assert status["details"] and status["workspaceVersion"] == 5
         assert call("history") == []
         history = root / "trial-history"
         history.mkdir()
@@ -76,6 +76,9 @@ def check(exe, root):
         (history / "1700000000099.json").write_text("not json")
         (history / "1700000000098.json").write_text('{"rows":[],"squad":{"members":[]},"series":[],"time":"bad"}')
         assert [r["time"] for r in call("history")] == list(range(51, 1, -1))
+        assert [r["time"] for r in call("history/50")] == [1,0]
+        assert call("history/100") == []
+        assert (root / "history-index.db").exists()
         trial = history / "1700000000051.json"
         def replay(life, remaining, partial=False, **fields):
             raw = json.dumps(dict(time=51, stage="main_00-01", rows=[], series=[], squad=dict(members=[]),
@@ -103,6 +106,9 @@ def check(exe, root):
 
         clear = replay(20, 0)
         assert clear["enemyTotal"] == clear["estimatedKills"] == 11 and clear["estimatedLeaks"] == 0
+        assert call("history?stage=main_00-01")[0]["hud"] == clear
+        assert call("history?stage=main_01-07") == []
+        assert call("history/1?stage=main_00-01") == []
         leak = replay(19, 5)
         assert leak["estimatedKills"] == 5 and leak["estimatedLeaks"] == 1
         assert "estimatedKills" not in replay(16, 8)
@@ -146,6 +152,11 @@ def check(exe, root):
         assert json.loads(old.read_text()) == squad
         assert not (root / "config/web-squad-1.json").exists()
         assert call("battle", dict(action="saveSlot", slot=1, expected=None, squad=squad))["error"] == "slot-conflict"
+        expanded = dict(squad,name="Team 6",notes="1-7",tags="test",favorite=True)
+        saved = call("squads", dict(slot=6,expected=None,squad=expanded))
+        assert saved == winner+[expanded] == call("squads")
+        assert call("squads", dict(slot=6,expected=None,squad=squad))["error"] == "slot-conflict"
+        call("squads", dict(slot=8,expected=None,squad=squad), expect=400)
         assert seen == []
         with sqlite3.connect(database) as con:
             assert con.execute("pragma integrity_check").fetchone() == ("ok",)
@@ -166,6 +177,21 @@ def check(exe, root):
             assert call("battle")["ready"] and seen[before:] == ["status"]
         for _ in range(25):
             assert call("battle")["ready"]
+        stream = http.client.HTTPConnection(url.hostname, url.port, timeout=6)
+        try:
+            stream.request("GET","/api/v1/events?battle=1",headers={"Authorization":"Bearer "+url.fragment})
+            response = stream.getresponse()
+            assert response.status == 200
+            for _ in range(8):
+                if response.readline().strip() == b"event: battle":
+                    snapshot = json.loads(response.readline().removeprefix(b"data: "))
+                    assert snapshot["ready"] and snapshot["instance"] == "fixture"
+                    break
+            else:
+                raise AssertionError("no live status")
+        finally:
+            stream.close()
+            response.close()
         if "--soak" in sys.argv:
             from web_host import usage
             samples = [usage(proc)[0]]

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, type ObjectDirective } from "vue"
+import { computed, watch, ref, type ObjectDirective } from "vue"
+import {report,formats} from "./report"
 import { plot, enemyStats, rate, total, type Meter, type AnalysisView } from "./metrics"
 
 const {view,m}=defineProps<{view:AnalysisView;m:Meter}>()
@@ -7,7 +8,18 @@ const t=(zh:string,en:string)=>view.english?en:zh
 const formatter=computed(()=>new Intl.NumberFormat(view.english?"en-US":"zh-CN",{maximumFractionDigits:2}))
 const num=(n?:number)=>n!=null && Number.isFinite(n) && n>=0?formatter.value.format(n):"—"
 const sum=computed(()=>total(m))
-const chart=computed(()=>plot(m))
+const actor=ref("")
+const axis=ref<SVGSVGElement>()
+const second=ref<number|null>(null)
+watch(()=>m,()=>{if(!m.operatorSeries?.[actor.value])actor.value=""})
+const chart=computed(()=>plot(actor.value ? {...m,series:m.operatorSeries?.[actor.value]} : m))
+const events=computed(()=>m.timeline?.filter((p,i,list)=>!i || p.slice(2).some((v,k)=>v!==list[i-1][k+2]))||[])
+const point=computed(()=>m.timeline?.find(p=>p[0]===second.value))
+function hover(e:PointerEvent) {
+  const rect=axis.value!.getBoundingClientRect()
+  second.value=Math.floor((e.clientX-rect.left)/rect.width*Math.ceil(m.elapsed))
+}
+
 const metrics=computed(()=>{
   const hud=m.hud||{}
   const {done,estimate,measured}=enemyStats(m,view.history ? undefined : view.count)
@@ -58,14 +70,30 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
     <div v-for="[name,value] in metrics" :key="name"><small>{{ name }}</small><b>{{ value }}</b></div>
   </div>
   <div class="plot">
-    <div>{{ t("每秒伤害","Damage per second") }} · {{ chart.step }}s
+    <div class="chartbar">
+      <select v-if="m.operatorSeries && Object.keys(m.operatorSeries).length" :aria-label="t('伤害来源','Damage source')" v-model="actor">
+        <option value="">{{ t("全队","Team") }}</option>
+        <option v-for="(_,id) in m.operatorSeries" :key="id" :value="id">{{ view.name(id) }}</option>
+      </select>
+      {{ t("每秒伤害","Damage per second") }} · {{ chart.step }}s
       <small>{{ t("峰值 ","Peak ") }}{{ num(chart.peak) }}</small>
     </div>
-    <svg viewBox="0 0 800 112" preserveAspectRatio="none" role="img" :aria-label="'DPS · '+num(chart.peak)">
+    <svg ref="axis" @pointermove="hover" @pointerleave="second=null" viewBox="0 0 800 112" preserveAspectRatio="none" role="img" :aria-label="'DPS · '+num(chart.peak)">
       <polygon fill="#63e6cf25" :points="'0,110 '+chart.path+' 800,110'"/>
       <polyline fill="none" stroke="#63e6cf" stroke-width="2" :points="chart.path"/>
+      <line v-if="point" :x1="800*point[0]/Math.max(1,Math.ceil(m.elapsed))" :x2="800*point[0]/Math.max(1,Math.ceil(m.elapsed))" y1="0" y2="110" stroke="#ffc36c"/>
     </svg>
+    <div v-if="point">{{ point[0] }} s · DP {{ num(point[1]) }} · HP {{ num(point[2]) }} · {{ t("击杀 / 漏怪","Kills / Leaks") }} {{ num(point[3]) }} / {{ num(point[4]) }}</div>
     <small>0 s</small><small>{{ num(m.elapsed) }} s</small>
+  </div>
+  <div class="chartbar">
+    <details v-if="events.length">
+      <summary>{{ t("战斗事件","Battle events") }} · {{ events.length }} {{ m.timelineTruncated?t("部分","Partial"):"" }}</summary>
+      <div class="eventLog">
+        <button v-for="p in events" :key="p[0]" @click="second=p[0]">{{ p[0] }} s · DP {{ num(p[1]) }} · HP {{ num(p[2]) }} · {{ t("击杀 / 漏怪","Kills / Leaks") }} {{ num(p[3]) }} / {{ num(p[4]) }}</button>
+      </div>
+    </details>
+    <button v-for="ext in formats" :key="ext" @click="report(m,view,ext)">{{ t("导出","Export") }} {{ ext }}</button>
   </div>
   <div class="breakdown">
     <table>
@@ -90,4 +118,8 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
 .breakdown th button:hover,.breakdown th:not([aria-sort=none]) button {color:var(--mint)}
 .breakdown .share {background:linear-gradient(90deg,#60e6d027 var(--share),transparent var(--share))}
 .breakdown td:first-child {position:sticky;left:0;background:#141d25}
+.chartbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.chartbar details{flex:auto;cursor:pointer}
+.eventLog{display:grid;max-height:180px;overflow:auto;gap:2px;margin:6px 0}
+.eventLog button{text-align:left;font-variant-numeric:tabular-nums}
 </style>

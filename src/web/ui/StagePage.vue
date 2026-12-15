@@ -12,7 +12,6 @@ import type { StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
 const t = (zh:string,en:string) => view.english ? en : zh
 const squad = ref(view.squad)
-const step = (i:number) => i ? t("下一关","Next stage") : t("上一关","Previous stage")
 const ui=tactics(view.selection)
 const map=ref<InstanceType<typeof TacticalMap>>()
 function panel(value:boolean) {
@@ -23,10 +22,6 @@ function panel(value:boolean) {
 <template>
   <StagePicker :view="view"/>
   <div class="title stageTitle">
-    <div class="stepper">
-      <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s" :aria-label="step(i)"
-        :title="s ? step(i)+' · '+s.code+' '+s.name : step(i)" @click="s && view.select(s.id)">{{ i ? "›" : "‹" }}</button>
-    </div>
     <div>
       <div class="stagePath">{{ view.current.path }}</div>
       <h1 class="pick"><b>{{ view.current.code }}</b>{{ view.current.name }}<small>{{ view.current.difficulty }}</small></h1>
@@ -36,6 +31,7 @@ function panel(value:boolean) {
       <span>{{ t("主线声明","Main spawns") }}<b>{{ view.details.total }}</b></span>
       <span>{{ t("分支声明","Branch spawns") }}<b>{{ view.details.branchCount }}</b></span>
     </div>
+    <button v-if="view.history" id="stageRecords" @click="view.history">{{ t("本关记录","Stage records") }}</button>
     <BattleControls/>
   </div>
   <template v-if="view.details">

@@ -18,7 +18,11 @@ export function analysisPage() {
     name: id => lookup(id)?.name || id,
     avatar: (img,id) => image(img,id,false),
     module: (id,mod) => catalog.training[id]?.modules.find(x => x.id === mod)?.code || mod,
-    records: () => json("history"),
+    historyStage:preferences.historyStage,
+    setHistoryStage:id=>{preferences.historyStage=id},
+    stageLabel:id=>catalog.stages.find(s=>s.id===id)?.code ?? id,
+    records: (offset=0,stage="") => json((offset ? "history/"+offset : "history")+
+      (stage ? "?stage="+encodeURIComponent(stage) : "")),
     restore(squad) {
       try {
         restore(squad);

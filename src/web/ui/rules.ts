@@ -4,11 +4,17 @@ import type {Member, Training, Operator} from "./roster"
 import type {Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
 
+const stageOrder = new Intl.Collator("en", {numeric:true})
 export function neighbours(list:Stage[], active:Stage) {
-  const sequence = list.filter(s => s.category === active.category && s.zone === active.zone &&
-    kind(s) === kind(active)).sort((a, b) => a.code.localeCompare(b.code, "en", {numeric:true}));
-  const index = sequence.indexOf(active);
-  return [sequence[index - 1], sequence[index + 1]];
+  // Match the chapter dropdown, independent of the current search and chapter.
+  const difficulty = kind(active)
+  const family=(s:Stage)=>s.category==="MAIN" ? s.code.match(/^[a-z]+/i)?.[0] ?? "" : ""
+  const route=family(active)
+  const sequence = list.filter(s => s.category === active.category && family(s) === route && kind(s) === difficulty)
+    .sort((a,b) => stageOrder.compare(a.zone ?? "",b.zone ?? "") ||
+      stageOrder.compare(a.code,b.code))
+  const index = sequence.indexOf(active)
+  return index < 0 ? [undefined,undefined] : [sequence[index-1],sequence[index+1]]
 }
 
 export function matchMeta(op:Training, filters:{branch:string;position:string;factions:string}) {

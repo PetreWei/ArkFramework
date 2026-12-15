@@ -55,6 +55,7 @@ async function test() {
     current = {code:"0-2", zone:"a", category:"MAIN", id:"stage"};
     stages = ["0-10", "0-1"].map(code => ({...current, code}));
     stages.push(current, {...current, code:"0-3", zone:"b"}, {...current, code:"0-4", variant:"突袭"});
+    stages.push({...current,code:"TR-1"},{...current,code:"TR-2",zone:"b"});
     training = { a: {
       branch:"charger", position:"MELEE", factions:["nation","team"],
       levels:[50,80,90], skills:[{gate:[0,1], ranks:Array(9).fill([2,1])}],
@@ -66,6 +67,9 @@ async function test() {
     live = {instance:"first",connected:true,ready:true,training:[]};
   `);
   assert.equal(run('neighbours(stages,current).map(x => x.code).join()'), "0-1,0-10");
+  assert.equal(run('neighbours(stages,stages[0])[1].code'),"0-3");
+  assert.equal(run('neighbours(stages,stages[3])[0].code'),"0-10");
+  assert.equal(run('neighbours(stages,stages[4])[1]'),undefined);
   assert.ok(run('matchMeta(training.a, {branch:"charger",position:"MELEE",factions:"team"})'));
   assert.ok(!run('matchMeta(training.a, {position:"RANGED"})'));
   assert.equal(run('Object.values(builds.a).join()'), "a,2,90,6,1,10,x,3");
@@ -90,6 +94,17 @@ async function test() {
   context.view.applyTraining("undo","","");
   assert.equal(context.view.member.level, 59);
   assert.equal(context.view.canUndo, false);
+  assert.ok(context.view.canRedo);
+  context.view.applyTraining("redo","","");
+  assert.ok(context.view.canUndo);
+  context.view.applyTraining("undo","","");
+  context.view.applyTraining("potential","","",2);
+  assert.equal(run("builds.a.potential+builds.b.potential"),4);
+  context.view.applyTraining("undo","","");
+  context.view.applyTraining("equipment","3","X");
+  assert.equal(context.view.member.level,59);
+  assert.equal(context.view.member.module,"");
+  assert.equal(run("builds.b.skill"),0);
   context.view.applyTraining("all","","X");
   context.view.chooseSlot(1);
   context.view.chooseSlot(0);

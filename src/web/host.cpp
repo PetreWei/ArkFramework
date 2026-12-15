@@ -320,11 +320,12 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             }
             return;
         }
+        const bool battle = data.provider && req.get_param_value("battle") == "1";
         res.set_chunked_content_provider(
             "text/event-stream",
-            [&, changed = false](size_t offset, DataSink& sink) mutable {
+            [&, battle, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
                 if (offset) {
-                    for (int i = 0; i < 50 && !stopping; ++i) {
+                    for (int i = 0; i < (battle ? 3 : 50) && !stopping; ++i) {
                         std::this_thread::sleep_for(100ms);
                         if (!sink.is_writable()) {
                             return false;
@@ -337,9 +338,16 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 }
                 auto msg = offset ? std::string(": heartbeat\n\n")
                                   : "event: status\ndata: " + data.status + "\n\n";
-                if (offset && !changed && indexChanged()) {
+                if (offset && !changed && (!battle || ++ticks % 16 == 0) && indexChanged()) {
                     changed = true;
                     msg = "event: index-changed\ndata: {}\n\n";
+                }
+                if (offset && battle) {
+                    try {
+                        const auto snapshot = data.provider->status();
+                        if (!snapshot.empty() && snapshot.find_first_of("\r\n")==std::string::npos)
+                            msg += "event: battle\ndata: " + snapshot + "\n\n";
+                    } catch (...) { /* The client falls back to polling on stale data. */ }
                 }
                 if (!sink.write(msg.data(), msg.size())) {
                     return false;

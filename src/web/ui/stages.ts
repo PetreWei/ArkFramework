@@ -34,6 +34,7 @@ export interface StageView {
   details: null | false | Intel
   change: (filters: Filters) => void
   select: (id: string) => void
+  history?: ()=>void
   mark: (id: string) => void
   panel: (squad: boolean) => void
 }

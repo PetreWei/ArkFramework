@@ -3,7 +3,7 @@ import type {Operator} from "./roster"
 
 // API and provider versions evolve independently of the desktop release.
 export const apiVersion = 1
-export const workspaceVersion = 4
+export const workspaceVersion = 5
 
 export interface WorkspaceInfo {
   version:number

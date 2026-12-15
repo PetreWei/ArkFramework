@@ -14,7 +14,7 @@ function change(e:Event) {
   if (key === "id") r.value.edit(el.value)
   else r.value.updateBuild(key,el.value)
 }
-function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.module) }
+function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.module,pref.potential) }
 </script>
 <template>
   <template v-if="m">
@@ -64,8 +64,9 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
       <button id="maxLevel" @click="apply('level')">{{ t("精英满级","Max level") }}</button>
       <button id="maxMember" @click="apply('member')">{{ t("满练度","Max build") }}</button>
       <button id="maxSquad" :disabled="!r.canSave" @click="apply('all')">{{ t("全队满练度","Max squad") }}</button>
+      <button v-if="r.canRedo" id="redoTraining" @click="apply('redo')">{{ t("重做","Redo") }}</button>
       <button v-if="r.canUndo" id="undoTraining" @click="apply('undo')">{{ t("撤销","Undo") }}</button>
-      <details><summary>{{ t("满练度偏好","Build preferences") }}</summary>
+      <details><summary>{{ t("批量调整与满练度偏好","Batch & build preferences") }}</summary>
         <select id="preferredSkill" v-model="pref.skill" :aria-label="t('优先技能','Preferred skill')">
           <option value="">{{ t("保留技能，默认 S1","Keep skill or S1") }}</option>
           <option v-for="i in 3" :value="String(i)" :key="i">S{{ i }}</option>
@@ -74,6 +75,11 @@ function apply(action:string) { r.value.applyTraining(action,pref.skill,pref.mod
           <option value="">{{ t("保留模组，优先 X","Keep module or X") }}</option>
           <option>X</option><option>Y</option><option>Z</option><option value="none">{{ t("不装备","Unequip") }}</option>
         </select>
+        <button :disabled="!r.canSave||(!pref.skill&&!pref.module)" @click="apply('equipment')">{{ t("仅切换全队已解锁技能与模组","Switch unlocked skills and modules") }}</button>
+        <select v-model.number="pref.potential" :aria-label="t('全队潜能','Squad potential')">
+          <option v-for="n in 6" :key="n" :value="n">{{ t("潜能 ","P") }}{{ n }}</option>
+        </select>
+        <button :disabled="!r.canSave" @click="apply('potential')">{{ t("应用全队潜能","Set squad potential") }}</button>
       </details>
     </div>
   </template>

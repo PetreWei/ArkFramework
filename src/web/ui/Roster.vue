@@ -6,6 +6,13 @@ import Training from "./Training.vue"
 const {dock=false} = defineProps<{dock?:boolean}>()
 const file = ref<HTMLInputElement>(), cards = ref<HTMLElement>()
 const drag = ref(""), over = ref(-1)
+const note = ref({name:"",tags:"",notes:"",favorite:false})
+const filter = ref("")
+const current = computed(()=>r.value.presets[r.value.slotIndex])
+watch(current, p=>{note.value={name:p?.name||"",tags:p?.tags||"",notes:p?.notes||"",favorite:!!p?.favorite}}, {immediate:true})
+const choices = computed(()=>r.value.presets.map((p,i)=>({p,i})).filter(({p,i}) =>
+  i===r.value.slotIndex || !filter.value || [p?.name,p?.label,p?.tags,p?.notes,p?.stage,...(p?.members||[]).map(m=>nameOf(m.id))]
+    .join(" ").toLowerCase().includes(filter.value.toLowerCase())).sort((a,b)=>Number(!!b.p?.favorite)-Number(!!a.p?.favorite)))
 const rank = ["","#ccc","#a6df72","#61bbfa","#ceacff","#ffcf73","#ff9756"]
 const vPortrait:ObjectDirective<HTMLImageElement,string> = {
   mounted(el,{value}) { r.value.image(el,value,el.hasAttribute("data-large")) }
@@ -76,11 +83,21 @@ function readFile() {
     </div>
     <div v-if="r.presets.length" id="profiles">
       <select id="squadSlot" :aria-label="t('编队槽','Squad slot')" :value="r.slotIndex" @change="r.selectSlot(+($event.target as HTMLSelectElement).value)">
-        <option v-for="(p,i) in r.presets" :key="i" :value="i">{{ t("编队 ","Squad ") }}{{ i+1 }} / {{ p?.members?.length ? p.label+" · "+nameOf(p.members[0].id)+" ×"+p.members.length : t("空","Empty") }}</option>
+        <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.favorite?"★ ":"" }}{{ p?.name || t("编队 ","Squad ")+(i+1) }} / {{ p?.members?.length ? p.label+" · "+nameOf(p.members[0].id)+" ×"+p.members.length : t("空","Empty") }}</option>
       </select>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
-      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam">{{ t("保存编队","Save squad") }}</button>
+      <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存编队","Save squad") }}</button>
     </div>
+    <details v-if="!dock && r.presets.length" class="squadInfo">
+      <summary>{{ t("管理编队 · 另存为","Manage squads · Save as") }}</summary>
+      <div>
+        <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
+        <input v-for="key in (['name','tags','notes'] as const)" :key="key" :maxlength="key==='notes'?200:48"
+          :aria-label="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" :placeholder="t(({name:'名称',tags:'标签',notes:'备注'})[key],key)" v-model.trim="note[key]">
+        <label><input type="checkbox" v-model="note.favorite">{{ t("收藏","Star") }}</label>
+        <button :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam(note,true)">{{ t("另存为新编队","Save as new squad") }}</button>
+      </div>
+    </details>
     <div class="slots" id="slots">
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
         role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
@@ -144,4 +161,10 @@ function readFile() {
 .slot.editing {border:1px solid var(--mint)}
 .slot:focus-visible {outline:2px solid white;outline-offset:2px}
 .slot.over {box-shadow:0 0 0 2px var(--mint)}
+</style>
+<style scoped>
+.squadInfo{margin:10px 0;color:var(--soft);font-size:13px}
+.squadInfo summary{cursor:pointer}
+.squadInfo div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px}
+.squadInfo input:not([type=checkbox]){flex:1 1 135px;min-width:0}
 </style>

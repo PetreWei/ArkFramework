@@ -1,4 +1,4 @@
-import {catalog, preferences} from "./stores"
+import {catalog, preferences, session} from "./stores"
 import * as ArkUI from "./main"
 import {kind, t, categories} from "./i18n"
 import {load} from "./selection"
@@ -28,6 +28,10 @@ export function stage() {
     filters: {category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage},
     change(f) { ({category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage} = f); },
     starred: catalog.starred, recent: catalog.recentStages, squad: preferences.squadPanel, details: catalog.d, panel,
+    history: session.info?.details ? () => {
+      preferences.historyStage=catalog.current?.id ?? ""
+      preferences.mode="history"
+    } : undefined,
     mark(id) {
       if (catalog.starred.has(id)) catalog.starred.delete(id);
       else catalog.starred.add(id);

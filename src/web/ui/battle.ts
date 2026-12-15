@@ -71,7 +71,7 @@ export function pollDelay() {
   if (session.live?.suspended) return 1000;
   if (!session.live?.connected) return 3000;
   if (session.live.queued || session.live.owned) return 280;
-  return preferences.mode === "history" ? 2500 : 700;
+  return preferences.mode === "history" ? 2500 : preferences.mode === "live" ? 700 : 1400;
 }
 // A fresh snapshot proves connectivity, never the outcome of a lost command.
 // Acknowledging only unlocks the UI. No command is replayed.

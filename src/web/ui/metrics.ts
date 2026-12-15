@@ -14,12 +14,16 @@ export interface Meter {
   recent?: number
   hud?: {dp?:number; life?:number; slots?:number; remaining?:number; enemyTotal?:number; countedKills?:number; countedLeaks?:number; estimatedKills?:number; estimatedLeaks?:number}
   series?: [number,number][]
+  operatorSeries?: Record<string,[number,number][]>
+  timeline?: [number,number,number,number,number][] // second, DP, life, valid kills, leaks
+  timelineTruncated?: boolean
   rows: Hit[]
 }
 import type {Member} from "./roster"
+export type SquadInfo = {name?:string;tags?:string;notes?:string;favorite?:boolean}
 export interface RecordEntry extends Meter {
   time:number
-  squad:{members:Member[]; stage:string; label:string}
+  squad:SquadInfo & {members:Member[]; stage:string; label:string}
 }
 export interface AnalysisView {
   history:boolean
@@ -28,7 +32,10 @@ export interface AnalysisView {
   connected:boolean
   meter?:Meter
   count?:number
-  records:()=>Promise<RecordEntry[]>
+  historyStage:string
+  setHistoryStage:(id:string)=>void
+  stageLabel:(id:string)=>string
+  records:(offset?:number,stage?:string)=>Promise<RecordEntry[]>
   restore:(squad:RecordEntry["squad"])=>void
   name:(id:string)=>string
   module:(id:string,mod:string)=>string
@@ -61,8 +68,8 @@ export function enemyStats(m:Meter, liveTotal?:number) {
     ? {kills, leaks} : null
   return {done, estimate}
 }
-export function plot(m:Meter) {
-  const length=Number.isFinite(m.elapsed)?Math.max(1,Math.ceil(m.elapsed)):1
+export function plot(m:Meter, duration=m.elapsed) {
+  const length=Number.isFinite(duration)?Math.max(1,Math.ceil(duration)):1
   const step=Math.ceil(length/180)
   const points:number[]=Array(Math.ceil(length/step)).fill(0)
   for(const [sec,amount] of m.series||[]) {

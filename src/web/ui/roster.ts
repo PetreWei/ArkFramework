@@ -1,3 +1,4 @@
+import type {SquadInfo} from "./metrics"
 import { reactive, shallowRef } from "vue"
 
 type Gate = [number,number]
@@ -24,21 +25,22 @@ interface Roster {
   member:Member|null
   limits:{cap:number;max:number}|null
   classes:Record<string,string>
-  presets:({label:string; members:Member[]}|null)[]
+  presets:(SquadInfo & {stage:string; label:string; members:Member[]}|null)[]
   slotIndex:number
   savingSlot:boolean
   canSave:boolean
+  canRedo:boolean
   canUndo:boolean
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
   chooseSlot:(index:number)=>void
-  storeTeam:()=>void
+  storeTeam:(info?:SquadInfo,copy?:boolean)=>void
   recallTeam:()=>void
   exportTeam:()=>void
   importTeam:(file:File)=>void
   updateBuild:(key:keyof Member,value:string)=>void
-  applyTraining:(action:string,skill:string,mod:string)=>void
+  applyTraining:(action:string,skill:string,mod:string,potential?:number)=>void
   matchMeta:(op:Training,criteria:typeof filters)=>boolean
   unlocked:(member:Member,gate:Gate)=>boolean
   selectSlot:(index:number)=>void
@@ -48,6 +50,6 @@ interface Roster {
 export const roster = shallowRef<Roster>(null!)
 export function updateRoster(view:Roster) { roster.value = view }
 export const filters = reactive({branch:"",position:"",factions:"",query:"",role:"",stars:"",page:0})
-export const preferences = reactive({skill:"",module:""})
+export const preferences = reactive({skill:"",module:"",potential:6})
 export const t = (zh:string,en:string) => roster.value.english ? en : zh
 export const nameOf = (id:string) => roster.value.ops.find(o=>o.id===id)?.name || id

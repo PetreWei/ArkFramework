@@ -1,3 +1,4 @@
+import type {SquadInfo} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
@@ -23,13 +24,27 @@ export function updateBuild(key:keyof Member, value:string) {
   save();
   roster();
 }
-export function applyTraining(action:string, skill:string, mod:string) {
+export function applyTraining(action:string, skill:string, mod:string, potential=6) {
   const before = squad.team.map(id => ({...(squad.builds[id] ?? defaults(id))}));
-  const next = action === "undo" ? squad.undoTraining : before.map(m =>
-    action === "all" || m.id === squad.editing ? promote(m, action !== "level", skill, mod) : m);
+  const next = action === "redo" ? squad.redoTraining : action === "undo" ? squad.undoTraining : before.map(m => {
+    if(action==="potential")return {...m,potential}
+    if(action==="equipment") {
+      const preferred=promote(m,true,skill,mod)
+      const next={...m,skill:skill?preferred.skill:m.skill,module:mod?preferred.module:m.module}
+      const {cap,max}=limits(next)
+      if(skill && (preferred.skill!==Number(skill) || !cap)) next.skill=m.skill
+      else if(skill) next.skillLevel=Math.min(m.skillLevel,cap)
+      if(mod==="none") {next.module="";next.moduleLevel=0}
+      else if(mod && (!max || !catalog.training[m.id].modules.find(x=>x.id===preferred.module)?.code.endsWith("-"+mod))) next.module=m.module
+      else if(mod)next.moduleLevel=Math.max(1,Math.min(max,m.moduleLevel))
+      return next
+    }
+    return action === "all" || m.id === squad.editing ? promote(m, action !== "level", skill, mod) : m
+  });
   Object.assign(squad.builds, checked(next, squad.team));
   save();
   if (action !== "undo") squad.undoTraining = before;
+  else squad.redoTraining = before;
   roster();
 }
 
@@ -62,14 +77,16 @@ export function chooseSlot(i:number) {
   roster();
 }
 
-export async function storeTeam() {
+export async function storeTeam(info:SquadInfo={},copy=false) {
   if (squad.savingSlot || !squad.team.length || !catalog.current) return;
-  if (squad.presets[squad.slotIndex] && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return;
+  const index=copy ? squad.presets.length : squad.slotIndex;
+  if (index>=256) return;
+  if (squad.presets[index] && !confirm(t("覆盖这个编队槽？", "Overwrite this slot?"))) return;
   squad.savingSlot = true;
   roster();
   try {
-    const saved = await saveSlot({slot:squad.slotIndex + 1,
-      expected:squad.presets[squad.slotIndex] ?? null, squad:snapshot()});
+    const saved = await saveSlot({slot:index + 1,
+      expected:squad.presets[index] ?? null, squad:{...info,...snapshot()}});
     if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
       squad.presets = saved.slots;
       return flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."));
@@ -78,6 +95,7 @@ export async function storeTeam() {
       return flash(t("编队文件损坏，已保留原文件", "Invalid squad file. Original preserved."));
     if (!Array.isArray(saved)) throw Error();
     squad.presets = saved;
+    squad.slotIndex = index;
     flash(t("编队已保存到本机", "Squad saved locally"));
   } catch {
     flash(t("保存失败", "Save failed"));
@@ -126,7 +144,7 @@ export function roster() {
     team: [...squad.team], chosen: squad.chosen, ops: catalog.ops, training: catalog.training, member, limits: member ? limits(member) : null,
     classes: Object.fromEntries(Object.entries(roles).map(([k,v]) => [k,t(...v)])),
     presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, canSave: !!catalog.current && !!squad.team.length && squad.team.every(id => catalog.training[id]),
-    canUndo: !!squad.undoTraining, image,
+    canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     move, removeMember, chooseSlot, storeTeam, recallTeam, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
     selectSlot(index) { squad.slotIndex = index; roster(); },

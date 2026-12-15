@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {monitor} from "./api"
 import { computed } from "vue"
 import {page,toast} from "./pages"
 import Analysis from "./Analysis.vue"
@@ -26,14 +27,14 @@ const status = computed(() => ({
 <template>
   <header><div class="wrap">
     <strong><svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path fill="#5be2cf" d="M1 31 17 2l4 8-11 21zm12 0 5-9h8l5 9z"/><path fill="white" d="m20 19 4-7 11 19h-3l-7-12z"/></svg>ArkFramework</strong>
-    <nav :aria-label="t('工作台','Workspace')">
+    <nav v-if="!monitor" :aria-label="t('工作台','Workspace')">
       <button v-for="[key,label] in tabs" :key="key" :id="key+'Tab'" :class="{on:state.mode===key}"
         :aria-current="state.mode===key?'page':undefined" @click="api.navigate(key)">{{ label }}</button>
     </nav>
     <div class="tools">
       <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
       <button id="lang" @click="api.language">{{ t("EN","简中") }}</button>
-      <button id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
+      <button v-if="!monitor" id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
     </div>
   </div></header>
   <div v-if="state.runtimeIssue" class="wrap draft-warning" role="alert">

@@ -2,7 +2,7 @@ import {catalog, preferences, session, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {t} from "./i18n"
-import {api, json, changeSystem, expired} from "./api"
+import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
 import {restoreEditor, restoreLiveTeam} from "./startup"
 import {roster} from "./squads"
@@ -12,7 +12,7 @@ import {stage} from "./stage"
 import {load} from "./selection"
 import {draftWriter, pendingDraft, readDraft} from "./draft"
 import {visiblePoll} from "./polling"
-import {watch, watchEffect} from "vue"
+import {ref, watch, watchEffect} from "vue"
 
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 export function shellSnapshot() {
@@ -77,16 +77,35 @@ export async function start() {
     await readDraft();
     if (session.info.details) {
       await pollBattle(true);
-      restoreLiveTeam();
+      if(monitor) preferences.mode="live"
+      else restoreLiveTeam();
     }
     session.ready = true;
     session.connection = "online";
     const first = catalog.stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || catalog.stages[0];
     if (first) load(first, true);
-    const stopPoll = session.info.details ? visiblePoll(pollBattle, pollDelay) : undefined;
+    const visible=ref(!document.hidden)
+    const visibility=()=>{visible.value=!document.hidden}
+    document.addEventListener("visibilitychange",visibility)
+    const streaming=()=>!!(visible.value && preferences.mode==="live" && session.live?.owned &&
+      !session.sending && !session.live.suspended && !session.live.queued && session.live.instance)
+    let received=0
+    const stopPoll = session.info.details ? visiblePoll(async()=>{
+      if (!streaming() || Date.now()-received>1200) await pollBattle()
+    }, pollDelay) : undefined;
     try {
-      await ArkUI.watchService(connection => { session.connection = connection; });
+      await ArkUI.watchService(connection => { session.connection = connection; }, {
+        enabled:streaming,
+        subscribe:restart=>watch(streaming,()=>{received=0;restart()},{flush:"sync"}),
+        receive:result=>{
+          if(!streaming() || session.reading || !result?.connected || result.error ||
+             result.instance!==session.live?.instance) return
+          received=Date.now()
+          session.live=result
+        }
+      });
     } finally {
+      document.removeEventListener("visibilitychange",visibility)
       stopPoll?.();
     }
     return;

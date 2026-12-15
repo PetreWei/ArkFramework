@@ -19,7 +19,16 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
         };
     };
     server.Get("/api/v1/squads", query(&StageProvider::slots));
-    server.Get("/api/v1/history", query(&StageProvider::history));
+    server.Get(R"(/api/v1/history(?:/([0-9]{1,7}))?)", [provider](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Cache-Control", "no-store");
+        if (!provider) { res.status = 404; return; }
+        try {
+            const unsigned offset = req.matches[1].matched ? std::stoul(req.matches[1].str()) : 0;
+            const auto stage = req.get_param_value("stage");
+            if (stage.size()>160 || stage.find_first_of("\r\n")!=std::string::npos) { res.status=400; return; }
+            res.set_content(provider->history(offset, stage), "application/json; charset=utf-8");
+        } catch (...) { res.status = 500; }
+    });
     server.Get("/api/v1/training", query(&StageProvider::training));
     server.Get("/api/v1/battle", query(&StageProvider::status));
     auto write = [provider, &origin](std::string (StageProvider::*save)(const std::string&)) {

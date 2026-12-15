@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, reactive, watch } from "vue"
+import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from "vue"
 import { searchStages, type StageView } from "./stages"
 const { view } = defineProps<{view: StageView}>()
 const t = (zh:string,en:string) => view.english ? en : zh
@@ -25,11 +25,32 @@ const hasRules = computed(() => view.catalog.some(s => s.preset !== undefined))
 const rows = computed(() => searchStages({...view,starred}, f))
 watch(f, () => {
   view.change({...f})
-  open.value = true
   limit.value = 60
   if (results.value) results.value.scrollTop = 0
 }, {flush:"sync"})
+const selected = computed(()=>rows.value.some(s=>s.id===view.current.id) ? view.current.id : "")
+function choose(id:string) {
+  if (id) view.select(id)
+  open.value=false
+}
+function shortcut(e:KeyboardEvent) {
+  if (!e.isComposing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+      (e.key==="ArrowUp"||e.key==="ArrowDown") && !(e.target as Element)?.closest("input,select,textarea,[contenteditable]")) {
+    const target=view.adjacent[e.key==="ArrowDown"?1:0]
+    if(target){e.preventDefault();choose(target.id)}
+    return
+  }
+  if (e.defaultPrevented || e.isComposing || e.altKey) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k") {
+    e.preventDefault()
+    open.value=true
+    nextTick(()=>input.value?.select())
+  }
+}
+onMounted(()=>window.addEventListener("keydown",shortcut))
+onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 function search(value:string) {
+  open.value=true
   if (f.followStage && value.trim()) {
     f.followStage = false
     f.category = f.zone = ""
@@ -38,8 +59,7 @@ function search(value:string) {
 }
 function reset() {
   Object.assign(f,{category:"",zone:"",variant:"",restriction:"",scope:"",keywords:"",followStage:false})
-  open.value = true
-  input.value?.focus()
+  open.value = false
 }
 function mark(id:string) {
   if (starred.has(id)) starred.delete(id)
@@ -72,6 +92,28 @@ function first(e:KeyboardEvent) {
         <option value="">{{ t("全部章节与活动","All chapters and events") }}</option>
         <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
       </select>
+      <div class="questNav">
+        <button v-for="(s,i) in view.adjacent" :key="i" :disabled="!s"
+          :aria-label="i?t('下一关','Next stage'):t('上一关','Previous stage')"
+          :aria-keyshortcuts="i?'Alt+ArrowDown':'Alt+ArrowUp'"
+          :title="s ? [s.area,s.code,s.name,s.difficulty].join(' · ') : ''"
+          @click="s && choose(s.id)">{{ i ? "›" : "‹" }}</button>
+        <select id="quest" :aria-label="t('选择关卡','Select stage')" :value="selected"
+          @change="choose(($event.target as HTMLSelectElement).value)">
+          <option v-if="!selected" value="" disabled>{{ rows.length ? t('选择关卡','Select stage')+' · '+rows.length : t('无匹配','No matches') }}</option>
+          <option v-for="s in rows" :key="s.id" :value="s.id">{{ s.code }} · {{ s.name }} · {{ s.difficulty }}{{ !f.zone && s.area?' / '+s.area:'' }}</option>
+        </select>
+      </div>
+      <button class="favorite" :aria-pressed="starred.has(view.current.id)" :aria-label="t('收藏当前关卡','Star current stage')" @click="mark(view.current.id)">{{ starred.has(view.current.id) ? '★' : '☆' }}</button>
+      <input id="search" ref="input" type="search" :value="f.keywords" :aria-label="t('搜索关卡','Search stages')"
+        :placeholder="t('搜索关卡  Ctrl K','Search stages  Ctrl K')" aria-keyshortcuts="Control+k Meta+k"
+        @focus="open=true" @input="search(($event.target as HTMLInputElement).value)" @keydown.enter="first">
+      <button id="toggleResults" :class="{activeFilter:f.variant||f.restriction||f.scope}" ref="toggle" aria-controls="matches" :aria-expanded="open" @click="open=!open">
+        {{ open ? t("收起 ▴","Hide ▴") : t("筛选 ▾","Filters ▾") }}
+      </button>
+    </div>
+    <div id="matches" v-if="open">
+      <div class="filters">
       <select id="variant" v-model="f.variant" :aria-label="t('全部难度','All difficulties')">
         <option value="">{{ t("全部难度","All difficulties") }}</option>
         <option v-for="v in variants" :key="v">{{ v }}</option>
@@ -86,15 +128,8 @@ function first(e:KeyboardEvent) {
         <option value="star">{{ t("收藏","Starred") }}</option>
         <option value="recent">{{ t("最近选择","Recent") }}</option>
       </select>
-      <input id="search" ref="input" type="search" :value="f.keywords" :aria-label="t('搜索关卡','Search stages')"
-        :placeholder="t('编号、名称、章节、活动或 ID','Code, name, chapter, event or ID')"
-        @focus="open=true" @input="search(($event.target as HTMLInputElement).value)" @keydown.enter="first">
       <button id="reset" @click="reset">{{ t("重置","Reset") }}</button>
-      <button id="toggleResults" ref="toggle" aria-controls="matches" :aria-expanded="open" @click="open=!open">
-        {{ open ? t("收起 ▴","Hide ▴") : t("关卡 ▾","Stages ▾") }}
-      </button>
-    </div>
-    <div id="matches" v-if="open">
+      </div>
       <div id="hits" role="status">{{ rows.length }} / {{ view.catalog.length }} {{ t("个关卡","stages") }}</div>
       <div id="results" ref="results" @scroll="more">
         <div class="stageChoice" v-for="s in rows.slice(0,limit)" :key="s.id">
@@ -109,3 +144,14 @@ function first(e:KeyboardEvent) {
     </div>
   </div>
 </template>
+<style scoped>
+.questNav,.filters{display:flex;align-items:center;gap:5px}
+.questNav{flex:2 1 285px;min-width:0}
+.questNav select{flex:1;width:0;color:var(--mint);font-weight:650}
+.questNav button,.favorite{font-size:21px;padding:0;width:36px;height:36px;line-height:1}
+.questNav button:nth-child(2){order:2}
+.activeFilter,.favorite[aria-pressed=true]{color:#ffd071}
+.filters{flex-wrap:wrap;margin-top:10px}
+#search{min-width:0;flex:1 1 155px}
+@media(max-width:700px){.questNav{flex-basis:calc(100% - 48px)}}
+</style>

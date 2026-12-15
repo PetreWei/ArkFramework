@@ -22,6 +22,7 @@ export function restore(saved:{members:Member[],stage:string}|null) {
 }
 export function save() {
   squad.undoTraining = null;
+  squad.redoTraining = null;
   if (catalog.catalogReady && squad.team.every((id) => catalog.training[id]))
     sessionStorage.training = JSON.stringify(squad.team.map((id) => squad.builds[id] ?? defaults(id)));
   sessionStorage.squad = JSON.stringify(squad.team);

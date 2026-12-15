@@ -8,7 +8,8 @@ type Edit = {action:"sync"|"start"; instance:string; members:string[]; stage:str
 type SlotEdit = {slot:number; expected:Squad|null; squad:Squad}
 export const apiBase = "/api/v" + apiVersion + "/"
 const token = location.hash.slice(1) || sessionStorage.session;
-history.replaceState(null, "", "/");
+export const monitor=location.search==="?monitor=1"
+history.replaceState(null, "", monitor?"/?monitor=1":"/");
 if (token) sessionStorage.session = token;
 export const headers = { Authorization: "Bearer " + token };
 export class HttpError extends Error {
@@ -54,7 +55,11 @@ export async function changeSystem(body:string) {
 
 // A stream slot is optional. Excess tabs receive a single authenticated
 // heartbeat every five seconds and resume streaming when a slot is available.
-export async function watchService(update:(state:string)=>void) {
+export async function watchService(update:(state:string)=>void, stream?:{
+  enabled:()=>boolean
+  subscribe:(restart:()=>void)=>()=>void
+  receive:(snapshot:RuntimeSnapshot)=>void
+}) {
   let failures = 0
   let changed = false
   const report = (dirty:boolean) => {
@@ -64,10 +69,13 @@ export async function watchService(update:(state:string)=>void) {
   }
   while (sessionStorage.session) {
     const controller = new AbortController()
+    const battle=!!stream?.enabled()
+    let switching=false
+    const unsubscribe=stream?.subscribe(()=>{ switching=true; controller.abort() })
     const expire = () => controller.abort()
     let timer = setTimeout(expire, 15000)
     try {
-      const response = await fetch(apiBase + "events?fallback=1", {headers, signal:controller.signal})
+      const response = await fetch(apiBase + "events?fallback=1"+(battle?"&battle=1":""), {headers, signal:controller.signal})
       requireSuccess(response)
       if (!response.body) throw Error("Empty event stream")
       if (response.headers.get("Content-Type")?.startsWith("application/json")) {
@@ -90,6 +98,10 @@ export async function watchService(update:(state:string)=>void) {
           if (!frames.length) continue
           clearTimeout(timer)
           timer = setTimeout(expire, 15000)
+          if (battle && !switching) for (const frame of frames) {
+            const prefix="event: battle\ndata: "
+            if(frame.startsWith(prefix)) stream?.receive(JSON.parse(frame.slice(prefix.length)))
+          }
           report(frames.some(f => f.startsWith("event: index-changed")))
         }
       } finally { reader.releaseLock() }
@@ -101,9 +113,11 @@ export async function watchService(update:(state:string)=>void) {
       // Transient disconnect. Only the event stream is retried.
     }
     finally {
+      unsubscribe?.()
       clearTimeout(timer)
       controller.abort()
     }
+    if(switching)continue
     update("off")
     if (!sessionStorage.session) return
     failures = Math.min(5, failures + 1)
