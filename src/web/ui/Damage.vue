@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, type ObjectDirective } from "vue"
-import { plot, progress, rate, total, type Meter, type AnalysisView } from "./metrics"
+import { plot, enemyStats, rate, total, type Meter, type AnalysisView } from "./metrics"
 
 const {view,m}=defineProps<{view:AnalysisView;m:Meter}>()
 const t=(zh:string,en:string)=>view.english?en:zh
@@ -10,19 +10,21 @@ const sum=computed(()=>total(m))
 const chart=computed(()=>plot(m))
 const metrics=computed(()=>{
   const hud=m.hud||{}
-  const done=progress(view.count,hud.remaining)
+  const {done,estimate}=enemyStats(m,view.history ? undefined : view.count)
   return [
     [t("游戏时间","Duration"),num(m.elapsed)+" s"],
     ...view.history?[]:[
       [t("部署费用","DP"),num(hud.dp)],
       [t("生命值","Life"),num(hud.life)],
-      [done?t("敌方进度 · 含漏怪","Progress incl. leaks"):t("剩余敌人","Enemies left"),done||num(hud.remaining)],
       [t("剩余部署位","Free slots"),num(hud.slots)],
       [t("近 5 秒 DPS","5s DPS"),num(m.recent)]
     ],
-    ...(hud.estimatedKills != null && hud.estimatedLeaks != null ? [
-      [t("击杀 · 估算","Kills · est."),num(hud.estimatedKills)],
-      [t("漏怪 · 估算","Leaks · est."),num(hud.estimatedLeaks)]
+    ...(done || (hud.remaining != null && hud.remaining >= 0) ? [
+      [done?t("敌方进度 · 含漏怪","Progress incl. leaks"):t("剩余敌人","Enemies left"),done||num(hud.remaining)]
+    ] : []),
+    ...(estimate ? [
+      [t("击杀 · 估算","Kills · est."),num(estimate.kills)],
+      [t("漏怪 · 估算","Leaks · est."),num(estimate.leaks)]
     ] : []),
     [t("总伤害","Damage"),num(sum.value)],
     [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))]

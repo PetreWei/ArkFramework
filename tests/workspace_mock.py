@@ -19,6 +19,10 @@ def check(exe, root):
     (root / "data/resource-index.tsv").write_text(
         "ark-resources-v1\t1\t1\nS\tmain_00-01\tTest\t0-1\tMAIN\t0\n"
         "C\tchar_286_cast3\tTest\tT1\tWARRIOR\t1\n", encoding="utf8")
+    (root / "data/enemy-index.json").write_text(json.dumps({
+        key + "@0": {"lifePointReduce": 1, "notCountInTotal": False}
+        for key in ("enemy_1007_slime", "enemy_1002_nsabr")
+    }))
     proc = subprocess.Popen([exe, root, "180"], stdout=subprocess.PIPE, text=True)
     stop = threading.Event()
     seen = []
@@ -72,6 +76,24 @@ def check(exe, root):
         (history / "1700000000099.json").write_text("not json")
         (history / "1700000000098.json").write_text('{"rows":[],"squad":{"members":[]},"series":[],"time":"bad"}')
         assert [r["time"] for r in call("history")] == list(range(51, 1, -1))
+        trial = history / "1700000000051.json"
+        def replay(life, remaining, partial=False):
+            raw = json.dumps(dict(time=51, stage="main_00-01", rows=[], series=[], squad=dict(members=[]),
+                                  partial=partial, hud=dict(kills=0, life=life, remaining=remaining,
+                                                           estimatedKills=99, estimatedLeaks=99, enemyTotal=99)))
+            trial.write_text(raw)
+            hud = call("history")[0]["hud"]
+            assert trial.read_text() == raw
+            assert hud["loggerKills"] == 0 and "kills" not in hud
+            return hud
+
+        clear = replay(20, 0)
+        assert clear["enemyTotal"] == clear["estimatedKills"] == 11 and clear["estimatedLeaks"] == 0
+        leak = replay(19, 5)
+        assert leak["estimatedKills"] == 5 and leak["estimatedLeaks"] == 1
+        assert "estimatedKills" not in replay(16, 8)
+        for bad in (replay(20, 0, True), replay(20, 12)):
+            assert not {"enemyTotal", "estimatedKills", "estimatedLeaks"}.intersection(bad)
         assert seen == [], "Catalog and history must not poll the runtime"
         member = dict(id="char_286_cast3", elite=0, level=30, potential=6, skill=0,
                       skillLevel=1, module="", moduleLevel=0)

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {total,rate,progress,plot,selection} from "../src/web/ui/metrics.ts"
+import {total,rate,progress,enemyStats,plot,selection} from "../src/web/ui/metrics.ts"
 
 const m={elapsed:30,rows:[{actual:3096},{actual:754}],series:[[1,100],[1,50],[5,10]]}
 assert.equal(total(m),3850)
@@ -22,3 +22,11 @@ assert.deepEqual(selection(records,4,4),[4,null])
 assert.deepEqual(selection([],3,2),[null,null])
 assert.deepEqual(selection(records,null,null),[4,null])
 assert.deepEqual(selection(records,2,1),[2,null])
+
+const clear = {hud:{enemyTotal:11, remaining:0, loggerKills:0, estimatedKills:11, estimatedLeaks:0}}
+assert.deepEqual(enemyStats(clear,41),{done:"11 / 11",estimate:{kills:11,leaks:0}})
+assert.deepEqual(enemyStats({...clear,partial:true}),{done:null,estimate:null})
+assert.deepEqual(enemyStats({hud:{remaining:8,loggerKills:0}},11),{done:"3 / 11",estimate:null})
+assert.deepEqual(enemyStats({hud:{remaining:0,kills:0}}),{done:null,estimate:null})
+for (const patch of [{estimatedLeaks:-1},{estimatedKills:12},{estimatedKills:1.5},{remaining:12}])
+  assert.equal(enemyStats({hud:{...clear.hud,...patch}}).estimate,null)

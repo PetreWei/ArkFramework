@@ -12,7 +12,7 @@ export interface Meter {
   ended?: boolean
   partial?: boolean
   recent?: number
-  hud?: {dp?:number; life?:number; slots?:number; remaining?:number; estimatedKills?:number; estimatedLeaks?:number}
+  hud?: {dp?:number; life?:number; slots?:number; remaining?:number; enemyTotal?:number; estimatedKills?:number; estimatedLeaks?:number}
   series?: [number,number][]
   rows: Hit[]
 }
@@ -45,6 +45,17 @@ export function progress(count?:number,remaining?:number) {
   if (!count || !Number.isInteger(count) || remaining==null || !Number.isInteger(remaining)
     || remaining<0 || remaining>count) return null
   return (count-remaining)+" / "+count
+}
+// A history record must never inherit the currently selected map's enemy count.
+export function enemyStats(m:Meter, liveTotal?:number) {
+  const {remaining, enemyTotal, estimatedKills:kills, estimatedLeaks:leaks} = m.hud ?? {}
+  const count = enemyTotal ?? liveTotal
+  const done = m.partial ? null : progress(count,remaining)
+  const valid = (v:unknown):v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0
+  const estimate = !m.partial && valid(kills) && valid(leaks) && valid(remaining) &&
+    (count == null || (done && kills + leaks + remaining === count))
+    ? {kills, leaks} : null
+  return {done, estimate}
 }
 export function plot(m:Meter) {
   const length=Number.isFinite(m.elapsed)?Math.max(1,Math.ceil(m.elapsed)):1
