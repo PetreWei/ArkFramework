@@ -69,6 +69,22 @@ def run(exe, root, real):
             request(system, 503, form, "POST", "plugin:1:1:1")
             request(system, 204, form, "POST", "english=1")
             assert read("system")["english"] == 1
+        draft = "/api/v1/draft"
+        request(draft, 401, {})
+        request(draft, 403, auth, "POST", "{}")
+        if not real:
+            initial, head = request(draft)
+            assert json.loads(initial) is None
+            edit = {**form, "Content-Type": "application/json", "If-Match": head["ETag"]}
+            body = '{"version":1,"stage":"main","team":[],"recent":[],"starred":[]}'
+            request(draft, 400, edit, "POST", "{}")
+            request(draft, 403, dict(edit, Origin="https://example.org"), "POST", body)
+            _, saved = request(draft, 204, edit, "POST", body)
+            assert saved["ETag"] != head["ETag"]
+            request(draft, 412, edit, "POST", body.replace("main", "stale"))
+            assert read("draft") == json.loads(body)
+            assert (root/"web-draft.json").read_text() == body
+            assert not list(root.glob("web-draft-*.tmp"))
         battle = "/api/v1/battle"
         request("/api/v1/history", 401, {})
         request("/api/v1/history", 405, auth, "POST")

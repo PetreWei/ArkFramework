@@ -5,11 +5,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = vm.createContext({
-  sessionStorage: {}, document: {hidden: false}, setTimeout() {},
+  sessionStorage: { removeItem(key) { delete this[key]; } }, document: {hidden: false}, setTimeout() {},
   $: () => null, flash() {}, render() {}, esc: String,
 });
 const run = (code) => vm.runInContext(code, context);
-for (const name of ["state", "i18n", "rules", "training", "roster", "battle", "analysis"]) {
+for (const name of ["state", "i18n", "rules", "draft", "training", "roster", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web", name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, {filename: file});
 }
@@ -95,6 +95,14 @@ async function test() {
   assert.equal(context.analysis.count, undefined);
   run('live.queued=true; analysisPage()');
   assert.equal(context.analysis.meter, undefined);
+  run(`info = {details:true}; mode = "stage"; presets = [null];
+    applyDraft({version:1, stage:"stage", team:["a"], training:[defaults("a")],
+      mode:"team", panel:true, starred:["stage","gone"], recent:["gone","stage","stage"]})`);
+  assert.equal(run("team.join() + ':' + mode + ':' + sessionStorage.stage"), "a:team:stage");
+  assert.ok(run("squadPanel && starred.size===1 && starred.has('stage') && recentStages.join()==='stage'"));
+  assert.throws(() => run('applyDraft({version:1, team:["a","a"], starred:[], recent:[]})'));
+  assert.throws(() => run('applyDraft({version:1, team:["a"], training:[{}], starred:[], recent:[]})'));
+  assert.equal(run("team.join()"), "a");
   console.log("Web rules, reconnect and dispatch checks passed");
 }
 test().catch(error => { console.error(error); process.exitCode = 1; });

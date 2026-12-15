@@ -1,4 +1,4 @@
-async function load(e) {
+async function load(e, initial = false) {
   current = e;
   followStage = true;
   category = e.category || "";
@@ -8,6 +8,7 @@ async function load(e) {
   if (restriction && e.preset !== (restriction === "preset")) restriction = "";
   if (scope === "star" && !starred.has(e.id)) scope = "";
   sessionStorage.stage = e.id;
+  if (!initial) saveDraft();
   const v = ++serial;
   d = null;
   render();
@@ -30,7 +31,7 @@ function stage() {
       byId: new Map(catalog.map(s => [s.id, s])), originals: new Map(stages.map(s => [s.id,s])) };
   }
   roster();
-  function panel(value) { squadPanel = value; }
+  function panel(value) { squadPanel = value; saveDraft(); }
   ArkUI.stage({
     selection: serial, english: en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(current.id),
     categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),
@@ -41,11 +42,10 @@ function stage() {
     mark(id) {
       if (starred.has(id)) starred.delete(id);
       else starred.add(id);
-      sessionStorage.starred = JSON.stringify([...starred]);
+      saveDraft();
     },
     select(id) {
       recentStages = [id, ...recentStages.filter(x => x !== id)].slice(0, 24);
-      sessionStorage.recentStages = JSON.stringify(recentStages);
       load(stageCatalog.originals.get(id));
     },
   });

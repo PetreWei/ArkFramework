@@ -39,5 +39,6 @@ function save() {
   if (presets.length && team.every((id) => training[id]))
     sessionStorage.training = JSON.stringify(team.map((id) => builds[id] ?? defaults(id)));
   sessionStorage.squad = JSON.stringify(team);
+  saveDraft();
   battleBar();
 }

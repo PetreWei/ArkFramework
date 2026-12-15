@@ -33,6 +33,13 @@ const status = computed(() => ({
       <button id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
     </div>
   </div></header>
+  <div v-if="state.draftIssue" class="wrap draft-warning" role="alert">
+    {{ state.draftIssue === "conflict"
+      ? t("其他标签页已更新草稿。此页已暂停自动保存，请先备份编队再刷新。","Draft changed in another tab. Autosave paused. Back up this squad before refreshing.")
+      : state.draftIssue === "read"
+        ? t("无法读取本地草稿，已暂停自动保存。","Cannot read the local draft. Autosave paused.")
+        : t("草稿未写入磁盘，请先备份编队。","Draft not saved to disk. Back up your squad.") }}
+  </div>
   <System v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
@@ -44,3 +51,7 @@ const status = computed(() => ({
   </main>
   <div id="toast" role="status">{{ toast }}</div>
 </template>
+
+<style scoped>
+.draft-warning { padding-block: 10px; color: #ffca74; }
+</style>

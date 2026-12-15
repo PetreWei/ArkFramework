@@ -15,3 +15,6 @@
 __pycache__/
 /src/web/ui/node_modules/
 /src/web/ui/dist/
+
+/web-draft.json
+/web-draft-*.tmp

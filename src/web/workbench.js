@@ -28,7 +28,7 @@ async function image(img, id, portrait) {
   }
 }
 function shellSnapshot() {
-  return { mode, english: en, details: !!info?.details, connection,
+  return { mode, draftIssue, english: en, details: !!info?.details, connection,
     connected: !!live?.connected, owned: !!(live?.owned || live?.queued),
     ready: !!live?.ready, scene: live?.scene || "", instance: live?.instance || "",
     meter: !!live?.damage?.available };
@@ -41,7 +41,7 @@ async function changeSystem(body) {
   if (!response.ok) throw Error(String(response.status));
 }
 const updateShell = ArkUI.mount({
-  navigate(name) { mode = name; render(); },
+  navigate(name) { mode = name; saveDraft(); render(); },
   async language() {
     variant = "";
     en = !en;
@@ -53,6 +53,7 @@ const updateShell = ArkUI.mount({
   async stop() {
     if (!confirm(t("关闭本地服务？请先保存编队。", "Stop local service? Save your squad first."))) return;
     try {
+      await draftWriter;
       await api("stop", "POST");
       sessionStorage.removeItem("session");
       connection = "off";
@@ -105,6 +106,9 @@ async function start() {
       } catch {
         sessionStorage.removeItem("training");
       }
+    }
+    await readDraft();
+    if (info.details) {
       await pollBattle(true);
       if (!sessionStorage.squad && !sessionStorage.stage && live?.connected && valid(live.members)) {
         if (live.training && presets.length) {
@@ -126,7 +130,7 @@ async function start() {
     ready = true;
     connection = "online";
     const first = stages.find((s) => s.id === (sessionStorage.stage || "main_01-07")) || stages[0];
-    if (first) load(first); else render();
+    if (first) load(first, true); else render();
     let events;
     for (let i = 0; i < 6; i++) {
       events = await fetch("/api/v1/events", { headers });

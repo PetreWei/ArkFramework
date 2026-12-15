@@ -14,6 +14,7 @@ function analysisPage() {
       try {
         restore(squad);
         mode = "team";
+        saveDraft();
         render();
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));

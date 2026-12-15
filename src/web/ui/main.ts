@@ -5,6 +5,7 @@ export {updateRoster} from "./roster"
 export {stage,teamPage,analysisPage,flash} from "./pages"
 
 export interface Snapshot {
+  draftIssue: string
   mode: string
   english: boolean
   details: boolean

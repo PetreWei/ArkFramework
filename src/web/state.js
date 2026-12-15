@@ -17,8 +17,8 @@ let zone = "",
   restriction = "",
   scope = "",
   keywords = "";
-const starred = new Set(JSON.parse(sessionStorage.starred || "[]"));
-let recentStages = JSON.parse(sessionStorage.recentStages || "[]");
+const starred = new Set();
+let recentStages = [];
 let followStage = true;
 
 let chosen = -1;
