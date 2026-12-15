@@ -18,7 +18,11 @@ async page=>{
   if(await el("#slots .moduleBadge,#cards .moduleBadge,.loadout").count())throw Error("Unexpected card equipment row")
   if(await el("#teamMenu,#teamOptions,.lineup #battle,.collapse,#sync,#pull").count())throw Error("Unexpected squad menu")
   for(const id of ["sortTeam","renameSlot","import","export"]){
-    if(!await el(".lineup #"+id).isVisible())throw Error("Hidden squad action "+id)
+    if(!await el(".teamBar #"+id).isVisible())throw Error("Hidden squad action "+id)
+  }
+  for(const id of ["import","export","clear"]){
+    const button=el(".teamBar #"+id)
+    if(!await button.getAttribute("title") || !await button.getAttribute("aria-label"))throw Error("Missing icon label "+id)
   }
   const icons=el(".moduleBadge img")
   await page.waitForFunction(()=>[...document.querySelectorAll(".moduleBadge img")].every(img=>img.hidden || img.naturalWidth>0))
@@ -30,9 +34,9 @@ async page=>{
   await page.screenshot({path:"build/loadout720.png"})
   const bounds=await page.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
-    return [rect(".lineup").width-rect(".library").width,rect(".lineup #export").bottom-rect(".lineup").bottom]
+    return [rect(".lineup").width-rect(".library").width,Math.abs(rect("#export").top-rect("#squadSlot").top)]
   })
-  if(bounds[1]>0)throw Error("Export below fold "+bounds[1])
+  if(bounds[1]>1)throw Error("Squad header wrapped "+bounds[1])
   if(Math.abs(bounds[0])>1)throw Error("Unequal panels")
   const equipment=await el("#edit-skill option:checked,#edit-module option:checked").allTextContents()
   if(!equipment[0].includes("High-Impact Assault") || !equipment[1].includes("Piledriver"))throw Error("Missing equipment names")
@@ -71,10 +75,17 @@ async page=>{
   await el("#edit-id").selectOption({index:1})
   if(await el("#edit-id").inputValue()==="char_222_bpipe")throw Error("Operator selection")
   await el("#edit-id").selectOption("char_222_bpipe")
+  const download=page.waitForEvent("download")
+  await el("#export").click()
+  const saved=await download
+  if(saved.suggestedFilename()!=="ark-squad.json")throw Error("Unexpected export filename")
   await slots.nth(1).dblclick()
   const remaining=initial.filter((_,i)=>i!==1)
   if(String(await order())!==String(remaining))throw Error("Double-click must remove only the targeted member")
   await el("#slots .slot:not(.filled)").first().dblclick()
   if(String(await order())!==String(remaining))throw Error("Empty slot removed a member")
+  await el("#file").setInputFiles(await saved.path())
+  await page.waitForFunction(count=>document.querySelectorAll("#slots .filled").length===count,initial.length)
+  if(String(await order())!==String(initial))throw Error("Imported squad order changed")
   return bounds
 }

@@ -103,14 +103,25 @@ function readFile() {
         <option v-for="{p,i} in choices" :key="i" :value="i">{{ p?.name || t("编队 ","Squad ")+(i+1) }}</option>
       </select>
       <button id="renameSlot" :aria-pressed="renaming" :aria-label="t('重命名编队','Rename squad')" :title="t('重命名编队','Rename squad')" @click="renaming=!renaming">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
       </button>
       <button id="newSlot" :aria-label="t('新槽位','New slot')" :title="t('另存为新编队','Save as new squad')" :disabled="!r.canSave||r.savingSlot||r.presets.length>=256" @click="r.storeTeam(renaming?note:{...note,name:''},true)">＋</button>
       <button id="recall" :disabled="!r.presets[r.slotIndex]||r.savingSlot" @click="r.recallTeam">{{ t("切换","Load") }}</button>
       <button id="storeTeam" :disabled="!r.canSave||r.savingSlot" @click="r.storeTeam(note)">{{ t("保存","Save") }}</button>
       </template>
       <button id="sortTeam" :disabled="r.team.length<2" @click="r.sortTeam">{{ t("排序","Sort") }}</button>
-      <button id="clear" :disabled="!r.team.length" @click="r.clear">{{ t("清空","Clear") }}</button>
+      <div class="fileActions">
+        <button id="import" :title="t('导入','Import')" :aria-label="t('导入','Import')" @click="file?.click()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        </button>
+        <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
+        <button id="export" :title="t('导出','Export')" :aria-label="t('导出','Export')" @click="r.exportTeam">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg>
+        </button>
+      </div>
+      <button id="clear" :title="t('清空','Clear')" :aria-label="t('清空','Clear')" :disabled="!r.team.length" @click="r.clear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+      </button>
     </div>
     <div class="slots" id="slots">
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i,editing:r.team[i]===r.member?.id && !!r.member}"
@@ -130,11 +141,6 @@ function readFile() {
       </div>
     </div>
     <Training/>
-    <div class="teamActions">
-      <button id="import" @click="file?.click()">{{ t("导入","Import") }}</button>
-      <input ref="file" hidden id="file" type="file" accept=".json" @change="readFile">
-      <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
-    </div>
   </section>
   <section class="library">
   <div class="head"><h2>{{ t("干员","Operators") }} <small>{{ matches.length }}</small></h2>
@@ -192,9 +198,12 @@ function readFile() {
   </div>
 </template>
 <style scoped>
-.teamActions{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}
-.teamActions :deep(button){font-size:13px;padding:7px 9px}
-#renameSlot{display:grid;place-items:center}
+.fileActions{display:flex}
+#import{border-radius:5px 0 0 5px}
+#export{border-radius:0 5px 5px 0;margin-left:-1px}
+.teamBar button:has(svg){display:grid;place-items:center;width:34px;padding:0}
+.teamBar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#clear:enabled:hover{color:#ff9289;border-color:currentColor}
 .squadGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .lineup{grid-column:2;grid-row:1;min-width:0}
 .library{grid-column:1;grid-row:1;padding:0 14px 14px;min-width:0}
