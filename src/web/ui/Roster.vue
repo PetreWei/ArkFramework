@@ -2,7 +2,6 @@
 import BattleControls from "./BattleControls.vue"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf,categories} from "./roster"
-import ModuleBadge from "./ModuleBadge.vue"
 import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byRelease,internalOrder} from "./roster"
@@ -144,7 +143,7 @@ function readFile() {
         <template v-if="r.team[i]">
           <img v-portrait="r.team[i]" draggable="false" alt="">
           <ClassBadge :category="categories.get(r.team[i]) || ''"/>
-          <span class="loadout"><SkillBadge :id="r.team[i]"/><ModuleBadge :id="r.team[i]"/></span>
+          <SkillBadge :id="r.team[i]"/>
           <button :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">×</button>
         </template>
         <template v-else>+</template>
@@ -192,9 +191,9 @@ function readFile() {
     <button v-for="o in matches.slice(f.page*24,f.page*24+24)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" :aria-pressed="r.team.includes(o.id)" :style="{'--rank':rank[o.rarity]}"
       :data-id="o.id" :title="[o.name,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="toggle(o.id)">
-      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></div>
+      <div class="photo"><img v-portrait="o.id" draggable="false" alt=""><ClassBadge :category="o.category"/><SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/><em :aria-label="t('稀有度','Rarity')+' '+o.rarity">R{{ o.rarity }}</em></div>
       <b v-if="r.team.includes(o.id)" class="assigned">✓ {{ r.team.indexOf(o.id)+1 }}</b>
-      <label><span class="cardName">{{ o.name }}<SkillBadge v-if="r.team.includes(o.id)" :id="o.id"/></span></label>
+      <label>{{ o.name }}</label>
     </button>
     <button v-if="!matches.length" @click="reset">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
   </div>
@@ -251,13 +250,10 @@ function readFile() {
 #cards .card .assigned{left:auto;right:0;border-radius:0 0 0 6px;padding:2px 7px}
 #cards .card:hover{border-color:var(--mint);box-shadow:0 3px 14px #0006}
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
-#slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:72px;align-items:center;gap:0}
+#slots .slot{aspect-ratio:auto;display:flex;flex-direction:column;min-height:52px;align-items:center;gap:0}
 #slots .slot.filled{justify-content:flex-start;background:#1b2833}
 #slots .slot>img{width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-.cardName{display:flex;align-items:center;justify-content:space-between;gap:3px;overflow-wrap:anywhere}
-.loadout{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;background:#101a23;padding:3px;min-height:28px}
-.loadout :deep(.skillBadge),.cardName :deep(.skillBadge){position:relative;inset:auto;width:22px;flex:none}
-.loadout :deep(.moduleBadge){width:min(48%,32px);height:24px;aspect-ratio:auto}
+.photo :deep(.skillBadge)~em{left:0;right:auto;border-radius:0 4px 0 0}
 #slots .slot>img{max-height:clamp(56px,10vh,108px)}
 .collapse{color:var(--mint)}
 .lineup :deep(#training select){width:100%;min-width:0}
@@ -279,7 +275,6 @@ function readFile() {
 @media(min-width:901px) and (max-height:820px){
  #slots{padding-block:5px;gap:4px}
  #slots .slot>img{max-height:clamp(52px,calc(20vh - 80px),84px)}
- .loadout{min-height:24px;padding:1px}
 }
 @media(max-width:900px){.squadGrid{grid-template-columns:minmax(0,1fr)}.lineup,.library{grid-column:1;grid-row:auto}#slots{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}}
 @media(max-width:600px){.controls{margin-left:auto}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#slots{grid-template-columns:repeat(4,minmax(0,1fr))}}

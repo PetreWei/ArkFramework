@@ -68,9 +68,9 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
           <div class="faces" :class="{full:roster.team.length>6}">
             <button v-for="id in roster.team" :key="id" class="member" :title="nameOf(id)"
               @click="roster.edit(id);preferences.mode='team'">
-              <img v-face="id" class="portrait" alt="">
+              <span class="facePhoto"><img v-face="id" class="portrait" alt=""><SkillBadge :id="id"/></span>
               <ClassBadge :category="categories.get(id) || ''"/>
-              <span class="caption"><span>{{ nameOf(id) }}</span><SkillBadge :id="id"/></span>
+              <span class="caption">{{ nameOf(id) }}</span>
             </button>
             <button v-if="roster.team.length<12" class="add" @click="preferences.mode='team'">
               <span aria-hidden="true">＋</span>{{ t("添加干员","Add operators") }}
@@ -110,12 +110,13 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
 .faces.full{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .faces button{min-width:0;padding:0;overflow:hidden;white-space:normal;background:#22303e;border:1px solid #364754;border-radius:6px}
 .faces .member{position:relative;display:flex;flex-direction:column}
+.facePhoto{position:relative;display:block;width:100%;flex:none}
 .portrait{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;flex:none;background:linear-gradient(135deg,#344755,#141c26)}
 .faces.full .portrait{height:clamp(72px,calc((100cqh - 16px) / 3 - 48px),160px)}
-.faces.full .caption{font-size:12px;gap:4px;padding:4px 6px;min-height:40px}
-.faces.full .caption :deep(.skillBadge){width:26px}
+.faces.full .caption{font-size:12px;gap:4px;padding:4px 6px;min-height:28px}
+.faces.full .facePhoto :deep(.skillBadge){width:26px}
 .caption{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#111b25;border-top:2px solid #3a5364;padding:7px 8px;flex:1 0 auto;text-align:left;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
-.caption :deep(.skillBadge){position:relative;inset:auto;flex:none;width:clamp(30px,2.5vw,42px)}
+
 .faces.full .add{min-height:88px}
 .faces .add{display:grid;align-content:center;gap:6px;border:1px dashed #425668;background:#111b24;color:var(--soft);min-height:120px}
 .faces .add:only-child{grid-column:1/-1}

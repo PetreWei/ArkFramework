@@ -35,12 +35,13 @@ async page=>{
           if((await panel.boundingBox()).height<space-3)throw Error("Short panel "+pane)
           if(width===1440)await page.screenshot({path:"build/stage-"+pane+".png"})
         }
-        const overlap=await el(".faces .member").evaluateAll(cards=>cards.some(card=>{
-          const badge=card.querySelector(".skillBadge")
-          return badge && badge.getBoundingClientRect().top<card.querySelector(".portrait").getBoundingClientRect().bottom
-        }))
-        if(overlap)throw Error("Skill icon covers portrait")
       }
+      const misplaced=await el(".faces .skillBadge,#slots .skillBadge,#cards .skillBadge").evaluateAll(nodes=>nodes.some(node=>{
+        const badge=node.getBoundingClientRect()
+        const photo=node.parentElement.getBoundingClientRect()
+        return Math.abs(photo.right-badge.right)>5 || Math.abs(photo.bottom-badge.bottom)>5
+      }))
+      if(misplaced)throw Error("Skill badge outside portrait corner")
       const box=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight,...[...document.querySelectorAll("#cards,#events,#enemies .table")].map(e=>[e.clientHeight,e.scrollHeight])])
       if(box[0]>width||box[1]>height+2)throw Error(JSON.stringify({tab,width,height,box}))
       if(tab==="team" && await el("#cards .card").evaluateAll(cards=>cards.some(card=>card.scrollHeight>card.clientHeight+1)))throw Error("Clipped operator name")
