@@ -16,6 +16,7 @@
 #include "provider.h"
 #include "tray.h"
 #include "system.h"
+#include "draft_routes.h"
 #include "handoff.h"
 #include "resource_catalog.h"
 
@@ -108,7 +109,7 @@ constexpr auto json = "application/json; charset=utf-8";
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
                       HANDLE activation, Tray* tray, const Launcher& launcher = {},
-                      HANDLE handoff = nullptr) {
+                      HANDLE handoff = nullptr, HANDLE closing = nullptr) {
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -129,10 +130,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     auto touch = [&] {
         last.store(Clock::now().time_since_epoch().count());
     };
-    // One revision per server session. Stale tabs must never overwrite a newer draft.
-    std::mutex draftMutex;
-    unsigned long long revision = 0;
-    const auto draft = ark::paths::config(base, "web-draft.json");
+    DraftRoutes drafts(base);
     Server server;
     server.new_task_queue = [] {
         return new ThreadPool(5, 5, 24);
@@ -203,52 +201,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Get("/api/v1/training", battle);
     server.Get("/api/v1/battle", battle);
     server.Post("/api/v1/battle", battle);
-    server.Get("/api/v1/draft", [&](const Request&, Response& res) {
-        std::lock_guard lock(draftMutex);
-        res.set_header("Cache-Control", "no-store");
-        res.set_header("ETag", "\"" + std::to_string(revision) + "\"");
-        std::error_code error;
-        if (!std::filesystem::exists(draft, error)) {
-            if (error) res.status = 500;
-            else res.set_content("null", json);
-            return;
-        }
-        const auto size = std::filesystem::file_size(draft, error);
-        if (error || size > 16384) { res.status = 500; return; }
-        std::string body(static_cast<size_t>(size), ' ');
-        std::ifstream file(draft, std::ios::binary);
-        if (!file.read(body.data(), static_cast<std::streamsize>(size))) { res.status = 500; return; }
-        res.set_content(body, json);
-    });
-    server.Post("/api/v1/draft", [&](const Request& req, Response& res) {
-        if (req.get_header_value("Origin") != origin ||
-            req.get_header_value("Content-Type") != "application/json") {
-            res.status = 403;
-            return;
-        }
-        // Opaque browser state, validated against the loaded catalog by the UI.
-        if (!req.body.starts_with("{\"version\":1,") || !req.body.ends_with('}')) {
-            res.status = 400;
-            return;
-        }
-        std::lock_guard lock(draftMutex);
-        if (req.get_header_value("If-Match") != "\"" + std::to_string(revision) + "\"") {
-            res.status = 412;
-            return;
-        }
-        const auto temp = draft.parent_path() / ("web-draft-" + secret() + ".tmp");
-        std::ofstream file(temp, std::ios::binary);
-        file << req.body;
-        file.close();
-        if (!file || !MoveFileExW(temp.c_str(), draft.c_str(),
-                                  MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-            DeleteFileW(temp.c_str());
-            res.status = 500;
-            return;
-        }
-        res.set_header("ETag", "\"" + std::to_string(++revision) + "\"");
-        res.status = 204;
-    });
+    drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
         res.set_content(system.describe(trayReady.load(), static_cast<int>(launcherState.load()), build_id().substr(0, 10)), json);
@@ -376,6 +329,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             [&](bool) { --streams; });
     });
     server.Post("/api/v1/stop", [&](const Request&, Response& res) {
+        if (closing) SetEvent(closing);
         res.status = 204;
         stopping = true;
     });
@@ -418,6 +372,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     } catch (...) {
         code = 4;
     }
+    if (closing && code != -1) SetEvent(closing);
     stopping = true;
     server.stop();
     listener.join();
@@ -435,6 +390,7 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
     const auto scope = std::wstring(eventName) + L".Update." + directory;
     const auto version = scope + L"." + std::wstring(digest.begin(), digest.end());
     const bool eligible = !directory.empty() && !digest.empty();
+    const auto closingName = std::wstring(eventName) + L".Closing";
     ULONGLONG deadline = 0;
     for (;;) {
         // Release our activation handle before waiting for the former owner.
@@ -446,6 +402,12 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         const auto error = GetLastError();
         if (!activation.valid()) return 5;
         if (error == ERROR_ALREADY_EXISTS) {
+            // Never send an activation to an owner draining HTTP workers.
+            loader::ScopedHandle closing(OpenEventW(SYNCHRONIZE, FALSE, closingName.c_str()));
+            if (closing.valid() && WaitForSingleObject(closing.get(), 0) == WAIT_OBJECT_0) {
+                if (!deadline) deadline = GetTickCount64() + 12000;
+                continue;
+            }
             if (deadline) {
                 loader::ScopedHandle same(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
                 if (same.valid()) return SetEvent(activation.get()) ? 0 : 5;
@@ -466,11 +428,13 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         }
         loader::ScopedHandle marker(eligible ? CreateEventW(nullptr, TRUE, FALSE, version.c_str()) : nullptr);
         loader::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
+        loader::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
+        if (closing.valid()) ResetEvent(closing.get());
         Tray tray(launcher);
         int result;
         do {
             result = serve_impl(root, open, 60, activation.get(), &tray, launcher,
-                                handoff.valid() ? handoff.get() : nullptr);
+                                handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr);
         } while (result == -1);
         return result;
     }

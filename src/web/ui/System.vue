@@ -63,7 +63,7 @@ async function change(body:string) {
   finally { pending.value = false; await refresh() }
 }
 function manage(index:number, action:number) {
-  if (!data.value?.native || state.owned || pending.value) return
+  if (!data.value?.native || state.owned || state.suspended || pending.value) return
   const label = ["",t("加载","Load"),t("卸载","Unload"),t("重新加载","Reload")][action]
   if (action===1 || confirm(label+" · "+names.value[index]+"?"))
     change("plugin:"+data.value.plugins[index].id+":"+action+":"+data.value.native)
@@ -84,7 +84,7 @@ function manage(index:number, action:number) {
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
           <div v-if="data"><dt>{{ t("原生加载器","Native launcher") }}</dt><dd>{{ launcherLabel }}</dd></div>
           <div><dt>{{ t("原生核心","Native core") }}</dt><dd>{{ data?.native ? "PID "+data.native : state.connected?t("旧版已连接","Legacy connected"):t("未连接","Offline") }}</dd></div>
-          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
+          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
         </dl>
         <p v-if="data?.launchFailed" class="launch-error" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
@@ -110,11 +110,12 @@ function manage(index:number, action:number) {
           <div><b>{{ names[i] }}</b><small>{{ p.name }}</small></div>
           <span :class="{good:p.state===1 || (!p.state && state.connected && (i===0 || i===1 && state.meter))}">{{ pluginLabel(i) }}</span>
           <div class="actions" v-if="data?.native && p.state">
-            <button v-if="p.state===1" :disabled="pending||state.owned" @click="manage(i,3)">{{ t("重载","Reload") }}</button>
-            <button :disabled="pending||state.owned||p.state===4" @click="manage(i,p.state===1?2:1)">{{ p.state===1?t("卸载","Unload"):t("加载","Load") }}</button>
+            <button v-if="p.state===1" :disabled="pending||state.suspended||state.owned" @click="manage(i,3)">{{ t("重载","Reload") }}</button>
+            <button :disabled="pending||state.suspended||state.owned||p.state===4" @click="manage(i,p.state===1?2:1)">{{ p.state===1?t("卸载","Unload"):t("加载","Load") }}</button>
           </div>
         </div>
         <p v-if="data && !data.native">{{ t("插件操作需要运行同目录的原生核心。当前仅显示安装和连接状态。","Plugin actions require a native core in this runtime. Showing installation and connection status only.") }}</p>
+        <p v-else-if="state.suspended">{{ t("恢复游戏窗口后可管理插件。","Restore the game window to manage plugins.") }}</p>
         <p v-else-if="state.owned">{{ t("战斗结束后可管理插件。","Plugin controls unlock after battle.") }}</p>
       </section>
     </div>

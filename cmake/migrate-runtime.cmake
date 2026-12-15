@@ -38,7 +38,7 @@ endfunction()
 
 foreach(name IN ITEMS workspace.ini web-draft.json web-squad-1.json web-squad-2.json
         web-squad-3.json web-squad-4.json web-squad-5.json native-battle-config.json
-        native-battle-config.json.bak native-battle-config.txt native-battle-draft.json)
+        native-battle-config.json.bak native-battle-config.txt native-battle-draft.json native-battle-draft.json.bak)
     if(EXISTS "${old}/config/${name}")
         preserve("config/${name}" "config/${name}")
     else()

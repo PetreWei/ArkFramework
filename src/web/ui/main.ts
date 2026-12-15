@@ -11,6 +11,7 @@ export interface Snapshot {
   details: boolean
   connection: string
   connected: boolean
+  suspended: boolean
   owned: boolean
   ready: boolean
   scene: string

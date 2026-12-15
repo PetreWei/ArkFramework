@@ -2,11 +2,36 @@
 #include <cstdlib>
 
 #include "host.h"
+#include "game_window.h"
 #include "../src/launcher_status.h"
 
 int main(int argc, char** argv) {
     if (argc < 2 || argc > 3) {
         return 1;
+    }
+    if (argc == 3 && std::string_view(argv[2]) == "window-fixture") {
+        ark::runtime::Channel channel(argv[1], true);
+        auto* status = channel.get();
+        if (!status) return 2;
+        WNDCLASSW wc{};
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpfnWndProc = DefWindowProcW;
+        wc.lpszClassName = L"UnityWndClass";
+        if (!RegisterClassW(&wc)) return 3;
+        HWND w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+            L"Window state test", WS_POPUP, -32000, -32000, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
+        if (!w) return 4;
+        status->tick = GetTickCount64();
+        status->states[1] = ark::runtime::Active;
+        ShowWindow(w, SW_SHOWMINNOACTIVE);
+        bool ok = ark::web::game_minimized(argv[1]);
+        status->states[1] = ark::runtime::Inactive;
+        ok = ok && !ark::web::game_minimized(argv[1]);
+        status->states[1] = ark::runtime::Active;
+        ShowWindow(w, SW_SHOWNOACTIVATE);
+        ok = ok && !ark::web::game_minimized(argv[1]);
+        DestroyWindow(w);
+        return ok ? 0 : 5;
     }
     if (argc == 3 && std::string_view(argv[2]) == "status-fixture") {
         using ark::launcher::Phase;

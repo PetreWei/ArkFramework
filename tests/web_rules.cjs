@@ -86,6 +86,16 @@ async function test() {
   resolvePoll({connected:false});
   await poll;
   assert.ok(run("canReturn(live) && launchBlock()"));
+  context.json = async () => ({connected:true, suspended:true, ready:false});
+  run("live.damage={battle:17}");
+  await run("pollBattle()");
+  assert.equal(run("live.damage.battle"),17);
+  await run('sendBattle("end")');
+  assert.equal(sent,1);
+  assert.ok(run("!canReturn(live) && launchBlock()"));
+  context.json = async () => ({connected:true, instance:"new", ready:true});
+  await run("pollBattle()");
+  assert.ok(run("live.ready && !live.suspended && !live.damage"));
   assert.ok(!run("canReturn({connected:true,owned:true,phase:3})"));
 
   context.ArkUI.analysisPage = (view) => { context.analysis = view; };

@@ -4,9 +4,9 @@ function battleBar() {
   const online = live?.connected;
   const canEnd = canReturn(live);
   const reason = launchBlock();
-  const state =
+  const state = live?.suspended ? reason :
     online && live.ready && current?.preset
-      ? t("预设关卡请使用原生面板", "Preset stage · Use native panel")
+      ? t("暂不支持预设关卡", "Preset stage unavailable")
       : !online
         ? t("插件未连接", "Plugin offline")
         : live.queued
@@ -20,12 +20,12 @@ function battleBar() {
             ][live.phase];
   ArkUI.updateControls({
     mode, english: en, online: !!online, canEnd: !!canEnd, reason, state,
-    sending, send: sendBattle, pull: pullTeam,
+    sending: sending || !!live?.suspended, send: sendBattle, pull: pullTeam,
   });
   if (mode === "live") analysisPage();
 }
 function pullTeam() {
-  if (!live?.connected || sending) return;
+  if (!live?.connected || live.suspended || sending) return;
   const stage = stages.find((s) => s.id === live.stage);
   if (!stage || !valid(live.members)) return flash(t("当前预设不支持导入", "Unsupported preset"));
   if (presets.length) {
@@ -47,15 +47,15 @@ async function pollBattle(initial = false) {
   try {
     const result = await json("battle");
     if (generation !== requestGeneration || result.error === "busy") return;
-    const reconnect = !initial && result.connected && (!live?.connected || live.instance !== result.instance);
-    live = result;
+    const reconnect = !initial && !result.suspended && result.connected && (!live?.connected || live.instance !== result.instance);
+    live = result.suspended ? { ...live, ...result, ready: false } : result;
     if (reconnect) flash(t("插件已重连，保留当前编队", "Reconnected · Web squad kept"));
   } catch {
     if (generation === requestGeneration) live = null;
   } finally {
     reading = false;
     battleBar();
-    setTimeout(tick, live?.owned ? 280 : live?.connected ? 700 : 3000);
+    setTimeout(tick, live?.suspended ? 1000 : live?.owned ? 280 : live?.connected ? 700 : 3000);
   }
 }
 function tick() {
@@ -66,7 +66,7 @@ function tick() {
   pollBattle();
 }
 async function sendBattle(action) {
-  if (sending || !live?.connected || !current) return;
+  if (sending || !live?.connected || live.suspended || !current) return;
   if (action === "end") {
     if (!canReturn(live)) return;
   } else if (launchBlock()) return;
@@ -77,6 +77,10 @@ async function sendBattle(action) {
   battleBar();
   try {
     const reply = await postBattle(payload);
+    if (reply.suspended) {
+      live = { ...live, suspended: true, ready: false };
+      return;
+    }
     if (reply.connected) live = reply;
     if (reply.connected && !reply.error && action === "start") {
       mode = "live";
@@ -85,7 +89,7 @@ async function sendBattle(action) {
     if (reply.error) {
       flash(
         reply.error === "preset"
-          ? t("预设关卡请使用原生面板", "Use the native panel for preset stages")
+          ? t("暂不支持预设关卡", "Preset stage unavailable")
           : t("请求未执行", "Request rejected") + " · " + reply.error,
       );
     } else if (!reply.connected) throw Error();
@@ -99,7 +103,7 @@ async function sendBattle(action) {
       );
   } catch {
     live = null;
-    flash(t("未确认执行结果，请检查原生面板", "No confirmation. Check native panel."));
+    flash(t("未确认执行结果，请检查系统页", "No confirmation. Check System."));
   } finally {
     sending = false;
     battleBar();

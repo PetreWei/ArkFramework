@@ -84,16 +84,17 @@ function checked(rows, ids) {
 }
 
 function canReturn(status) {
-  return status?.connected && (status.queued || (status.owned && [1, 2].includes(status.phase)));
+  return status?.connected && !status.suspended && (status.queued || (status.owned && [1, 2].includes(status.phase)));
 }
 
 function launchBlock() {
   if (sending) return t("请求处理中", "Request pending");
+  if (live?.suspended) return t("游戏已最小化，等待恢复", "Game minimized · Waiting for restore");
   if (!live?.connected || !live.instance) return t("等待插件连接", "Connecting to plugin");
   if (live.queued || live.owned) return t("本地战斗进行中", "Battle in progress");
   if (!live.ready) return t("请先返回游戏主页", "Return to the game home screen");
   if (!current) return t("请选择关卡", "Select a stage");
-  if (current.preset) return t("预设关卡请使用原生面板", "Preset stage · Use native panel");
+  if (current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
   if (!team.length) return t("请先添加干员", "Add an operator");
   if (!presets.length || !live.training || !team.every(id => training[id]))
     return t("练度数据不可用", "Training data unavailable");

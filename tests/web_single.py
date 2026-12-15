@@ -23,6 +23,7 @@ def stop(url):
 
 
 with tempfile.TemporaryDirectory() as root:
+    subprocess.run([sys.argv[1], root, "window-fixture"], check=True, timeout=5)
     cmd = [sys.argv[1], root, "single-" + uuid.uuid4().hex]
     children = []
     try:
@@ -115,11 +116,11 @@ with tempfile.TemporaryDirectory() as root:
         assert after["pid"] == updated.pid and ini.read_bytes() == previous
         assert saved.read_bytes() == b'{"test":"saved"}'
         stop(newer)
-        assert updated.wait(timeout=5) == 0
         assert all(line.strip() == url for line in owner.stdout)
         restarted = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
         children.append(restarted)
         fresh = restarted.stdout.readline().strip()
+        assert updated.wait(timeout=5) == 0
         assert fresh and fresh != url
         stop(fresh)
         assert restarted.wait(timeout=5) == 0

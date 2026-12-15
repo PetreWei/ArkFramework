@@ -14,6 +14,8 @@ with tempfile.TemporaryDirectory() as temp:
     (old / "web-editor-request.json").write_bytes(b"stale")
     (old / "config").mkdir()
     (old / "config/web-squad-2.json").write_bytes(b"second")
+    (old / "config/native-battle-draft.json.bak").write_bytes(b"backup")
+    (old / "native-battle.log").write_bytes(b"log")
     (old / "resource-index.tsv").write_bytes(b"old")
     (new / "data/resource-index.tsv").write_bytes(b"new")
     command = [sys.argv[1], f"-Dsource={old}", f"-Dtarget={new}", "-P", str(script)]
@@ -22,6 +24,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert (new / "data/resource-index.tsv").read_bytes() == b"new"
     assert (new / "config/web-squad-2.json").read_bytes() == b"second"
     assert not list(new.rglob("web-editor-request.json"))
+    assert (new / "config/native-battle-draft.json.bak").read_bytes() == b"backup"
+    assert (new / "logs/native-battle.log").read_bytes() == b"log"
     squad = new / "config/web-squad-1.json"
     assert squad.read_bytes() == b"first"
     squad.write_bytes(b"changed")

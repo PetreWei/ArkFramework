@@ -2,6 +2,7 @@
 #include <ark/runtime_paths.h>
 #include "../launcher_status.h"
 #include "../runtime_files.h"
+#include "game_window.h"
 #include <fstream>
 #include <mutex>
 #include <thread>
@@ -73,6 +74,7 @@ public:
         auto* s = channel.get();
         if (std::to_string(s->pid) != pid || !s->states[id] || s->states[id] == runtime::Busy)
             return 409;
+        if (game_minimized(root_)) return 409;
         const LONG command = static_cast<LONG>(id * 10 + action);
         if (InterlockedCompareExchange(&s->command, command, 0) != 0) return 409;
         for (int i = 0; i < 240; ++i) {

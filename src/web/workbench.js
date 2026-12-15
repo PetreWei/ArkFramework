@@ -1,35 +1,8 @@
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 const flash = ArkUI.flash;
-const urls = new Map();
-async function image(img, id, portrait) {
-  const path = (portrait ? "images/" : "avatars/") + encodeURIComponent(id);
-  try {
-    if (!urls.has(path))
-      urls.set(
-        path,
-        api(path)
-          .then((r) => r.blob())
-          .then((blob) => URL.createObjectURL(blob)),
-      );
-    const url = await urls.get(path);
-    if (img.isConnected) img.src = url;
-    if (urls.size > 110) {
-      const oldest = urls.keys().next().value;
-      urls
-        .get(oldest)
-        .then((u) => URL.revokeObjectURL(u))
-        .catch(() => {});
-      urls.delete(oldest);
-    }
-  } catch {
-    urls.delete(path);
-    if (portrait && id.startsWith("char_")) return image(img, id, false);
-    img.hidden = true;
-  }
-}
 function shellSnapshot() {
   return { mode, draftIssue, english: en, details: !!info?.details, connection,
-    connected: !!live?.connected, owned: !!(live?.owned || live?.queued),
+    suspended: !!live?.suspended, connected: !!live?.connected, owned: !!(live?.owned || live?.queued),
     ready: !!live?.ready, scene: live?.scene || "", instance: live?.instance || "",
     meter: !!live?.damage?.available };
 }
@@ -110,7 +83,7 @@ async function start() {
     await readDraft();
     if (info.details) {
       await pollBattle(true);
-      if (!sessionStorage.squad && !sessionStorage.stage && live?.connected && valid(live.members)) {
+      if (!sessionStorage.squad && !sessionStorage.stage && live?.connected && !live.suspended && valid(live.members)) {
         if (live.training && presets.length) {
           try {
             builds = checked(live.training, live.members);
