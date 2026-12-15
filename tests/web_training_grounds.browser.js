@@ -1,6 +1,8 @@
 // Fresh isolated workspace with the CN catalog.
 async page=>{
-  await page.selectOption("#categories","TRAINING")
+  await page.click("#selectStage")
+  await page.fill("#search","CH-7")
+  await page.press("#search","Enter")
   await page.waitForFunction(()=>document.querySelector("#quest")?.value==="ch_7")
   const expected=["敌方索敌","我方索敌","攻击速度","异常状态","推力与拉力","敌方元素损伤","我方元素损伤"]
   const labels=await page.locator("#quest option").allTextContents()

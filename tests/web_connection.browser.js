@@ -25,13 +25,14 @@ async page=>{
     if(overflow) throw Error("Header overflow at "+width)
   }
   await page.setViewportSize({width:1440,height:900})
-  await page.locator("#teamTab").click()
+  await page.locator("#selectSquad").click()
+  await page.keyboard.press("Escape")
   await notice.waitFor()
   mock={connected:false,suspended:false}
   await page.locator("#stageTab").click()
   await blocked("Connecting to plugin")
   mock={connected:true,instance:"fixture",ready:true,training:[]}
   await notice.waitFor({state:"detached"})
-  await page.locator("#battle small").filter({hasText:"Add an operator"}).waitFor()
+  await page.locator('#battle small[title*="Add an operator"]').waitFor()
   return "Header notices and launch guards passed"
 }

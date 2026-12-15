@@ -7,7 +7,7 @@ import {api, json, changeSystem, expired, monitor} from "./api"
 import {parseIndex} from "./contract"
 import {latestOperation} from "./stages"
 import {restoreEditor} from "./startup"
-import {roster,connectSquad,flushSquad} from "./squads"
+import {connectSquad,flushSquad} from "./squads"
 import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
 import {analysisPage} from "./analysis"
 import {stage} from "./stage"
@@ -51,10 +51,7 @@ watch(() => preferences.mode, page => { sessionStorage.page = page })
 watchEffect(() => { document.documentElement.lang = preferences.locale })
 watch(() => [session.ready, preferences.mode, preferences.locale, catalog.current, catalog.d], () => {
   if (!session.ready || preferences.mode === "system") return
-  if (preferences.mode === "team") {
-    roster()
-    ArkUI.teamPage()
-  } else if (preferences.mode === "history") analysisPage()
+  if (preferences.mode === "history") analysisPage()
   else if (preferences.mode === "stage") stage()
 })
 watch(() => [session.ready, preferences.mode, preferences.locale, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)

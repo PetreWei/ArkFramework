@@ -709,58 +709,11 @@ button[aria-pressed="true"] {
   }
 }
 
-#picker {
-  margin-bottom: 16px;
-}
-#facets,
 .metrics,
-.members,
-.stageChoice {
+.members {
   display: flex;
   gap: 8px;
   align-items: center;
-}
-#facets {
-  flex-wrap: wrap;
-}
-#facets select {
-  min-width: 0;
-  max-width: 100%;
-}
-#area {
-  flex: 1 1 200px;
-}
-#search {
-  flex: 1 1 230px;
-}
-#matches {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-}
-#hits {
-  color: var(--soft);
-  font-size: 12px;
-  margin-top: 12px;
-}
-#results {
-  max-height: min(34vh, 340px);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  column-gap: 20px;
-  margin-top: 5px;
-}
-.stageChoice .result {
-  grid-template-columns: 20% 1fr auto;
-}
-.stageChoice span small {
-  display: block;
-  margin-top: 3px;
-  color: var(--soft);
-}
-.stageChoice button:last-child {
-  font-size: 18px;
-  background: none;
-  border: 0;
 }
 #analysis,
 #compare section {
@@ -868,3 +821,22 @@ button[aria-pressed="true"] {
 }
 .stepper button { padding: 4px 10px; font-size: 20px; }
 #battle small { color:var(--soft); }
+
+/* Operation workspace */
+.wrap:has(.operation),body:has(.operation) header .wrap{width:96%;max-width:1920px}
+.operation .operationBar{flex:none;height:54px;flex-wrap:nowrap;justify-content:flex-end;gap:7px;padding:8px 12px;white-space:nowrap;overflow-x:auto}
+.operationBar h2{margin-right:auto}
+.operationBar button{height:34px}
+.operationBar #battle:not(:empty){margin:0;flex-wrap:nowrap}
+.operationBar #battle small{cursor:help}
+.operation dialog{width:min(92vw,1460px);height:89dvh;max-width:100vw;max-height:100dvh;padding:0;border:1px solid #405363;background:var(--card);color:inherit;border-radius:10px;box-shadow:0 16px 70px #0009}
+.operation dialog::backdrop{background:#03070cd9}
+body:has(dialog[open]){overflow:hidden}
+.dialogBody{display:flex;flex-direction:column;height:100%}
+.dialogBody>.head{flex:none}
+@media(max-width:960px){
+  .operation dialog{width:100vw;height:100dvh;border-radius:0}
+  .operation .operationBar{gap:4px;padding-inline:6px}
+  .operationBar button{padding-inline:6px}
+  .operationBar h2{font-size:14px;gap:6px}
+}

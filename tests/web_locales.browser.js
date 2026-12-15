@@ -6,7 +6,7 @@ async page=>{
   const result={}
   await page.setViewportSize({width:1440,height:900})
   await el("#stageTab").click()
-  await page.locator("#toggleResults").waitFor()
+  await page.locator("#selectStage").waitFor()
   await page.keyboard.press("Control+k")
   await el("#search").fill("0-1")
   await el("#search").press("Enter")
@@ -20,7 +20,8 @@ async page=>{
     }
     result[code]=await el("#quest option:checked").textContent()
     for(const tab of ["stage","team","history","live","system"]){
-      await el("#"+tab+"Tab").click()
+      if(await el("#squadDialog").isVisible())await page.keyboard.press("Escape")
+      await el(tab==="team"?"#selectSquad":"#"+tab+"Tab").click()
       if(tab==="team"){
         await el("#query").fill(op)
         await el('[data-id="char_222_bpipe"]').waitFor()

@@ -4,7 +4,7 @@ export {api, json, postBattle, headers, changeSystem, watchService} from "./api"
 import Shell from "./Shell.vue"
 export {updateControls} from "./controls"
 export {updateRoster} from "./roster"
-export {stage,teamPage,analysisPage,flash} from "./pages"
+export {stage,analysisPage,flash} from "./pages"
 
 export interface Snapshot {
   catalogIssue: boolean

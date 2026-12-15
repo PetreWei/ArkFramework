@@ -16,7 +16,7 @@ async page => {
   }
   await page.route(pattern, delay)
   try {
-    await page.locator("#teamTab").click()
+    await page.locator("#selectSquad").click()
     const cards = page.locator("#cards .card")
     await cards.first().waitFor()
     await page.locator("#next").click()

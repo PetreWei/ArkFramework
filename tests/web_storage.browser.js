@@ -2,15 +2,15 @@
 async page => {
   if (new URL(page.url()).hostname !== "127.0.0.1") throw Error("Expected local preview")
   page.setDefaultTimeout(6000)
-  await page.locator("#teamTab").click()
   const slot = page.locator("#squadSlot")
   const write=()=>page.waitForResponse(r => r.url().endsWith("/squads") && r.request().method() === "POST")
   const choose=async i=>{
     await slot.click()
-    await page.locator('[data-slot="'+i+'"]').click()
+    await page.locator('#squadChoices [data-slot="'+i+'"]').click()
     await page.waitForFunction(i=>document.querySelector("#squadSlot").value===String(i),i)
   }
-  await slot.click()
+  await page.click("#selectSquad")
+  await page.click("#manageSlot")
   await page.locator(".renameSlot").first().click()
   await page.locator("#squadName").fill("Alpha")
   await Promise.all([write(),page.locator("#squadName").press("Enter")])
@@ -18,11 +18,11 @@ async page => {
   const level = page.locator("#edit-level")
   await page.locator("#query").fill("char_222_bpipe")
   const [added]=await Promise.all([write(),page.locator('[data-id="char_222_bpipe"]').dblclick()])
+  await page.keyboard.press("Escape")
   await Promise.all([write(),page.locator("#edit-trust").selectOption("37")])
   const [saved]=await Promise.all([write(),level.selectOption("89")])
   if(!added.ok() || !saved.ok())throw Error("Autosave failed")
   await page.reload()
-  await page.locator("#teamTab").click()
   if(await slot.getAttribute("value")!=="1")throw Error("Wrong slot on reload")
   await choose(0)
   await level.waitFor({state:"hidden"})
@@ -38,9 +38,9 @@ async page => {
     window.prompts=0
     window.confirm=()=>++window.prompts===2
   })
-  await page.locator('[data-slot="0"]').click()
+  await page.locator('#squadChoices [data-slot="0"]').click()
   if(await page.evaluate(()=>window.prompts)!==1 || await level.inputValue()!=="88")throw Error("Cancel discarded edits")
-  await page.locator('[data-slot="0"]').click()
+  await page.locator('#squadChoices [data-slot="0"]').click()
   await level.waitFor({state:"hidden"})
   if(await page.evaluate(()=>window.prompts)!==2)throw Error("Missing confirmation")
   await choose(1)

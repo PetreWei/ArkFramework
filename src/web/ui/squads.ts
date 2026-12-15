@@ -72,6 +72,10 @@ export function removeMember(i:number) {
   edited();
   roster();
 }
+export const squadLimit=26
+export function defaultSquadName(i:number){
+  return i<squadLimit ? String.fromCharCode(65+i) : String(i+1)
+}
 type Preset=RecordEntry["squad"]
 function emptySlot():Preset {
   const stage=catalog.current!
@@ -95,7 +99,7 @@ export function connectSquad() {
   const matches=(p:Preset|null)=>p ? matchesSquad(p,members) : !members.length
   const index=Number.isInteger(previous) && previous>=0 && previous<squad.presets.length && matches(squad.presets[previous])
     ? previous : squad.presets.findIndex(p=>p && matches(p))
-  const unused=squad.presets.indexOf(null)
+  const unused=squad.presets.slice(0,squadLimit).indexOf(null)
   activate(index>=0 ? index : unused>=0 ? unused : -1)
   squad.unsaved=index<0 && members.length>0
 }
@@ -143,7 +147,7 @@ async function canSwitch(){
 export async function selectSlot(index:number) {
   if(index<0 || index>=squad.presets.length || !catalog.current || !await canSwitch())return false
   try {
-    restore(squad.presets[index] ?? emptySlot())
+    restore(squad.presets[index] ?? emptySlot(),false)
     activate(index)
     roster()
     return true
@@ -169,7 +173,7 @@ export async function deleteSlot(index:number) {
   if(squad.savingSlot || !squad.presets[index])return false
   const active=index===squad.slotIndex
   if(active && !await canSwitch())return false
-  const name=squad.presets[index]?.name || t("编队 ","Squad ")+(index+1)
+  const name=squad.presets[index]?.name || defaultSquadName(index)
   if(!confirm(t("删除编队","Delete squad")+" · "+name+"?"))return false
   if(!await writeSlot(index,null))return false
   if(active){
@@ -183,12 +187,16 @@ export async function newSlot() {
   if(!catalog.current || !await canSwitch())return false
   const free=squad.presets.findIndex((p,i)=>!p && i!==squad.slotIndex)
   const index=free<0 ? squad.presets.length : free
-  if(!await writeSlot(index,emptySlot()))return false
+  if(index>=squadLimit || !await writeSlot(index,emptySlot()))return false
   resetLineup(index)
   return true
 }
 async function writeSlot(index:number, next:Preset|null) {
-  if (squad.savingSlot || index>=256) return false
+  if (squad.savingSlot || index<0 || index>=256) return false
+  if(index>=squadLimit && !squad.presets[index]){
+    flash(t("编队已达上限","Squad limit reached"))
+    return false
+  }
   squad.savingSlot = true;
   roster();
   try {
@@ -235,7 +243,7 @@ export async function importTeam(file:File) {
     if (!file) return;
     if (file.size > 16384) throw Error();
     const obj = JSON.parse(await file.text());
-    if (obj.version === 2) { restore(obj); autosave(); roster(); return; }
+    if (obj.version === 2) { restore(obj,false); autosave(); roster(); return; }
     if (obj.version !== 1 || !valid(obj.operators)) throw Error();
     squad.builds = {};
     squad.team = obj.operators;
@@ -267,7 +275,7 @@ export function roster() {
       if(!squad.team.length || squad.savingSlot)return
       const index=squad.slotIndex
       const preset=squad.presets[index]
-      const name=preset?.name || (index>=0 ? t("编队 ","Squad ")+(index+1) : t("未保存","Unsaved"))
+      const name=preset?.name || (index>=0 ? defaultSquadName(index) : t("未保存","Unsaved"))
       if(!confirm(t("移除当前编队所有干员","Remove all operators from")+" · "+name+"?"))return
       if(conflict)return flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."))
       if(preset && !await writeSlot(index,{...preset,members:[]}))return

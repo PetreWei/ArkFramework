@@ -7,7 +7,7 @@ async page=>{
   await el("#quest").waitFor()
   await el("#lang").selectOption("en")
   await page.waitForFunction(()=>document.documentElement.lang==="en")
-  await el("#teamTab").click()
+  await el("#selectSquad").click()
   await page.setViewportSize({width:1280,height:720})
   if(await el("#branches").count() || await el(".opFilters").count())throw Error("Unexpected branch control")
   const results={}

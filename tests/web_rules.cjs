@@ -215,13 +215,17 @@ async function test() {
   run('presets=[]; applyDraft({version:1,stage:"stage",team:["a"],training:[defaults("a")],mode:"team",panel:true,starred:["stage"],recent:["stage"]})');
   assert.equal(run("builds.a.id"),"a");
   run("presets=[null]");
-  assert.equal(run("team.join() + ':' + mode + ':' + sessionStorage.stage"), "a:team:stage");
+  assert.equal(run("team.join() + ':' + mode + ':' + sessionStorage.stage"), "a:stage:stage");
   assert.ok(run("squadPanel && starred.size===1 && starred.has('stage') && recentStages.join()==='stage'"));
   run('sessionStorage.page="history"; sessionStorage.panel="false"; restoreNavigation("team",true)');
   assert.ok(run('mode==="history" && !squadPanel'));
   assert.throws(() => run('applyDraft({version:1, team:["a","a"], starred:[], recent:[]})'));
   assert.throws(() => run('applyDraft({version:1, team:["a"], training:[{}], starred:[], recent:[]})'));
   assert.equal(run("team.join()"), "a");
+  assert.equal(run("defaultSquadName(0)+defaultSquadName(25)"),"AZ");
+  run("presets=Array(26).fill({members:[]});slotIndex=0;unsaved=false");
+  assert.equal(await run("newSlot()"),false);
+  run("presets=[null]");
   let release;
   const blocked = new Promise(resolve=>{release=resolve});
   const writes=[];

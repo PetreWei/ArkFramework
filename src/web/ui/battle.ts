@@ -8,7 +8,7 @@ import {analysisPage} from "./analysis"
 import {canReturn, launchBlock, runtimePhase} from "./rules"
 
 export function battleBar() {
-  if (preferences.mode === "system" || preferences.mode === "team") return;
+  if (preferences.mode === "system") return;
   if (!session.info?.details || preferences.mode === "history" || !session.ready) return;
   const online = session.live?.connected;
   const canEnd = !session.uncertain && canReturn(session.live);

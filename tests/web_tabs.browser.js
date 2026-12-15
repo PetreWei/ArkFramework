@@ -9,10 +9,10 @@ async page=>{
  await page.locator("#quest").waitFor()
  for(const code of ["1-7","0-1","1-7","0-1"]){
    const search=page.locator("#search")
-   await page.locator("#toggleResults").waitFor()
+   await page.locator("#selectStage").waitFor()
    await page.keyboard.press("Control+k")
    await search.fill(code);await search.press("Enter")
-   await page.getByRole("heading",{name:/战术地图|关卡地图|Tactical map/}).first().waitFor()
+   await page.locator("#grid").waitFor()
    if(((await page.locator("#quest option:checked").textContent()).split(" ")[0])!==code)throw Error("stage")
  }
  for(let i=0;i<2;i++){

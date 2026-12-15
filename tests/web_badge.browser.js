@@ -12,10 +12,11 @@ async page=>{
     await request.fulfill({response,json})
   })
   await page.reload()
-  await el("#teamTab").click()
   async function add(key){
+    await el("#selectSquad").click()
     await el("#query").fill(key)
     await el('[data-id="'+key+'"]').dblclick()
+    await page.keyboard.press("Escape")
   }
   await add(id)
   const field=el("#edit-module")
@@ -40,7 +41,6 @@ async page=>{
   if(await field.count() || await el(".originalBadge").count())throw Error("Unexpected low-rarity module")
   await page.unroute(route)
   await page.reload()
-  await el("#teamTab").click()
   await el("#edit-id").selectOption(id)
   await field.selectOption("uniequip_002_morphs")
   if(await el(".originalBadge").count() || !await el("#edit-moduleLevel").count())throw Error("Dedicated module unavailable")

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {monitor} from "./api"
-import { computed } from "vue"
+import { computed,ref,onMounted,onUnmounted } from "vue"
 import {page,toast} from "./pages"
 import Analysis from "./Analysis.vue"
-import Roster from "./Roster.vue"
+
 import StagePage from "./StagePage.vue"
 import System from "./System.vue"
 import type { Bridge, Snapshot } from "./main"
@@ -12,9 +12,15 @@ const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
 import {t,languages} from "./i18n"
 import {preferences} from "./stores"
 import {connectionNotice} from "./rules"
+const header=ref<HTMLElement>()
+const size=new ResizeObserver(([entry])=>{
+  document.documentElement.style.setProperty("--top",entry.target.getBoundingClientRect().height+"px")
+})
+onMounted(()=>size.observe(header.value!))
+onUnmounted(()=>size.disconnect())
 const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state) : "")
 const tabs = computed(() => [
-  ["stage",t("关卡","Stages")], ["team",t("编队","Squad")],
+  ["stage",t("作战","Operation")],
   ...(state.details ? [["live",t("实时战斗","Live")], ["history",t("战斗记录","History")]] : []),
   ["system",t("系统","System")],
 ])
@@ -28,7 +34,7 @@ const status = computed(() => ({
 </script>
 
 <template>
-  <header><div class="wrap">
+  <header ref="header"><div class="wrap">
     <strong><svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path fill="#5be2cf" d="M1 31 17 2l4 8-11 21zm12 0 5-9h8l5 9z"/><path fill="white" d="m20 19 4-7 11 19h-3l-7-12z"/></svg>ArkFramework</strong>
     <nav v-if="!monitor" :aria-label="t('工作台','Workspace')">
       <button v-for="[key,label] in tabs" :key="key" :id="key+'Tab'" :class="{on:state.mode===key}"
@@ -73,7 +79,7 @@ const status = computed(() => ({
       <StagePage v-if="page.view" :key="page.view.selection+':'+preferences.locale" :view="page.view"/>
       <p v-else role="status">{{ t("未找到本地资源索引","Local index unavailable") }}</p>
     </template>
-    <Roster v-else-if="page?.kind==='team'"/>
+
     <Analysis v-else-if="page?.kind==='analysis'" :key="page.view.history?'history':'live'" :view="page.view"/>
   </main>
   <div id="toast" role="status">{{ toast }}</div>

@@ -20,6 +20,11 @@ const legend=computed(()=>[
   ["#ff7565",t("入口","Entry")],["#61adff",t("目标点","Goal")],
   ["#8899aa",t("高台","High ground")],["#ffd071",t("检查点连线","Checkpoints")]
 ])
+const canvas=ref<HTMLElement>()
+function fullscreen(){
+  if(document.fullscreenElement)document.exitFullscreen()
+  else canvas.value?.requestFullscreen()
+}
 function fit() {ui.pan=viewport(width.value,height.value,1,0,0)}
 function scale(delta:number,event?:WheelEvent) {
   const {x,y,zoom}=ui.pan
@@ -63,9 +68,8 @@ defineExpose({reveal(){
 }})
 </script>
 <template>
-  <section>
-    <div class="head">
-      <h2>{{ t("战术地图","Tactical map") }}</h2>
+  <div class="canvas" ref="canvas">
+    <div class="floating">
       <div class="controls">
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
         <button id="route" :class="{on:path.length&&ui.route}" :aria-pressed="!!path.length&&ui.route"
@@ -73,9 +77,10 @@ defineExpose({reveal(){
         <button id="minus" :disabled="ui.pan.zoom<=1" :aria-label="t('缩小','Zoom out')" @click="scale(-.25)">−</button>
         <button id="fit" :title="t('重置缩放','Reset zoom')" @click="fit">{{ Math.round(ui.pan.zoom*100) }}%</button>
         <button id="plus" :disabled="ui.pan.zoom>=4" :aria-label="t('放大','Zoom in')" @click="scale(.25)">+</button>
+        <button :title="t('全屏','Fullscreen')" :aria-label="t('全屏','Fullscreen')" @click="fullscreen">⛶</button>
       </div>
     </div>
-    <div id="field" ref="field" @wheel.prevent="scale($event.deltaY>0?-.25:.25,$event)"
+    <div id="field" ref="field" @wheel.ctrl.prevent="scale($event.deltaY>0?-.25:.25,$event)"
       @pointerdown="down" @pointermove="move" @pointerleave="hover=''" @pointerup="finish"
       @pointercancel="finish" @lostpointercapture="finish">
       <svg v-if="grid.length" ref="svg" :viewBox="'-16 -16 '+(width+32)+' '+(height+32)" :aria-label="t('关卡地图','Stage map')">
@@ -103,5 +108,17 @@ defineExpose({reveal(){
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
       <span id="coord">{{ detail || width/50+" × "+height/50 }}</span>
     </div>
-  </section>
+  </div>
 </template>
+<style scoped>
+.canvas{flex:1;min-height:0;position:relative;background:var(--bg)}
+#field{height:100%;padding:54px 0 60px}
+.floating,.legend{position:absolute;inset:10px 10px auto;z-index:1;pointer-events:none}
+.controls button,.legend{background:#121b24e6;border:1px solid var(--line);border-radius:5px}
+.controls button{pointer-events:auto;padding:5px 8px;font-size:13px}
+.controls button:hover{border-color:var(--mint)}
+#minus{margin-left:auto}
+.legend{inset:auto 10px 10px;padding:6px 10px;gap:9px;min-height:34px}
+#coord{margin-left:auto}
+@media(max-width:860px){.legend{font-size:10px}.controls button{padding-inline:4px}}
+</style>

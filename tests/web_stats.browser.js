@@ -3,10 +3,11 @@ async page=>{
   if(new URL(page.url()).hostname!=="127.0.0.1")throw Error("Local preview only")
   page.setDefaultTimeout(6000)
   const el=s=>page.locator(s)
-  await el("#teamTab").click()
   const add=async id=>{
+    await el("#selectSquad").click()
     await el("#query").fill(id)
     await el('[data-id="'+id+'"]').dblclick()
+    await page.keyboard.press("Escape")
   }
   const edit=(k,v)=>el("#edit-"+k).selectOption(String(v))
   const stats=el(".operatorStats .stat")

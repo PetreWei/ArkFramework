@@ -27,7 +27,7 @@ export function analysisPage() {
       try {
         restore(squad);
         editor.unsaved = true;
-        preferences.mode = "team";
+        preferences.mode = "stage";
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));
       }

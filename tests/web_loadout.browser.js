@@ -7,7 +7,6 @@ async page=>{
   await el("#quest").waitFor()
   await el("#lang").selectOption("en")
   await page.waitForFunction(()=>document.documentElement.lang==="en")
-  await el("#teamTab").click()
   await el("#edit-id").selectOption("char_222_bpipe")
   await page.setViewportSize({width:1280,height:720})
   if(await el('#edit-skill option[value="0"]').count())throw Error("Empty skill option")
@@ -17,13 +16,15 @@ async page=>{
   if(await el("#trainingTools,#maxLevel,#maxMember,#maxSquad,#preferredSkill,#preferredModule").count())throw Error("Unexpected bulk controls")
   if(await el("#slots .moduleBadge,#cards .moduleBadge,.loadout").count())throw Error("Unexpected card equipment row")
   if(await el("#teamMenu,#teamOptions,.lineup #battle,.collapse,#sync,#pull").count())throw Error("Unexpected squad menu")
-  for(const id of ["sortTeam","squadSlot","import","export"]){
+  await el("#selectSquad").click()
+  for(const id of ["manageSlot","import","export"]){
     if(!await el(".teamBar #"+id).isVisible())throw Error("Hidden squad action "+id)
   }
   for(const id of ["import","export","clear"]){
     const button=el(".teamBar #"+id)
     if(!await button.getAttribute("title") || !await button.getAttribute("aria-label"))throw Error("Missing icon label "+id)
   }
+  await page.keyboard.press("Escape")
   const icons=el(".moduleBadge img")
   await page.waitForFunction(()=>[...document.querySelectorAll(".moduleBadge img")].every(img=>img.hidden || img.naturalWidth>0))
   if(await icons.count() && await el("#training .moduleBadge img.ready").count()){
@@ -34,7 +35,7 @@ async page=>{
   await page.screenshot({path:"build/loadout720.png"})
   const bounds=await page.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
-    return [rect(".lineup").width-rect(".library").width,Math.abs(rect("#export").top-rect("#squadSlot").top)]
+    return [rect(".lineup").width-rect(".operation>.stage").width,Math.abs(rect("#sortTeam").top-rect("#squadSlot").top)]
   })
   if(bounds[1]>1)throw Error("Squad header wrapped "+bounds[1])
   if(Math.abs(bounds[0])>1)throw Error("Unequal panels")
@@ -76,13 +77,15 @@ async page=>{
   if(await el("#edit-id").inputValue()==="char_222_bpipe")throw Error("Operator selection")
   await el("#edit-id").selectOption("char_222_bpipe")
   const download=page.waitForEvent("download")
+  await el("#selectSquad").click()
   await el("#export").click()
+  await page.keyboard.press("Escape")
   const saved=await download
   if(saved.suggestedFilename()!=="ark-squad.json")throw Error("Unexpected export filename")
   await slots.nth(1).dblclick()
   const remaining=initial.filter((_,i)=>i!==1)
   if(String(await order())!==String(remaining))throw Error("Double-click must remove only the targeted member")
-  await el("#slots .slot:not(.filled)").first().dblclick()
+  await el("#slots .slot:not(.filled)").first().click()
   if(String(await order())!==String(remaining))throw Error("Empty slot removed a member")
   if(!await el("#query").evaluate(input=>input===document.activeElement))throw Error("Empty slot must focus search")
   await el("#query").fill("char_112_siege")

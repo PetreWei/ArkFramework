@@ -11,7 +11,7 @@ export let draftTag:string|null=null, pendingDraft:string|null=null, draftWriter
 export function restoreNavigation(mode?:string, panel?:boolean) {
   const page = sessionStorage.page ?? mode;
   if (["stage","team","system"].includes(page) || (session.info?.details && ["live","history"].includes(page)))
-    preferences.mode = page;
+    preferences.mode = page==="team" ? "stage" : page;
   preferences.squadPanel = sessionStorage.panel === undefined ? panel === true : sessionStorage.panel === "true";
 }
 export function applyDraft(data:{version:number; team:string[]; starred:string[]; recent:string[]; training?:Member[]; stage:string; mode?:string; panel?:boolean}) {
