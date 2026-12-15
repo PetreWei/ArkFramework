@@ -340,6 +340,12 @@ void test_repeat_export() {
     BattleStats stats{};
     const auto first = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
     ARK_CHECK(first.has_value());
+    {
+        std::ifstream report(*first);
+        std::string header;
+        std::getline(report, header);
+        ARK_CHECK(header == "\xEF\xBB\xBF" "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds)");
+    }
     std::ofstream{*first} << "existing";
     const auto second = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
     ARK_CHECK(second && *first != *second && fs::file_size(*second) > 0);

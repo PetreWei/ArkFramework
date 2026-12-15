@@ -11,7 +11,7 @@ namespace {
 
 constexpr char kUtf8Bom[] = "\xEF\xBB\xBF";
 constexpr char kHeader[] =
-    "干员,干员ID,实际扣血,计算伤害,实际DPS,计算DPS,实际占比,计算占比,元素损伤,游戏时间秒\n";
+    "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds)\n";
 constexpr int kDecimalPlaces = 4;
 
 double ratio(double value, double total) {

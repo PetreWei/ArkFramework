@@ -14,8 +14,8 @@
 namespace ark::damage_meter {
 
 inline constexpr std::size_t kDamageTypeCount = 4;
-inline constexpr std::array<const char*, kDamageTypeCount> kDamageTypeNames = {"物理", "法术",
-                                                                               "真实", "元素"};
+inline constexpr std::array<const char*, kDamageTypeCount> kDamageTypeNames = {
+    "Physical", "Arts", "True", "Elemental"};
 
 // Maps a native damage type to its column in ActorRow::types, or -1 when it is not tracked.
 inline int damage_type_index(std::int32_t type) {
