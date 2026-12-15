@@ -21,7 +21,6 @@ interface Roster {
   english:boolean
   title:string
   team:string[]
-  chosen:number
   ops:Operator[]
   training:Record<string,Training>
   member:Member|null
@@ -38,7 +37,6 @@ interface Roster {
   builds:Record<string,Member>
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
-  chooseSlot:(index:number)=>void
   storeTeam:(info?:SquadInfo,copy?:boolean)=>void
   recallTeam:()=>void
   exportTeam:()=>void

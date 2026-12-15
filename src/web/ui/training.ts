@@ -16,7 +16,6 @@ export function restore(saved:{members:Member[],stage:string}|null) {
   squad.builds = checked(saved.members, ids);
   squad.team = ids;
   squad.editing = squad.team[0];
-  squad.chosen = -1;
   save();
   load(stage);
 }

@@ -57,27 +57,21 @@ export function move(id:string, to:number) {
       return flash(t("同一干员的不同形态无法同时入队", "An alternate form is already assigned"));
     if (squad.team.length >= 12) return flash(t("编队已满", "Squad full"));
   }
-  const next = squad.team.filter(member => member !== id);
-  next.splice(to, 0, id);
+  const next = [...squad.team];
+  if (old < 0) next.splice(to, 0, id);
+  else if (old === to) return;
+  else if (to >= next.length) next.push(...next.splice(old, 1));
+  else [next[old], next[to]] = [next[to], next[old]];
   squad.team = next;
   squad.editing = id;
-  squad.chosen = -1;
   save();
   roster();
 }
 export function removeMember(i:number) {
   squad.team = squad.team.filter((_, index) => index !== i);
-  squad.chosen = -1;
   save();
   roster();
 }
-export function chooseSlot(i:number) {
-  if (squad.chosen >= 0 && squad.chosen !== i) return move(squad.team[squad.chosen], i);
-  if (squad.team[i]) squad.editing = squad.team[i];
-  squad.chosen = squad.team[i] && squad.chosen !== i ? i : -1;
-  roster();
-}
-
 export async function storeTeam(info:SquadInfo={},copy=false) {
   if (squad.savingSlot || !squad.team.length || !catalog.current) return;
   const index=copy ? squad.presets.length : squad.slotIndex;
@@ -130,7 +124,6 @@ export async function importTeam(file:File) {
     if (obj.version !== 1 || !valid(obj.operators)) throw Error();
     squad.builds = {};
     squad.team = obj.operators;
-    squad.chosen = -1;
     save();
     roster();
   } catch {
@@ -142,25 +135,23 @@ export function roster() {
   const member = catalog.training[squad.editing] ? (squad.builds[squad.editing] ??= defaults(squad.editing)) : null;
   ArkUI.updateRoster({
     english: preferences.en, title: catalog.current ? catalog.current.code + " " + catalog.current.name : t("本地编队", "Local squad"),
-    team: [...squad.team], chosen: squad.chosen, ops: catalog.ops, training: catalog.training, member, limits: member ? limits(member) : null,
+    team: [...squad.team], ops: catalog.ops, training: catalog.training, member, limits: member ? limits(member) : null,
     classes: Object.fromEntries(Object.entries(roles).map(([k,v]) => [k,t(...v)])),
     presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, canSave: !!catalog.current && !!squad.team.length && squad.team.every(id => catalog.training[id]),
     canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     builds:squad.builds,
     sortTeam(compare) {
       squad.team=[...squad.team].sort(compare)
-      squad.chosen=-1
       save()
       roster()
     },
-    move, removeMember, chooseSlot, storeTeam, recallTeam, exportTeam, importTeam,
+    move, removeMember, storeTeam, recallTeam, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
     selectSlot(index) { squad.slotIndex = index; roster(); },
-    edit(id) { squad.editing = id; squad.chosen = -1; roster(); },
+    edit(id) { squad.editing = id; roster(); },
     clear() {
       if (!confirm(t("清空当前编队？", "Clear squad?"))) return;
       squad.team = [];
-      squad.chosen = -1;
       save();
       roster();
     }

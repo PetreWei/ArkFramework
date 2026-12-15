@@ -115,8 +115,11 @@ async function test() {
   assert.equal(context.view.member.module,"");
   assert.equal(run("builds.b.skill"),0);
   context.view.applyTraining("all","","X");
-  context.view.chooseSlot(1);
-  context.view.chooseSlot(0);
+  context.view.edit(context.view.team[1]);
+  context.view.edit(context.view.team[0]);
+  assert.equal(run('team.join()'), "b,a");
+  assert.equal(context.view.member.id, "b");
+  context.view.move("a", 0);
   assert.equal(run('team.join()'), "a,b");
   assert.equal(context.view.member.id, "a");
   assert.equal(context.view.canUndo, false);

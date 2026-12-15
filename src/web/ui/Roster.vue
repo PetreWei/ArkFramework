@@ -79,10 +79,6 @@ function drop(index:number) {
   if(drag.value) r.value.move(drag.value,index)
   end()
 }
-function shift(i:number,delta:number) {
-  const dest=i+delta
-  if(r.value.team[i] && dest>=0 && dest<r.value.team.length) r.value.move(r.value.team[i],dest)
-}
 function readFile() {
   const selected=file.value?.files?.[0]
   if(selected) r.value.importTeam(selected)
@@ -118,7 +114,7 @@ function readFile() {
       <button id="export" @click="r.exportTeam">{{ t("导出","Export") }}</button>
     </div>
     <BattleControls/>
-      <p>{{ t('拖拽或按 Alt + ← / → 调整顺序','Drag or press Alt + ← / → to reorder') }}</p>
+      <p>{{ t('拖拽调整顺序','Drag to reorder') }}</p>
       <div v-if="r.presets.length" class="slotFields">
         <input type="search" v-model.trim="filter" :placeholder="t('筛选上方列表','Filter list above')" :aria-label="t('搜索编队','Search squads')">
         <input v-for="key in (['name','tags','notes'] as const)" :key="key" :maxlength="key==='notes'?200:48"
@@ -129,11 +125,10 @@ function readFile() {
     </div>
     <div v-show="showTeam">
     <div class="slots" id="slots">
-      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:r.chosen===i || over===i,editing:r.team[i]===r.member?.id && !!r.member}"
-        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
-        :aria-pressed="r.chosen===i" :draggable="!!r.team[i]" @click="r.chooseSlot(i)"
-        @keydown.enter.self.prevent="r.chooseSlot(i)" @keydown.space.self.prevent="r.chooseSlot(i)"
-        @keydown.alt.left.self.prevent="shift(i,-1)" @keydown.alt.right.self.prevent="shift(i,1)"
+      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i,editing:r.team[i]===r.member?.id && !!r.member}"
+        :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" :tabindex="r.team[i]?0:-1" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
+        :aria-pressed="!!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="r.team[i] && r.edit(r.team[i])"
+        @keydown.enter.self.prevent="r.team[i] && r.edit(r.team[i])" @keydown.space.self.prevent="r.team[i] && r.edit(r.team[i])"
         @dragstart="start($event,r.team[i])" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
         <template v-if="r.team[i]">

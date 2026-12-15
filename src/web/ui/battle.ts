@@ -46,7 +46,6 @@ export function pullTeam() {
     }
   }
   squad.team = [...session.live.members];
-  squad.chosen = -1;
   save();
   load(stage);
 }

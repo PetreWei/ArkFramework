@@ -45,6 +45,18 @@ async page=>{
     if(mastery.slice(-3).join()!=="M1,M2,M3")throw Error("Mastery labels in "+lang)
     if(await el(".equipmentRow > select[aria-label]").count()!==2)throw Error("Rank controls in "+lang)
   }
+  const slots=el("#slots .filled")
+  const order=()=>el("#edit-id option").evaluateAll(nodes=>nodes.map(n=>n.value))
+  const initial=await order()
+  await slots.nth(1).click()
+  await slots.nth(2).click()
+  if(await el("#edit-id").inputValue()!==initial[2] || String(await order())!==String(initial))throw Error("Click reordered squad")
+  const swapped=[...initial]
+  ;[swapped[0],swapped[2]]=[swapped[2],swapped[0]]
+  await slots.first().dragTo(slots.nth(2))
+  if(String(await order())!==String(swapped))throw Error("Drag must swap only the two slots")
+  await slots.nth(2).dragTo(slots.first())
+  if(String(await order())!==String(initial))throw Error("Drag did not restore squad")
   const original=await el("#edit-module").inputValue()
   await el("#edit-module").selectOption("")
   if(await el("#edit-module option:checked").innerText()!=="None" || await el("#training .moduleBadge").count())throw Error("Stale module")
