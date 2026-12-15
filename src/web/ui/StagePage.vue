@@ -62,7 +62,10 @@ const vFace={mounted(img:HTMLImageElement,{value}:{value:string}){roster.value.i
           </button>
         </div>
         <section id="panel-squad" v-show="active==='squad'" role="tabpanel" aria-labelledby="tab-squad">
-          <p class="scripted" v-if="view.current.presetRoster?.length===0">
+          <p class="scripted" v-if="view.current.category==='DUEL' && view.current.preset">
+            {{ t("仅供预览。争锋频道需要专用的对战数据，普通关卡无法生成双方阵容。","Preview only. Showdown Channel needs event data to generate both teams.") }}
+          </p>
+          <p class="scripted" v-else-if="view.current.presetRoster?.length===0">
             {{ t("本关使用关卡预设，无干员卡牌","This operation uses a preset with no operator cards.") }}
           </p>
           <div v-else-if="view.current.presetRoster" class="faces" :class="{full:view.current.presetRoster.length>6}">

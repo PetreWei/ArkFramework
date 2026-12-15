@@ -41,5 +41,8 @@ async page=>{
   await page.selectOption("#categories","DUEL")
   await page.waitForFunction(()=>document.querySelector("#quest")?.value.includes("enemyduel_"))
   await page.waitForSelector("#launch:disabled")
+  await page.waitForSelector("#panel-squad .scripted")
+  await page.selectOption("#lang","en")
+  await page.getByText("Showdown Channel needs event data",{exact:false}).waitFor()
   return data.length
 }
