@@ -261,7 +261,7 @@ bool PluginManager::unload(const std::shared_ptr<Plugin>& plugin, uint32_t timeo
         std::lock_guard lock(mutex_);
         erase_registrations(plugin);
     }
-    // An input adapter lease may have entered during the plugin's release rundown.
+    // Confirm that all outstanding calls have drained before releasing the module.
     if (!drain_invocations(*plugin, timeout_ms)) {
         return false;
     }

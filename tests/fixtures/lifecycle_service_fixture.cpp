@@ -1,14 +1,14 @@
 // Service lifecycle fixture. Each FIXTURE_KIND builds a separate real DLL that
 // runs through the host loader and service API:
 //
-//   1  provider.dll            publishes the lifecycle service and an input adapter
+//   1  provider.dll            publishes the lifecycle service
 //   2  consumer.dll            requires the service from its declared provider;
 //                              with FIXTURE_ADDED_DEPENDENCY (consumer_updated.dll)
 //                              it also depends on intermediate.dll
 //   3  intermediate.dll        requires the service and republishes it as the
 //                              transitive service
 //   4  indirect.dll            depends on intermediate.dll only
-//   5  undeclared.dll          input adapter; borrowing an undeclared service fails
+//   5  undeclared.dll          borrowing an undeclared service fails
 //   6  cycle_a.dll             depends on cycle_b.dll
 //   7  cycle_b.dll             depends on cycle_a.dll
 //   8  missing_dependency.dll  depends on a DLL that does not exist

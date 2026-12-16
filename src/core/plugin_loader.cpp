@@ -256,11 +256,11 @@ bool PluginManager::fail_load(const std::shared_ptr<Plugin>& plugin, const std::
         plugin->cleanup_complete = true;
     }
     {
-        // Input adapter leases admitted while stopping may still be running.
+        // Drain outstanding calls before unloading a plugin that failed to initialize.
         std::unique_lock lock(plugin->mutex);
         if (!wait_until_idle(lock, *plugin, kRundownTimeout)) {
             plugin->state = PluginState::Stopping;
-            plugin->error = "Initialization adapter rundown timed out; DLL retained";
+            plugin->error = "Initialization cleanup timed out. DLL retained";
             return false;
         }
     }

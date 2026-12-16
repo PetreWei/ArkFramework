@@ -1,6 +1,6 @@
 // Minimal plugin used by the lifecycle tests to exercise callback draining,
-// shutdown refusal and game tasks. Built as fixture.dll and, with
-// -DTEST_BAD_ABI, as bad_abi.dll (rejected for its SDK ABI version).
+// shutdown refusal and game tasks. Negative variants declare an unsupported
+// ABI or a dependency on the retired workspace plugin.
 #include <windows.h>
 
 #include <ark/plugin.h>
