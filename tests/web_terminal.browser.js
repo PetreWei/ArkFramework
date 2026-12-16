@@ -12,6 +12,25 @@ async page=>{
   }
   await el("#selectStage").click()
   check(await el("#browseTitle").evaluate(title=>title.firstChild.textContent.trim())==="Terminal","Terminal title")
+  for(const [id,short,full] of [
+    ["SIDE","S.S.","Side Stories"],["CLIMB_TOWER","S.S.S.","Stationary Security Service"],
+    ["BOSS_RUSH","T.N.","Trials for Navigator"],["ROGUELIKE","I.S.","Integrated Strategies"],
+    ["SANDBOX","R.A.","Reclamation Algorithm"],["CRISIS","C.C.","Contingency Contract"]
+  ]){
+    const button=el('[data-category="'+id+'"]')
+    check((await button.innerText()).startsWith(short) && await button.getAttribute("title")===full,id)
+  }
+  await mode("OTHER")
+  check(await el("#areas button").first().innerText()==="APRIL COMPILE","April first")
+  await el('[data-zone="APRIL"]').click()
+  await active("act17d7_01")
+  await mode("CAMPAIGN")
+  await el("#areas button").first().click()
+  await el('[data-stage="camp_01"]').click()
+  await active("camp_01")
+  for(const selector of ['[data-stage="camp_01"]',"#quest option:checked",".mapName"]){
+    await page.waitForFunction(s=>document.querySelector(s)?.textContent.trim()==="Chernobog",selector)
+  }
   check(await pressed("custom") && await pressed("preset") && !await pressed("bookmarked"),"Filter defaults")
   await mode("ARCHIVES")
   await active("ch_7")

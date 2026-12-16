@@ -8,7 +8,15 @@ const emit=defineEmits<{expand:[boolean]}>()
 const browser=ref<HTMLElement>()
 const f=reactive({category:view.current.category,zone:view.current.zone||"",keywords:"",custom:true,preset:true,bookmarked:false})
 const marked=reactive(new Set(view.starred))
-const code=(s:Stage)=>s.category==="DUEL"?s.code+" "+s.id.slice(-1).toUpperCase():s.code
+const shortModes:Record<string,string>={
+  SIDE:"S.S.", CLIMB_TOWER:"S.S.S.", ROGUELIKE:"I.S.", SANDBOX:"R.A.", HOLO:"H.C.M.",
+  CRISIS:"C.C.", VECTOR:"V.B.", BOSS_RUSH:"T.N.", COOP:"I.G.", DUEL:"S.C.",
+  AUTOCHESS:"S.P.", MUSEUM:"V.M."
+}
+function code(s:Stage){
+  if(s.category==="CAMPAIGN" && s.name && s.name!=="—")return s.name
+  return s.category==="DUEL"?s.code+" "+s.id.slice(-1).toUpperCase():s.code
+}
 function representatives(stages:Stage[]){
   const entries=new Map<string,Stage>()
   for(const s of stages){
@@ -17,6 +25,7 @@ function representatives(stages:Stage[]){
   }
   return [...entries.values()]
 }
+const stageLabel=(s:Stage)=>code(s)===s.name ? s.name : [code(s),s.name].filter(Boolean).join(" ")
 const stageHelp=computed(()=>t("点击关卡编号切换关卡，按 Alt + ↑ / ↓ 跨章节切换。","Use the stage menu to switch within a chapter. Alt + ↑ / ↓ moves across chapters."))
 const terminalHelp=computed(()=>t("选择模式或章节会打开最后一关。按 Ctrl + K 搜索所有关卡。","Choose a mode or chapter to open its last stage. Press Ctrl + K to search all stages."))
 const chapter=computed(()=>representatives(view.catalog.filter(s=>s.category===view.current.category && s.zone===view.current.zone)))
@@ -35,6 +44,7 @@ const areas=computed(()=>{
   }
   const entries=[...zones]
   if(f.category==="ARCHIVES")entries.sort(([a],[b])=>archiveOrder.indexOf(a)-archiveOrder.indexOf(b))
+  if(f.category==="OTHER")entries.sort(([a],[b])=>Number(b==="APRIL")-Number(a==="APRIL"))
   return entries
 })
 const visited=ref(expanded),limit=ref(80)
@@ -141,16 +151,16 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
       </div>
       <div class="browser">
         <div id="categories">
-          <button v-for="(name,id) in view.categories" :data-category="id" :key="id" :disabled="!counts.get(id)" :aria-current="!f.keywords && f.category===id" @click="browse(id)">{{ name }} <small>({{ counts.get(id)||0 }})</small></button>
+          <button v-for="(name,id) in view.categories" :data-category="id" :title="name" :key="id" :disabled="!counts.get(id)" :aria-current="!f.keywords && f.category===id" @click="browse(id)">{{ (view.english && shortModes[id]) || name }} <small>({{ counts.get(id)||0 }})</small></button>
         </div>
         <div id="areas" v-if="areas.length && !f.keywords">
           <button v-for="[id,area] in areas" :data-zone="id" :key="id" :aria-current="!f.keywords && f.zone===id" @click="browse(f.category,id)">{{ area }}</button>
         </div>
         <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
           <div class="result" v-for="s in visible" :key="s.id">
-            <button :data-stage="s.id" :title="s.name" :aria-label="[code(s),s.name,s.difficulty].join(' ')" :aria-current="s.id===view.current.id" @click="choose(s.id)">
+            <button :data-stage="s.id" :title="s.name" :aria-label="stageLabel(s)+' '+s.difficulty" :aria-current="s.id===view.current.id" @click="choose(s.id)">
               <b>{{ code(s) }}</b><small v-if="s.difficulty!==t('普通','Normal') || s.category==='BOSS_RUSH'">{{ s.difficulty }}</small>
-              <span v-if="!f.zone || f.keywords">{{ s.name }} <small>{{ s.path }}</small></span>
+              <span v-if="!f.zone || f.keywords">{{ code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
             </button>
             <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
               <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" :fill="marked.has(s.id)?'currentColor':'none'"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
@@ -168,10 +178,10 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
       <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!first)">
         <span aria-hidden="true">‹</span> {{ t("选择","Select") }}
       </button>
-      <label class="quickStage" :title="view.current.difficulty">
-        {{ code(view.current) }} ▾
+      <label class="quickStage" :title="stageLabel(view.current)">
+        <span :class="{campaign:view.current.category==='CAMPAIGN'}">{{ code(view.current) }} ▾</span>
         <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
-          <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
+          <option v-for="s in chapter" :key="s.id" :value="s.id">{{ stageLabel(s) }}</option>
         </select>
       </label>
     </div>
@@ -187,6 +197,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .stage{grid-area:stage}
 #stageCatalog{grid-area:catalog}
 .quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
+.quickStage .campaign{white-space:normal;overflow-wrap:anywhere;max-width:clamp(75px,9vw,180px);font-size:13px;line-height:1.1}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #closeTerminal{grid-column:3;justify-self:end}

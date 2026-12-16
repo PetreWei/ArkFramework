@@ -5,7 +5,7 @@ async page=>{
   await page.click("#selectStage")
   const options=id=>page.locator(id==="#categories"?"[data-category]":id==="#area"?"[data-zone]":"[data-stage]")
     .evaluateAll(nodes=>nodes.map(n=>n.dataset.category||n.dataset.zone||n.dataset.stage))
-  const expected="MAIN INTERMEZZI SIDE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS ARCHIVES MUSEUM OTHER"
+  const expected="MAIN INTERMEZZI SIDE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS MUSEUM ARCHIVES OTHER"
   if((await options("#categories")).join(" ")!==expected)throw Error("Category order")
   const active=async id=>page.waitForFunction(value=>document.querySelector("#quest")?.value===value,id)
   await active("hard_17-04")
@@ -19,7 +19,10 @@ async page=>{
   if(memory.join()!=="memory_PIONEER,memory_WARRIOR,memory_TANK,memory_SNIPER,memory_CASTER,memory_MEDIC,memory_SUPPORT,memory_SPECIAL,training_camp")throw Error("Archives "+memory)
   await cats.selectOption("OTHER")
   const other=await options("#area")
-  if(other.join()!=="MULTI,LOCK,DESIGN,HALFIDLE,FOOTBALL,EXHIBITION,PHOTO")throw Error("Other "+other)
+  if(await page.locator("#areas button").first().innerText()!=="四月辑录")throw Error("April group")
+  await page.click('[data-zone="APRIL"]')
+  await active("act17d7_01")
+  if(other.join()!=="APRIL,MULTI,LOCK,DESIGN,HALFIDLE,FOOTBALL,EXHIBITION,PHOTO")throw Error("Other "+other)
   await cats.selectOption("MAIN")
   await active("hard_17-04")
   await page.click('[data-zone="main_1"]')
