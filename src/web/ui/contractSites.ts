@@ -61,9 +61,45 @@ const sites:Record<string,Names>={
   "crisis_v2_05-05":["乌萨斯 血刺坑道","烏薩斯 血刺坑道","Bloodthorn Mine","血棘の坑道","혈극 갱도"]
 }
 
+// The permanent site comes first. Classic rotations come from crisis season medal
+// unlockParam lists. Season zero and Battleplan use the PRTS activity stage lists.
+type Season={id:string; titles:Names; sites:string[]}
+function season(group:string,number:number,titles:Names,keys:string):Season{
+  const prefix=group==="rune"?"rune_":"crisis_v2_"
+  return {id:group+"_"+number,titles:titles.map((name,i)=>groups[group][i]+" #"+number+" "+name) as Names,
+    sites:keys.split(" ").map(key=>prefix+key)}
+}
+export const seasons:Season[]=[
+  {id:"act5d1",titles:groups.act5d1,sites:["rune_01-03","rune_01-01","rune_01-02"]},
+  season("rune",0,["荒芜行动","荒蕪行動","Barrenland","作戦コード「荒廃」","황무지 작전"],"02-02 01-01 01-02 01-03 02-01 02-03 02-04 02-05"),
+  season("rune",1,["黄铁行动","黃鐵行動","Pyrite","作戦コード「黄鉄」","파이라이트 작전"],"03-01 03-02 01-03 02-01 02-02 02-03 02-04 02-05"),
+  season("rune",2,["利刃行动","利刃行動","Blade","作戦コード「利刃」","칼날 작전"],"04-01 03-02 03-01 02-01 02-02 02-03 02-04 02-05"),
+  season("rune",3,["燃灰行动","燃灰行動","Cinder","作戦コード「灰燼」","잿불 작전"],"05-01 02-02 02-04 02-05 03-02 03-01 04-01 05-02"),
+  season("rune",4,["铅封行动","鉛封行動","Lead Seal","作戦コード「鉛封」","리드씰 작전"],"06-01 02-04 03-01 03-02 04-01 05-01 05-02 06-02"),
+  season("rune",5,["光谱行动","光譜行動","Spectrum","作戦コード「分光」","스펙트럼 작전"],"07-01 03-01 03-02 04-01 05-01 05-02 06-01 06-02"),
+  season("rune",6,["蛮鳞行动","蠻鱗行動","Wild Scales","作戦コード「蛮鱗」","와일드 스케일 작전"],"08-01 04-01 05-01 05-02 06-01 06-02 07-01 08-02"),
+  season("rune",7,["松烟行动","松煙行動","Pine Soot","作戦コード「松煙」","파인 숫 작전"],"09-01 05-01 06-01 06-02 07-01 08-01 08-02 09-02"),
+  season("rune",8,["寻昼行动","尋晝行動","Dawnseeker","作戦コード「探暁」","돈시커 작전"],"10-01 06-01 07-01 08-01 08-02 09-01 09-02 10-02"),
+  season("rune",9,["渊默行动","淵默行動","Deepness","作戦コード「淵黙」","딥니스 작전"],"11-01 08-01 08-02 09-01 09-02 10-01 10-02 11-02"),
+  season("rune",10,["尘环行动","塵環行動","Ashring","作戦コード「塵環」","애쉬링 작전"],"12-01 09-01 09-02 10-01 10-02 11-01 11-02 12-02"),
+  season("rune",11,["赝波行动","贗波行動","Fake Waves","作戦コード「贋波」","페이크웨이브 작전"],"13-01 10-01 10-02 11-01 11-02 12-01 12-02 13-02"),
+  season("rune",12,["起源行动","起源行動","Basepoint","作戦コード「起源」","베이스포인트 작전"],"14-01 11-01 11-02 12-01 12-02 13-01 13-02 14-02"),
+  {id:"act38rune",titles:groups.act38rune,sites:["act38rune_01-01","act38rune_01-02","act38rune_01-03","act38rune_01-04"]},
+  season("crisis",1,["浊燃作战","濁燃作戰","Pyrolysis","作戦コード「濁燃」","파이롤리시스 작전"],"01-01 01-02 01-03 01-05 01-07"),
+  season("crisis",2,["潮曦作战","潮曦作戰","Underdawn","作戦コード「潮曦」","언더던 작전"],"02-01 02-02 02-03 01-02 01-04"),
+  season("crisis",3,["净罪作战","淨罪作戰","Extinguished Sins","作戦コード「浄罪」","정죄 작전"],"03-01 03-03 01-07 03-02 01-05"),
+  season("crisis",4,["弧光作战","弧光作戰","Arclight","作戦コード「弧光」","아크라이트 작전"],"04-01 01-03 04-03 02-03 04-05"),
+  season("crisis",5,["涤墨作战","滌墨作戰","Obliteration","作戦コード「澄墨」","적묵 작전"],"05-01 03-03 05-03 02-02 05-05"),
+  {id:"crisis_extra",titles:["其他地图","其他地圖","Other layouts","その他のマップ","기타 지도"],sites:["crisis_v2_01-06"]}
+]
+
 export function contractSite(code:string,zone:string,locale:string){
   const index=["zh-CN","zh-TW","en","ja","ko"].indexOf(locale)
   const key=code.replace(/^crisis_v2_01-0([4-7])$/,(_,n)=>"act38rune_01-0"+(Number(n)-3))
   const site=sites[key]
-  if(site)return {name:site[index],area:groups[zone]?.[index]}
+  if(!site)return
+  const memberships=seasons.filter(s=>(s.id==="act5d1")===(zone==="act5d1") && s.sites.includes(code))
+    .map(s=>({id:s.id,title:s.titles[index],order:s.sites.indexOf(code)}))
+  if(!memberships.length)return {name:site[index],area:groups[zone]?.[index]}
+  return {name:site[index],zone:memberships[0].id,area:memberships[0].title,memberships}
 }

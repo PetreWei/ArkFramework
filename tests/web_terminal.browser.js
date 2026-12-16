@@ -63,20 +63,29 @@ async page=>{
     }
   }
   await mode("CRISIS")
-  let sites=0
-  for(const zone of ["act38rune","act5d1","crisis","rune"]){
+  const sites=new Set()
+  const seasons=await el("#areas button").evaluateAll(nodes=>nodes.map(n=>n.dataset.zone))
+  check(seasons.filter(id=>id.startsWith("rune_")).length===13,"Classic seasons")
+  check(seasons.filter(id=>/^crisis_\d+$/.test(id)).length===5,"Battleplans")
+  for(const zone of seasons){
     await el('[data-zone="'+zone+'"]').click()
     const names=await el("#matches [data-stage] b").allTextContents()
     check(names.every(name=>name && !name.includes("_")),"Unlabeled site "+zone)
-    sites+=names.length
+    if(zone.startsWith("rune_"))check(names.length===8,zone)
+    if(/^crisis_\d+$/.test(zone))check(names.length===5,zone)
+    if(zone==="rune_2")check(names[0]==="Deserted Factory","Blade permanent site")
+    if(zone==="crisis_5")check(names[3]==="Moonfall Alley","Returning Battleplan site")
+    for(const id of await el("#matches [data-stage]").evaluateAll(nodes=>nodes.map(n=>n.dataset.stage)))sites.add(id)
   }
-  check(sites===56,"C.C. coverage "+sites)
+  check(sites.size===56,"C.C. coverage "+sites.size)
+  await el('[data-zone="rune_1"]').click()
   await el('[data-stage="map_rune_rune_01-03"]').click()
   await active("map_rune_rune_01-03")
   for(const [locale,name] of [["en","Area 59 Ruins"],["zh-CN","切尔诺伯格 59区废墟"]]){
     await language(locale,"stage")
     await page.waitForFunction(name=>document.querySelector(".mapName")?.textContent===name,name)
     check(await el("#quest option:checked").innerText()===name,"C.C. title "+locale)
+    check(await el('[data-zone="rune_1"]').getAttribute("aria-current")==="true","Pyrite rotation "+locale)
   }
   await language("en","stage")
   await mode("SIDE")

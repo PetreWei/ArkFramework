@@ -12,6 +12,7 @@ export interface Stage {
   code: string
   name: string
   category: string
+  memberships?: {id:string;title:string;order:number}[]
   zone?: string
   area?: string
   variant?: string

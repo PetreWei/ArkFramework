@@ -2,6 +2,7 @@
 import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
 import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stages"
 import {difficultyKey,roles,t} from "./i18n"
+import {seasons} from "./contractSites"
 import BattleControls from "./BattleControls.vue"
 const {view,expanded,first}=defineProps<{first:boolean;view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()
@@ -29,7 +30,18 @@ const nameOnly=(s:Stage)=>s.category==="ROGUELIKE" || s.category==="SANDBOX"
 const stageLabel=(s:Stage)=>code(s)===s.name ? s.name : [code(s),s.name].filter(Boolean).join(" ")
 const stageHelp=computed(()=>t("点击关卡编号切换关卡，按 Alt + ↑ / ↓ 跨章节切换。","Use the stage menu to switch within a chapter. Alt + ↑ / ↓ moves across chapters."))
 const terminalHelp=computed(()=>t("选择模式或章节会打开最后一关。按 Ctrl + K 搜索所有关卡。","Choose a mode or chapter to open its last stage. Press Ctrl + K to search all stages."))
-const chapter=computed(()=>representatives(view.catalog.filter(s=>s.category===view.current.category && s.zone===view.current.zone)))
+const seasonId=ref(view.current.zone)
+function zoneRows(stages:Stage[],category:string,zone?:string){
+  const rows=stages.filter(s=>(!category || s.category===category) &&
+    (!zone || s.zone===zone || s.memberships?.some(m=>m.id===zone)))
+  if(category==="CRISIS" && zone){
+    const rank=(s:Stage)=>s.memberships?.find(m=>m.id===zone)?.order ?? 99
+    rows.sort((a,b)=>rank(a)-rank(b))
+  }
+  return rows
+}
+const chapter=computed(()=>representatives(zoneRows(view.catalog,view.current.category,
+  view.current.memberships?.some(m=>m.id===seasonId.value) ? seasonId.value : view.current.zone)))
 type SquadFilter="custom"|"preset"
 const squadFilter=ref<SquadFilter>()
 const matchesSquad=(s:Stage)=>!squadFilter.value || fixedSquad(s)===(squadFilter.value==="preset")
@@ -44,9 +56,15 @@ const archiveOrder=[...Object.keys(roles).map(role=>"memory_"+role),"memory_","t
 const areas=computed(()=>{
   const zones=new Map<string,string>()
   for(const s of families.value){
-    if(f.category===s.category && s.zone && !zones.has(s.zone))zones.set(s.zone,s.area||s.path)
+    if(f.category!==s.category)continue
+    if(s.memberships)for(const m of s.memberships)zones.set(m.id,m.title)
+    else if(s.zone && !zones.has(s.zone))zones.set(s.zone,s.area||s.path)
   }
   const entries=[...zones]
+  if(f.category==="CRISIS"){
+    const order=seasons.map(s=>s.id)
+    entries.sort(([a],[b])=>order.indexOf(a)-order.indexOf(b))
+  }
   if(f.category==="ARCHIVES")entries.sort(([a],[b])=>archiveOrder.indexOf(a)-archiveOrder.indexOf(b))
   return entries
 })
@@ -54,7 +72,7 @@ const visited=ref(expanded),limit=ref(80)
 const difficulty=ref<ReturnType<typeof difficultyKey>>()
 const scope=computed(()=>{
   if(f.keywords.trim())return searchStages(eligible.value,f.keywords)
-  return eligible.value.filter(s=>(!f.category || s.category===f.category) && (!f.zone || s.zone===f.zone))
+  return zoneRows(eligible.value,f.category,f.zone)
 })
 const difficulties=computed(()=>{
   if(!f.zone || f.keywords.trim())return []
@@ -95,7 +113,8 @@ async function reveal(){
 function follow(s:Stage,include=true){
   if(f.category!==s.category || f.zone!==s.zone || difficulty.value!==difficultyKey(s))difficulty.value=undefined
   f.category=s.category
-  f.zone=s.zone||""
+  if(!s.memberships?.some(m=>m.id===f.zone))f.zone=s.zone||""
+  seasonId.value=f.zone
   f.keywords=""
   if(include){
     if(!matchesSquad(s))squadFilter.value=undefined
@@ -111,9 +130,9 @@ function browse(category:string,zone=""){
   difficulty.value=undefined
   f.keywords=""
   f.category=category
-  f.zone=zone || areas.value.at(-1)?.[0] || ""
+  f.zone=zone || areas.value.filter(([id])=>id!=="crisis_extra").at(-1)?.[0] || areas.value.at(-1)?.[0] || ""
   resetList()
-  const last=rows.value.at(-1)
+  const last=category==="CRISIS" ? rows.value[0] : rows.value.at(-1)
   if(last){
     const key=operationKey(last)
     const family=rows.value.filter(s=>operationKey(s)===key)
