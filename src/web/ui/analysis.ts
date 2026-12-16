@@ -40,7 +40,7 @@ export function analysisPage() {
 export async function restoreSetup(record:Pick<import("./metrics").RecordEntry,"stage"|"squad"|"plan"|"preset">){
   const stage=catalog.stages.find(s=>s.id===record.stage)
   if(!stage||record.squad.stage!==stage.id)throw Error()
-  const fixed=fixedSquad(stage)
+  const fixed=fixedSquad(stage)&&!session.overrides[stage.id]?.customSquad
   if(fixed){
     void load(stage)
   }else{

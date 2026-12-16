@@ -6,6 +6,8 @@ import type {Meter, RecordEntry} from "./metrics"
 
 export interface RuntimeSnapshot {
   id?:string
+  customSquad?:boolean
+  trialOptions?:boolean
   presetFormations?: boolean
   trainingGrounds?: string[]
   connected: boolean
@@ -44,6 +46,7 @@ export function sessionState() {
   return {
     info:undefined as WorkspaceInfo|undefined,
     ready:false, connection:"loading", live:null as RuntimeSnapshot|null,
+    overrides:{} as Record<string,Record<string,number>>,
     sending:false, reading:false, requestGeneration:0, uncertain:sessionStorage.unconfirmed === "1",
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref} from "vue"
-import {catalog,squad} from "./stores"
+import {catalog,squad,session} from "./stores"
 import {captureRun} from "./runContext"
 import {fixedSquad} from "./stages"
 import {canPlace,parseUnits} from "./strategy"
@@ -31,7 +31,7 @@ async function upload(){
     if(f.size>32768)throw Error()
     const doc=JSON.parse(await f.text())
     const stage=catalog.stages.find(s=>s.id===doc.stage)
-    if(doc.format!=="ark-strategy"||doc.version!==1||!stage||fixedSquad(stage)!==doc.preset)throw Error()
+    if(doc.format!=="ark-strategy"||doc.version!==1||!stage||(fixedSquad(stage)&&!session.overrides[stage.id]?.customSquad)!==doc.preset)throw Error()
     const plan=parseUnits(doc.units)
     const members:Member[]=doc.preset?catalog.presetBuilds[stage.id]??[]:doc.members
     const ids=doc.preset&&stage.presetRoster?stage.presetRoster:members.map(m=>m.id)

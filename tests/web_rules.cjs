@@ -155,10 +155,15 @@ async function test() {
   assert.ok(run("launchBlock()"));
   run("delete current.category");
   run("delete current.presetRoster;delete current.preset;delete live.presetFormations");
+  run("live.trialOptions=true; session.overrides[current.id]={teamLimit:32,initialCost:42}")
+  run('lookup(squad.team[0]).category="PIONEER"')
+  assert.ok(run("squadRestriction({banned:1})"))
+  assert.equal(run("squadRestriction({teamLimit:32})"),"")
   let resolvePoll, resolveStart, sent = 0;
   context.json = () => new Promise(resolve => { resolvePoll = resolve; });
   context.postBattle = payload => {
     assert.equal(payload.instance, "new");
+    assert.deepEqual({...payload.trialOptions},{initialCost:42});
     sent++;
     return new Promise(resolve => { resolveStart = resolve; });
   };
@@ -167,6 +172,7 @@ async function test() {
   await run('sendBattle("start")');
   assert.equal(sent,1);
   assert.equal(context.exports.sessionState().uncertain,true);
+  run("session.overrides={}")
   resolveStart({connected:true,instance:"new",queued:true});
   await launch;
   assert.equal(context.exports.sessionState().uncertain,false);

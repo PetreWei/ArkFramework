@@ -76,8 +76,13 @@ export async function sendBattle(action:"start"|"end") {
   if (!session.live.instance) return;
   const context=action==="start"?captureRun():undefined
   const payload = action==="end" ? { action, instance: session.live.instance }
-    : catalog.current.trainingCamp || catalog.current.presetRoster ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
+    : catalog.current.trainingCamp || (catalog.current.presetRoster&&!session.overrides[catalog.current.id]?.customSquad) ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
     : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members.map(({trust,...build})=>build) };
+  const {teamLimit,banned,...options}=session.overrides[catalog.current.id]||{}
+  if(action==="start" && options && Object.keys(options).length){
+    if(!session.live.trialOptions || (options.customSquad&&!session.live.customSquad))return flash(t("请重新加载插件","Reload the plugin"))
+    Object.assign(payload,{trialOptions:options})
+  }
   session.requestGeneration++;
   session.sending = true;
   try {

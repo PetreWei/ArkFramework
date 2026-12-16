@@ -1,6 +1,6 @@
 import {maxSquadMembers} from "./capacity"
 import {catalog, session, squad} from "./stores"
-import {t, kind} from "./i18n"
+import {t, kind, roles} from "./i18n"
 import type {Member, Training, Operator} from "./roster"
 import {capability,type Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
@@ -137,6 +137,17 @@ export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|
   return ""
 }
 
+export function squadRestriction(options?:Record<string,number>){
+  if(!options)return ""
+  if(options.teamLimit && squad.team.length>options.teamLimit)
+    return t("编队人数上限","Squad limit")+" · "+squad.team.length+"/"+options.teamLimit
+  if(options.banned){
+    const banned=Object.keys(roles).filter((_,i)=>options.banned & (1<<i))
+    const conflicts=squad.team.map(lookup).filter(op=>op&&banned.includes(op.category))
+    if(conflicts.length)return t("禁用职业","Banned classes")+" · "+conflicts.map(op=>op!.name).join(", ")
+  }
+  return ""
+}
 export function launchBlock() {
   if (session.uncertain) return t("请核对上次操作后解除锁定", "Review the last request before unlocking");
   if (session.sending) return t("请求处理中", "Request pending");
@@ -152,8 +163,10 @@ export function launchBlock() {
   switch(capability(catalog.current,session.live)){
     case "preview":return t("仅供预览","Preview only")
     case "unsupported":return t("暂不支持","Unsupported")
-    case "preset":return ""
+    case "preset":if(!session.overrides[catalog.current.id]?.customSquad)return "";break
   }
+  const restriction=squadRestriction(session.overrides[catalog.current.id])
+  if(restriction)return restriction
   if (!squad.team.length) return t("请先添加干员", "Add an operator");
   if (!catalog.catalogReady || !session.live?.training || !squad.team.every(id => catalog.training[id]))
     return t("练度数据不可用", "Training data unavailable");

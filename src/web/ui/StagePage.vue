@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {tiles} from "./intel"
 import {nameOf} from "./roster"
-import {catalog,preferences} from "./stores"
+import {catalog,preferences,session} from "./stores"
 import StrategyFile from "./StrategyFile.vue"
 import Roster from "./Roster.vue"
 import StageRecords from "./StageRecords.vue"
@@ -40,7 +40,12 @@ function navigate(e:KeyboardEvent) {
   selectPane(panes[next])
   document.getElementById("tab-"+active.value)?.focus()
 }
-const {info,ranges,abilities}=useTacticalData(()=>view.current.id)
+const {info:original,ranges,abilities}=useTacticalData(()=>view.current.id)
+provide("stageDefaults",computed(()=>original.value?.stats))
+const info=computed(()=>{
+  const data=original.value,changes=session.overrides[view.current.id]
+  return data&&changes?{...data,stats:{...data.stats,...changes}}:data
+})
 provide("mapRanges",ranges)
 const special=computed(()=>view.details&&info.value?tiles(view.details.cells,info.value).filter(c=>c.device||c.blocked||c.hazard||c.portal):[])
 const briefing=computed(()=>info.value?.notes[preferences.locale]||info.value?.notes.en)
@@ -48,7 +53,7 @@ const inspection=ref(0)
 watch(()=>view.current.id,()=>{inspection.value=0})
 const fixed=computed(()=>catalog.presetBuilds[view.current.id])
 const ids=computed(()=>view.current.trainingCamp ? fixed.value?.map(m=>m.id) : view.current.presetRoster)
-const locked=computed(()=>fixedSquad(view.current))
+const locked=computed(()=>fixedSquad(view.current)&&!session.overrides[view.current.id]?.customSquad)
 // A different data revision must never assign a build to the wrong slot.
 const builds=computed(()=>fixed.value?.length===ids.value?.length &&
   fixed.value?.every((m,i)=>m.id===ids.value?.[i]) ? fixed.value : undefined)
@@ -109,7 +114,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap @inspect="selectPane('timeline')" v-if="view.details" :key="view.selection" ref="map" :names="abilities" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
+      <TacticalMap @inspect="selectPane('timeline')" v-if="view.details" :key="view.selection" ref="map" :names="abilities" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="locked?builds:undefined" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>

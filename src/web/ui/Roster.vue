@@ -319,6 +319,10 @@ function readFile() {
 }
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
 #slots.extended{grid-template-columns:repeat(7,minmax(0,1fr))}
+#slots.extended:has(>:nth-child(15)){grid-template-columns:repeat(8,minmax(0,1fr))}
+#slots.extended:has(>:nth-child(17)){grid-template-rows:repeat(3,minmax(112px,1fr))}
+#slots.extended:has(>:nth-child(25)){grid-template-rows:repeat(4,minmax(108px,1fr))}
+@media(max-width:1200px){#panel-squad #slots.extended{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}}
 #slots .slot[data-extra]:not(.filled){border-style:dashed;border-color:var(--mint);color:var(--mint)}
 #slots .slot:not(.filled){cursor:pointer}
 #slots .slot:not(.filled):is(:hover,[aria-pressed=true]){border-color:var(--mint);color:var(--mint)}

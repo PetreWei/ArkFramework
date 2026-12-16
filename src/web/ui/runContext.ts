@@ -1,5 +1,5 @@
 import {apiBase,headers,json} from "./api"
-import {catalog,squad} from "./stores"
+import {catalog,squad,session} from "./stores"
 import {fixedSquad} from "./stages"
 import {planFor,planKey,type Placement} from "./tactics"
 import type {RecordEntry} from "./metrics"
@@ -10,7 +10,7 @@ const safeId=/^[0-9]{1,20}-[0-9]{1,20}-[0-9]{1,20}$/
 
 export function captureRun(){
   const stage=catalog.current!
-  const preset=fixedSquad(stage)
+  const preset=fixedSquad(stage)&&!session.overrides[stage.id]?.customSquad
   const members=preset?catalog.presetBuilds[stage.id]??[]:snapshot().members
   const draft=planFor(planKey(stage.id,preset?"preset":squad.slotIndex))
   const ids=preset?stage.presetRoster??members.map(m=>m.id):squad.team

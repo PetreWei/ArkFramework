@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import {computed,inject,ref,type Ref,watch} from "vue"
+import {catalog,session} from "./stores"
+import {t,roles} from "./i18n"
+import ClassBadge from "./ClassBadge.vue"
+import {battleBar} from "./battle"
+import {squadRestriction} from "./rules"
+
+const {stage}=defineProps<{stage:string}>()
+const defaults=inject<Ref<Record<string,number>|undefined>>("stageDefaults")
+const modal=ref<HTMLDialogElement>()
+const draft=ref<Record<string,number>>({})
+const canReplace=computed(()=>!!catalog.current?.presetRoster?.length&&!catalog.current.trainingCamp)
+const key="trial-v1:"+stage
+const fields=computed(()=>[
+  {id:"initialCost",label:t("初始费用","Initial DP"),min:0,max:999},
+  {id:"maxCost",label:t("费用上限","DP cap"),min:1,max:999},
+  {id:"costIncreaseTime",label:t("费用回复间隔","DP interval")+" (s)",min:0.1,max:60},
+  {id:"maxLifePoint",label:t("目标生命值","Life points"),min:1,max:999},
+  {id:"characterLimit",label:t("部署上限","Deployment limit"),min:1,max:32}
+])
+const editable=computed(()=>!catalog.current?.preset||draft.value.customSquad===1)
+const warning=computed(()=>editable.value?squadRestriction(draft.value):"")
+const active=computed(()=>Object.keys(session.overrides[stage]||{}).length>0)
+const conflict=computed(()=>draft.value.initialCost>draft.value.maxCost)
+function changes(values:Record<string,number>){
+  const result:Record<string,number>={}
+  for(const {id,min,max} of fields.value){
+    const value=values[id]
+    if(value===defaults?.value?.[id]||value===undefined)continue
+    if(!Number.isFinite(value)||value<min||value>max||(id!=="costIncreaseTime"&&!Number.isInteger(value)))throw Error()
+    result[id]=value
+  }
+  if(canReplace.value&&values.customSquad===1)result.customSquad=1
+  if(!catalog.current?.preset||result.customSquad){
+    if(Number.isInteger(values.teamLimit)&&values.teamLimit>=1&&values.teamLimit<32)result.teamLimit=values.teamLimit
+    if(Number.isInteger(values.banned)&&values.banned>0&&values.banned<=255)result.banned=values.banned
+  }
+  return result
+}
+watch(()=>defaults?.value,base=>{
+  if(!base||session.overrides[stage])return
+  try{
+    const saved=changes(JSON.parse(sessionStorage.getItem(key)||"{}"))
+    const merged={...base,...saved}
+    if(merged.initialCost<=merged.maxCost)session.overrides={...session.overrides,[stage]:saved}
+  }catch{sessionStorage.removeItem(key)}
+},{immediate:true})
+function show(){
+  draft.value={teamLimit:32,banned:0,...defaults?.value,...session.overrides[stage]}
+  modal.value?.showModal()
+}
+function save(){
+  if(conflict.value)return
+  const next=changes(draft.value)
+  session.overrides={...session.overrides,[stage]:next}
+  sessionStorage.setItem(key,JSON.stringify(next))
+  battleBar()
+  modal.value?.close()
+}
+</script>
+<template>
+  <button v-if="defaults && fields.every(f=>Number.isFinite(defaults?.[f.id]))" id="trialSettings" :aria-label="t('作战参数','Battle settings')" :title="t('作战参数','Battle settings')" :class="{modified:active}" @click="show">⚙</button>
+  <dialog ref="modal" aria-labelledby="settingsTitle" class="trialDialog">
+    <form v-if="defaults" @submit.prevent="save">
+      <header><h2 id="settingsTitle">{{ t("作战参数","Battle settings") }}</h2><button type="button" :aria-label="t('关闭','Close')" @click="modal?.close()">×</button></header>
+      <label v-for="f in fields" :key="f.id" :class="{modified:draft[f.id]!==defaults[f.id]}">
+        {{ f.label }}
+        <input v-model.number="draft[f.id]" type="number" :name="f.id" required :min="draft[f.id]===defaults[f.id]?Math.min(f.min,defaults[f.id]):f.min" :max="draft[f.id]===defaults[f.id]?Math.max(f.max,defaults[f.id]):f.max" :step="f.id==='costIncreaseTime'?'any':1"/>
+        <button type="button" :disabled="draft[f.id]===defaults[f.id]" :title="t('重置','Reset')+' · '+defaults[f.id]" :aria-label="t('重置','Reset')+' '+f.label" @click="draft[f.id]=defaults[f.id]">↺</button>
+      </label>
+      <label v-if="canReplace">{{ t("自由编队","Custom squad") }}
+        <input type="checkbox" name="customSquad" v-model="draft.customSquad" :true-value="1" :false-value="0"/>
+      </label>
+      <template v-if="editable">
+        <label :class="{modified:draft.teamLimit!==32}">{{ t("编队人数上限","Squad limit") }}
+          <input v-model.number="draft.teamLimit" name="teamLimit" type="number" required min="1" max="32"/>
+          <button type="button" :disabled="draft.teamLimit===32" :aria-label="t('重置','Reset')" @click="draft.teamLimit=32">↺</button>
+        </label>
+        <small>{{ t("禁用职业","Banned classes") }}</small>
+        <div class="classes">
+          <button v-for="(role,i) in Object.keys(roles)" :key="role" type="button" :aria-pressed="!!(draft.banned & (1<<i))" @click="draft.banned ^= (1<<i)"><ClassBadge :category="role"/></button>
+        </div>
+        <p v-if="warning" role="status">{{ warning }}</p>
+      </template>
+      <p v-if="conflict" role="alert">{{ t("初始费用不能超过上限","Initial DP exceeds the cap") }}</p>
+      <footer><button type="button" @click="draft={teamLimit:32,banned:0,...defaults}">{{ t("重置","Reset") }}</button>
+        <button type="submit" class="primary" :disabled="conflict">{{ t("保存","Save") }}</button></footer>
+    </form>
+  </dialog>
+</template>
+<style scoped>
+#trialSettings{font-size:18px;line-height:1;padding:0 8px}
+.modified{color:#ffc467;border-color:currentColor}
+.trialDialog{width:min(390px,94vw);padding:18px;background:#151e27;border:1px solid var(--line);color:white;border-radius:10px;text-align:left;white-space:normal}
+.trialDialog::backdrop{background:#02060bb0}
+header,footer{display:flex;align-items:center;justify-content:space-between}
+h2{font-size:16px;margin:0}
+label{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:8px;margin:12px 0}
+input{width:100%;min-width:0}
+.classes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:6px 0 14px}
+.classes button{min-width:0;padding:2px;display:grid;place-items:center}
+.classes :deep(.classBadge){position:static;background:none}
+.classes button[aria-pressed=true]{border-color:#ff947c;background:#652927}
+p{color:#ff947c}
+</style>
