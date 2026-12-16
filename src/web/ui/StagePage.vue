@@ -44,7 +44,10 @@ const {info:original,ranges,abilities}=useTacticalData(()=>view.current.id)
 provide("stageDefaults",computed(()=>original.value?.stats))
 const info=computed(()=>{
   const data=original.value,changes=session.overrides[view.current.id]
-  return data&&changes?{...data,stats:{...data.stats,...changes}}:data
+  if(!data||!changes)return data
+  const stats={...data.stats,...changes}
+  if(changes.dpRate)stats.costIncreaseTime=stats.costIncreaseTime*100/changes.dpRate
+  return {...data,stats}
 })
 provide("mapRanges",ranges)
 const special=computed(()=>view.details&&info.value?tiles(view.details.cells,info.value).filter(c=>c.device||c.blocked||c.hazard||c.portal):[])
@@ -140,7 +143,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
                 ['initialCost',t('初始费用','Initial DP')],['maxCost',t('费用上限','DP cap')],
                 ['maxLifePoint',t('目标生命值','Life points')],['characterLimit',t('部署上限','Deployment limit')],
                 ['costIncreaseTime',t('费用回复间隔','DP interval')]]" :key="key">
-                {{ title }} <b>{{ info.stats[key]??'—' }}{{ key==='costIncreaseTime'?'s':'' }}</b>
+                {{ title }} <b>{{ key==='costIncreaseTime'&&info.stats[key]!=null?Number(info.stats[key].toFixed(4)):info.stats[key]??'—' }}{{ key==='costIncreaseTime'?'s':'' }}</b>
               </span>
             </div>
             <div v-if="special.length" class="mechanics">

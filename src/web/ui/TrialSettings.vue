@@ -20,6 +20,13 @@ const fields=computed(()=>[
   {id:"maxLifePoint",label:t("目标生命值","Life points"),min:1,max:999},
   {id:"characterLimit",label:t("部署上限","Deployment limit"),min:1,max:32}
 ])
+const rates=computed(()=>[
+  {id:"dpRate",label:t("费用回复倍率","DP recovery")},
+  {id:"move_speed",label:t("敌人移速","Enemy speed")}
+])
+function fresh(){
+  return {teamLimit:32,banned:0,max_hp:100,atk:100,def:100,dpRate:100,move_speed:100,...defaults?.value}
+}
 const enemyFields=computed(()=>[
   {id:"max_hp",label:t("生命上限","Max HP")},
   {id:"atk",label:t("攻击","ATK")},
@@ -44,6 +51,15 @@ function changes(values:Record<string,number>){
     const n=values[id]??100
     if(!Number.isInteger(n)||n<10||n>1000)throw Error()
     if(n!==100)result[id]=n
+  }
+  for(const {id} of rates.value){
+    const n=values[id]??100
+    if(!Number.isInteger(n)||n<10||n>500)throw Error()
+    if(n!==100)result[id]=n
+  }
+  if(values.initialSp!=null&&String(values.initialSp)!==""){
+    if(!Number.isInteger(values.initialSp)||values.initialSp<0||values.initialSp>999)throw Error()
+    result.initialSp=values.initialSp
   }
   if(canReplace.value&&values.customSquad===1)result.customSquad=1
   if(!catalog.current?.preset||result.customSquad){
@@ -104,14 +120,14 @@ function remember(){
 }
 function applyPreset(){
   const item=presets.value.find(p=>p.name===chosen.value)
-  if(item)draft.value={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults?.value,...changes(item.values)}
+  if(item)draft.value={...fresh(),...changes(item.values)}
 }
 function forget(){
   if(chosen.value&&confirm(t("删除方案？","Delete preset?")))void storage(presets.value.filter(p=>p.name!==chosen.value))
 }
 function show(){
   if(!busy.value){revision="";void storage()}
-  draft.value={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults?.value,...session.overrides[stage]}
+  draft.value={...fresh(),...session.overrides[stage]}
   modal.value?.showModal()
 }
 function save(){
@@ -142,6 +158,16 @@ function save(){
         <input v-model.number="draft[f.id]" type="number" :name="f.id" required :min="draft[f.id]===defaults[f.id]?Math.min(f.min,defaults[f.id]):f.min" :max="draft[f.id]===defaults[f.id]?Math.max(f.max,defaults[f.id]):f.max" :step="f.id==='costIncreaseTime'?'any':1"/>
         <button type="button" :disabled="draft[f.id]===defaults[f.id]" :title="t('重置','Reset')+' · '+defaults[f.id]" :aria-label="t('重置','Reset')+' '+f.label" @click="draft[f.id]=defaults[f.id]">↺</button>
       </label>
+      <label :class="{modified:draft.initialSp!=null&&String(draft.initialSp)!==''}">
+        {{t("初始技力","Initial SP")}}
+        <input type="number" name="initialSp" min="0" max="999" step="1" :placeholder="t('原值','Default')" v-model.number="draft.initialSp"/>
+        <button type="button" :aria-label="t('重置','Reset')+' '+t('初始技力','Initial SP')" :disabled="draft.initialSp==null" @click="delete draft.initialSp">↺</button>
+      </label>
+      <label v-for="f in rates" :key="f.id" :class="{modified:draft[f.id]!==100}">
+        {{f.label}} %
+        <input type="number" required min="10" max="500" step="1" :name="f.id" v-model.number="draft[f.id]"/>
+        <button type="button" :aria-label="t('重置','Reset')+' '+f.label" :disabled="draft[f.id]===100" @click="draft[f.id]=100">↺</button>
+      </label>
       <fieldset>
         <legend>{{ t("敌方属性倍率","Enemy multipliers") }}</legend>
         <div class="scales">
@@ -171,7 +197,7 @@ function save(){
         <p v-if="warning" role="status">{{ warning }}</p>
       </template>
       <p v-if="conflict" role="alert">{{ t("初始费用不能超过上限","Initial DP exceeds the cap") }}</p>
-      <footer><button type="button" @click="draft={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults}">{{ t("重置","Reset") }}</button>
+      <footer><button type="button" @click="draft=fresh()">{{ t("重置","Reset") }}</button>
         <button type="submit" class="primary" :disabled="conflict">{{ t("保存","Save") }}</button></footer>
     </form>
   </dialog>
@@ -188,11 +214,11 @@ fieldset{border:1px solid var(--line);padding:10px;min-width:0;margin:12px 0}
 .scales [aria-pressed=true]{color:var(--mint);border-color:currentColor}
 #trialSettings{font-size:18px;line-height:1;padding:0 8px}
 .modified{color:#ffc467;border-color:currentColor}
-.trialDialog{width:min(390px,94vw);padding:18px;background:#151e27;border:1px solid var(--line);color:white;border-radius:10px;text-align:left;white-space:normal}
+.trialDialog{max-height:94dvh;overflow:auto;width:min(420px,94vw);padding:18px;background:#151e27;border:1px solid var(--line);color:white;border-radius:10px;text-align:left;white-space:normal}
 .trialDialog::backdrop{background:#02060bb0}
 header,footer{display:flex;align-items:center;justify-content:space-between}
 h2{font-size:16px;margin:0}
-label{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:8px;margin:12px 0}
+label{display:grid;grid-template-columns:1fr 90px auto;align-items:center;gap:8px;margin:7px 0}
 input{width:100%;min-width:0}
 .classes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:6px 0 14px}
 .classes button{min-width:0;padding:2px;display:grid;place-items:center}

@@ -5,11 +5,12 @@ import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 
 export interface RuntimeSnapshot {
-  field?:{token:number;frame:number;speed:number;units:{id:string;x:number;y:number;hp:number;enemy:boolean;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
+  field?:{token:number;frame:number;speed:number;units:{id:string;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
   id?:string
   customSquad?:boolean
   enemyRules?:boolean
   trialOptions?:boolean
+  trialModifiers?:boolean
   presetFormations?: boolean
   trainingGrounds?: string[]
   connected: boolean

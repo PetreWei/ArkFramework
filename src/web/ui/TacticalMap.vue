@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {useInspection,type Device} from "./inspection"
-import {session} from "./stores"
 import {flash} from "./pages"
 import {canPlace} from "./strategy"
 import {lookup} from "./rules"
@@ -107,7 +106,7 @@ function selectRoute(event:Event){
 }
 const hover=ref("")
 const planning=ref(false),turn=ref(0)
-const effectiveStats=computed<Record<string,number>>(()=>({...info?.stats,...session.overrides[stage]}))
+const effectiveStats=computed<Record<string,number>>(()=>info?.stats??{})
 const inspection=defineModel<number>("inspection",{default:0})
 const team=computed(()=>preset??roster.value.team)
 const picked=computed({

@@ -102,7 +102,7 @@ async function control(command:string){
       <div v-if="enemy" class="enemy">
         <strong>{{enemy.name}}</strong>
         <span>HP {{enemy.hp}} · {{t("攻击","ATK")}} {{enemy.attack}} · {{t("防御","DEF")}} {{enemy.defense}}</span>
-        <span>{{t("法抗","RES")}} {{enemy.resist}} · {{t("移速","Speed")}} {{enemy.speed}}</span>
+        <span>{{t("法抗","RES")}} {{enemy.resist}} · {{t("移速","Speed")}} {{selectedUnit?.speed!=null&&selectedUnit.speed>=0?Number(selectedUnit.speed.toFixed(3)):enemy.speed}}</span>
       </div>
       <template v-for="(u,i) in units" :key="u.id+i">
         <button v-if="!u.enemy" :aria-pressed="selected===u.id" @click="toggle(u.id)">
