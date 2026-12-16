@@ -127,6 +127,8 @@ Open the info button beside squad attributes to inspect the selected build. The 
 
 Use the gear beside Start to adjust starting DP, DP cap, seconds per DP, life points and simultaneous deployments. Each field has a reset button. Reset and Save restores the stage defaults. Settings are scoped to the selected stage in the current browser tab. Switching squads preserves them. A highlighted gear indicates changes.
 
+Enemy multipliers apply to HP, attack and defense. Select a percentage to set all three together or enter individual whole percentages from 10 to 1000. Each 100% value leaves that attribute unchanged. The native plugin appends a local enemy attribute rule to a copy of the level, preserving the original difficulty rules. Intelligence shows the original reference stats. Reset and Save removes the overrides.
+
 Custom squad replaces the preset operator cards on supported levels. Scripted deployments, pre-placed units and tutorials can still impose their own requirements. Training Grounds keeps its fixed roster. For custom squads the workbench checks the squad limit and banned classes before launch. These restrictions do not remove members from your saved squad.
 
 Use Plan on the map, place operators, then open Plans. Enter battle-relative deployment seconds to sort the list. Untimed operators follow timed ones. Equal times retain placement order. Estimated DP uses starting DP, the cap, natural recovery and each configured deployment cost. Negative values flag a shortfall. The estimate excludes talents, skills, refunds and special stage modifiers. Saved layouts retain timing and facing.

@@ -7,6 +7,7 @@ import type {Meter, RecordEntry} from "./metrics"
 export interface RuntimeSnapshot {
   id?:string
   customSquad?:boolean
+  enemyRules?:boolean
   trialOptions?:boolean
   presetFormations?: boolean
   trainingGrounds?: string[]

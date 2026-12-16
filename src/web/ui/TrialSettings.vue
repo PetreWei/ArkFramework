@@ -19,6 +19,14 @@ const fields=computed(()=>[
   {id:"maxLifePoint",label:t("目标生命值","Life points"),min:1,max:999},
   {id:"characterLimit",label:t("部署上限","Deployment limit"),min:1,max:32}
 ])
+const enemyFields=computed(()=>[
+  {id:"max_hp",label:t("生命上限","Max HP")},
+  {id:"atk",label:t("攻击","ATK")},
+  {id:"def",label:t("防御","DEF")}
+])
+function scale(percent:number){
+  for(const {id} of enemyFields.value)draft.value[id]=percent
+}
 const editable=computed(()=>!catalog.current?.preset||draft.value.customSquad===1)
 const warning=computed(()=>editable.value?squadRestriction(draft.value):"")
 const active=computed(()=>Object.keys(session.overrides[stage]||{}).length>0)
@@ -30,6 +38,11 @@ function changes(values:Record<string,number>){
     if(value===defaults?.value?.[id]||value===undefined)continue
     if(!Number.isFinite(value)||value<min||value>max||(id!=="costIncreaseTime"&&!Number.isInteger(value)))throw Error()
     result[id]=value
+  }
+  for(const {id} of enemyFields.value){
+    const n=values[id]??100
+    if(!Number.isInteger(n)||n<10||n>1000)throw Error()
+    if(n!==100)result[id]=n
   }
   if(canReplace.value&&values.customSquad===1)result.customSquad=1
   if(!catalog.current?.preset||result.customSquad){
@@ -47,7 +60,7 @@ watch(()=>defaults?.value,base=>{
   }catch{sessionStorage.removeItem(key)}
 },{immediate:true})
 function show(){
-  draft.value={teamLimit:32,banned:0,...defaults?.value,...session.overrides[stage]}
+  draft.value={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults?.value,...session.overrides[stage]}
   modal.value?.showModal()
 }
 function save(){
@@ -69,6 +82,20 @@ function save(){
         <input v-model.number="draft[f.id]" type="number" :name="f.id" required :min="draft[f.id]===defaults[f.id]?Math.min(f.min,defaults[f.id]):f.min" :max="draft[f.id]===defaults[f.id]?Math.max(f.max,defaults[f.id]):f.max" :step="f.id==='costIncreaseTime'?'any':1"/>
         <button type="button" :disabled="draft[f.id]===defaults[f.id]" :title="t('重置','Reset')+' · '+defaults[f.id]" :aria-label="t('重置','Reset')+' '+f.label" @click="draft[f.id]=defaults[f.id]">↺</button>
       </label>
+      <fieldset>
+        <legend>{{ t("敌方属性倍率","Enemy multipliers") }}</legend>
+        <div class="scales">
+          <button v-for="v in [75,100,125,150,200]" :key="v" type="button"
+            :aria-pressed="enemyFields.every(f=>draft[f.id]===v)" @click="scale(v)">{{ v }}%</button>
+        </div>
+        <div class="factors">
+          <label v-for="f in enemyFields" :key="f.id" :class="{modified:draft[f.id]!==100}">
+            <span>{{ f.label }} %</span>
+            <input type="number" required min="10" max="1000" step="1" :name="f.id" v-model.number="draft[f.id]"/>
+            <button type="button" :aria-label="t('重置','Reset')+' '+f.label" :disabled="draft[f.id]===100" @click="draft[f.id]=100">↺</button>
+          </label>
+        </div>
+      </fieldset>
       <label v-if="canReplace">{{ t("自由编队","Custom squad") }}
         <input type="checkbox" name="customSquad" v-model="draft.customSquad" :true-value="1" :false-value="0"/>
       </label>
@@ -84,12 +111,19 @@ function save(){
         <p v-if="warning" role="status">{{ warning }}</p>
       </template>
       <p v-if="conflict" role="alert">{{ t("初始费用不能超过上限","Initial DP exceeds the cap") }}</p>
-      <footer><button type="button" @click="draft={teamLimit:32,banned:0,...defaults}">{{ t("重置","Reset") }}</button>
+      <footer><button type="button" @click="draft={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults}">{{ t("重置","Reset") }}</button>
         <button type="submit" class="primary" :disabled="conflict">{{ t("保存","Save") }}</button></footer>
     </form>
   </dialog>
 </template>
 <style scoped>
+fieldset{border:1px solid var(--line);padding:10px;min-width:0;margin:12px 0}
+.scales,.factors{display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.factors{grid-template-columns:repeat(3,minmax(0,1fr))}
+.factors label{grid-template-columns:minmax(0,1fr) auto;gap:2px;margin:10px 0 0;font-size:12px}
+.factors span{grid-column:1/-1}
+.factors input,.factors button,.scales button{padding:3px;min-width:0;font-size:13px}
+.scales [aria-pressed=true]{color:var(--mint);border-color:currentColor}
 #trialSettings{font-size:18px;line-height:1;padding:0 8px}
 .modified{color:#ffc467;border-color:currentColor}
 .trialDialog{width:min(390px,94vw);padding:18px;background:#151e27;border:1px solid var(--line);color:white;border-radius:10px;text-align:left;white-space:normal}

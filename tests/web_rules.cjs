@@ -155,7 +155,7 @@ async function test() {
   assert.ok(run("launchBlock()"));
   run("delete current.category");
   run("delete current.presetRoster;delete current.preset;delete live.presetFormations");
-  run("live.trialOptions=true; session.overrides[current.id]={teamLimit:32,initialCost:42}")
+  run("live.trialOptions=true; live.enemyRules=true; session.overrides[current.id]={teamLimit:32,initialCost:42,atk:125,max_hp:150,def:80}")
   run('lookup(squad.team[0]).category="PIONEER"')
   assert.ok(run("squadRestriction({banned:1})"))
   assert.equal(run("squadRestriction({teamLimit:32})"),"")
@@ -163,7 +163,7 @@ async function test() {
   context.json = () => new Promise(resolve => { resolvePoll = resolve; });
   context.postBattle = payload => {
     assert.equal(payload.instance, "new");
-    assert.deepEqual({...payload.trialOptions},{initialCost:42});
+    assert.deepEqual({...payload.trialOptions},{initialCost:42,atk:125,max_hp:150,def:80});
     sent++;
     return new Promise(resolve => { resolveStart = resolve; });
   };
