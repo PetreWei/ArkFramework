@@ -1,7 +1,7 @@
 // Run only on the isolated English workspace.
 async page=>{
   const field={token:12,frame:101,speed:1,units:[
-    {id:"char_222_bpipe",x:2,y:3,hp:.75,enemy:false},
+    {id:"char_222_bpipe",x:2,y:3,hp:.75,enemy:false,sp:12,maxSp:25,range:[[2,3],[3,3]]},
     {id:"enemy_1007_slime",x:3,y:2,hp:.4,enemy:true}
   ]}
   const commands=[]
@@ -20,8 +20,17 @@ async page=>{
   await panel.locator("svg title").first().waitFor({state:"attached"})
   const titles=await panel.locator("svg title").allTextContents()
   if(!titles[0].startsWith("D3")||!titles[0].endsWith("75%")||!titles[1].startsWith("C4"))throw Error(String(titles))
+  await panel.getByText("SP 12 / 25").click()
+  if(await panel.locator('rect[fill="#93642c"]').count()!==2)throw Error("Attack tiles")
+  await panel.getByRole("button",{name:"Shortcuts"}).click()
+  await panel.locator("#liveKeys input").first().press("K")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("k")
+  await panel.getByRole("button",{name:"Pause",exact:true}).and(panel.locator("[aria-pressed=true]")).waitFor()
+  await page.keyboard.press("k")
+  await panel.locator("button[aria-pressed=true]").filter({hasText:/^1×$/}).waitFor()
   for(const name of ["Pause","Step","4×"])await panel.getByRole("button",{name,exact:true}).click()
   await panel.locator("button[aria-pressed=true]").filter({hasText:"4×"}).waitFor()
-  if(commands.join()!=="0,step,4")throw Error(String(commands))
+  if(commands.join()!=="0,1,0,step,4")throw Error(String(commands))
   return "Live coordinates, HP, controls and trial identity passed"
 }

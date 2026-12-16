@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {useInspection,type Device} from "./inspection"
+import {session} from "./stores"
 import {flash} from "./pages"
 import {canPlace} from "./strategy"
 import {lookup} from "./rules"
@@ -106,6 +107,7 @@ function selectRoute(event:Event){
 }
 const hover=ref("")
 const planning=ref(false),turn=ref(0)
+const effectiveStats=computed<Record<string,number>>(()=>({...info?.stats,...session.overrides[stage]}))
 const inspection=defineModel<number>("inspection",{default:0})
 const team=computed(()=>preset??roster.value.team)
 const picked=computed({
@@ -129,7 +131,7 @@ watch([picked,placements],([id,plan])=>{turn.value=plan[id]?.turn??0},{immediate
 const shelf=ref(false)
 watch([placements,planning],()=>{shelf.value=false})
 function validatePlan(units:Record<string,Placement>){
-  const cap=info?.stats.characterLimit
+  const cap=effectiveStats.value.characterLimit
   if(!info||!ranges||(cap && cap>0 && Object.keys(units).length>cap))return false
   return Object.entries(units).every(([id,p])=>team.value.includes(id)&&legal(p.x,p.y,id,units))
 }
@@ -159,7 +161,7 @@ function place(label:string,id=picked.value){
   const existing=Object.keys(placements.value).find(k=>placements.value[k].x===c.x&&placements.value[k].y===c.y)
   if(existing){picked.value=existing;return}
   if(!legal(c.x,c.y,id))return
-  if(!placements.value[id]&&info&&info.stats.characterLimit>0&&Object.keys(placements.value).length>=info.stats.characterLimit)return
+  if(!placements.value[id]&&info&&effectiveStats.value.characterLimit>0&&Object.keys(placements.value).length>=effectiveStats.value.characterLimit)return
   const facing=picked.value===id?turn.value:placements.value[id]?.turn??0
   placements.value[id]={x:c.x,y:c.y,turn:facing,at:placements.value[id]?.at}
   picked.value=id
@@ -435,7 +437,7 @@ defineExpose({pause,inspectTile(label:string){
       {{ planTime===null?'—':planTime+'s' }}
       <button @click="planTime=null">{{ t("全部","All") }}</button>
     </label>
-    <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="info?.stats??{}" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
+    <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="effectiveStats" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
     <aside v-if="lockedCell&&!planning&&ui.clock<0" class="tileInfo">
       <button @click="ui.locked=''" :aria-label="t('关闭','Close')">×</button>
       <b>{{ lockedCell.label }} · {{ device?.name||names[lockedCell.device||'']||lockedCell.device||lockedCell.key }}</b>

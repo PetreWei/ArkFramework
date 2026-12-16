@@ -15,6 +15,22 @@ const fields=computed(()=>[
   ["trust",t("信赖度","Trust"),m.value.trust+"%"]
 ])
 const op = computed(() => r.value.training[m.value.id])
+const alternatives=computed(()=>{
+  const category=r.value.ops.find(o=>o.id===m.value.id)?.category
+  const branch=op.value?.branchId||op.value?.branch
+  const groups=[{label:t("同分支","Same branch"),ids:[] as string[]},{label:t("同职业","Same class"),ids:[] as string[]}]
+  for(const o of r.value.ops){
+    const meta=r.value.training[o.id]
+    if(!meta||o.category!==category||r.value.team.includes(o.id))continue
+    groups[branch&&branch===(meta.branchId||meta.branch)?0:1].ids.push(o.id)
+  }
+  return groups.filter(g=>g.ids.length)
+})
+function replace(e:Event){
+  const select=e.target as HTMLSelectElement
+  if(select.value)r.value.replaceMember(m.value.id,select.value)
+  select.value=""
+}
 const skill=computed(()=>op.value?.skills[m.value.skill-1])
 const mod=computed(()=>op.value?.modules.find(x=>x.id===m.value.module))
 const original=computed(()=>{
@@ -67,11 +83,17 @@ function change(e:Event) {
       </div>
     </div>
     <div v-else id="training" @change="change">
-      <label>{{ t("配置干员","Operator") }}
+      <div class="memberPick"><label>{{ t("配置干员","Operator") }}
         <select id="edit-id" :title="nameOf(m.id)" :value="m.id" :disabled="r.team.length===1">
           <option v-for="id in r.team" :value="id" :key="id">{{ nameOf(id) }}</option>
         </select>
       </label>
+      <select class="replace" :aria-label="t('快速替换','Quick replace')" :title="t('快速替换','Quick replace')" @change.stop="replace">
+        <option value="" disabled selected>⇄</option>
+        <optgroup v-for="group in alternatives" :key="group.label" :label="group.label">
+          <option v-for="id in group.ids" :key="id" :value="id">{{nameOf(id)}}</option>
+        </optgroup>
+      </select></div>
       <label>{{ t("精英化","Elite") }}
         <select id="edit-elite" :value="m.elite" :disabled="op.levels.length===1">
           <option v-for="(_,i) in op.levels" :key="i" :value="i">E{{ i }}</option>
@@ -127,6 +149,9 @@ function change(e:Event) {
 #training #inspect-id{color:var(--mint);font-weight:600}
 @media(max-width:980px){.fixed .equipmentRow:has(#inspect-module){grid-template-columns:minmax(0,1fr) 44px}}
 
+.memberPick{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:4px;align-items:end}
+#training .memberPick label{min-width:0;grid-column:1}
+#training .replace{appearance:none;text-align:center;padding-inline:2px;cursor:pointer}
 #training #edit-id{font-weight:600}
 #training #edit-trust{padding-inline:5px 2px}
 #training:not([hidden]){grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));padding:9px 12px;gap:8px}
@@ -146,7 +171,7 @@ function change(e:Event) {
 }
 @media(max-width:520px){
  #training:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
- #training label:has(#edit-id){grid-column:1/-1}
+ #training .memberPick{grid-column:1/-1}
  .equipmentRow{grid-template-columns:minmax(0,1fr) 56px}
 }
 </style>

@@ -36,6 +36,7 @@ interface Roster {
   image:(img:HTMLImageElement,id:string,large:boolean)=>void
   sortTeam:()=>void
   builds:Record<string,Member>
+  replaceMember:(current:string,next:string)=>void
   move:(id:string,index:number)=>void
   removeMember:(index:number)=>void
   newSlot:()=>Promise<boolean>

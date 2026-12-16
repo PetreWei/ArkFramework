@@ -27,14 +27,20 @@ export function schedule(units:Units,builds:Record<string,Member>,stats:Record<s
   const {initialCost,maxCost,costIncreaseTime:interval}=stats
   let balance:number|undefined=Number.isFinite(initialCost)&&interval>0&&maxCost>0?initialCost:undefined
   let ticks=0
+  let previous=0
+  let viable=true
   return Object.entries(units).sort((a,b)=>(a[1].at??Infinity)-(b[1].at??Infinity)).map(([id,p])=>{
     const cost=builds[id]?operatorStats(builds[id])?.[5]:undefined
+    const earliest=viable&&balance!==undefined&&cost!==undefined&&cost<=maxCost
+      ?Math.max(previous,(ticks+Math.max(0,cost-balance))*interval):undefined
     if(p.at===undefined||cost===undefined||balance===undefined)balance=undefined
     else{
       const now=Math.floor(p.at/interval)
       balance=Math.min(maxCost,balance+now-ticks)-cost
+      previous=p.at
+      if(balance<0)viable=false
       ticks=now
     }
-    return {id,p,cost,balance}
+    return {id,p,cost,balance,earliest}
   })
 }

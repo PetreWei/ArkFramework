@@ -93,8 +93,10 @@ async function readFile(){
   <aside class="shelf" @keydown.esc="$emit('close')">
     <template v-if="steps.length">
       <small>{{ t("部署时间（秒） · 预计剩余费用（仅自然回复）","Deploy at (s) · Estimated DP left (natural recovery only)") }}</small>
-      <label class="step" v-for="({id,p,cost,balance},i) in steps" :key="id">
-        <b>{{ i+1 }}</b><span>{{ nameOf(id) }}</span>
+      <label class="step" v-for="({id,p,cost,balance,earliest},i) in steps" :key="id">
+        <b>{{ i+1 }}</b><span>{{ nameOf(id) }}
+          <small v-if="earliest!=null" class="earliest">{{t("最早","Earliest")}} {{Math.ceil(earliest*10-1e-8)/10}}s</small>
+        </span>
         <span>{{ coordName(height-1-p.y,p.x) }} {{ ["→","↓","←","↑"][p.turn] }}</span>
         <input type="number" min="0" max="86400" step="0.1" placeholder="—" :aria-label="nameOf(id)" :value="p.at" @change="timing(p,$event)">
         <span>−{{ cost??"?" }} → <b :class="{short:balance!=null&&balance<0}">{{ balance??"—" }}</b></span>
@@ -117,6 +119,7 @@ async function readFile(){
 </template>
 <style scoped>
 .step{display:grid;grid-template-columns:18px minmax(65px,1fr) 46px 74px 80px;gap:5px;align-items:center;font-size:13px;margin:6px 0}
+.earliest{display:block;color:var(--mint)}
 .step input{width:100%;padding:5px}
 .step b{color:var(--mint)}
 .step .short{color:#ff8074}

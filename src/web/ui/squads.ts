@@ -269,6 +269,18 @@ export function roster() {
       edited()
       roster()
     },
+    replaceMember(current,next){
+      const i=squad.team.indexOf(current)
+      const op=lookup(next)
+      if(i<0||!op||!catalog.training[next]||op.category!==lookup(current)?.category)return
+      if(squad.team.some((id,j)=>j!==i&&base(lookup(id)!)===base(op)))
+        return flash(t("同一干员的不同形态无法同时入队","An alternate form is already assigned"))
+      squad.team=squad.team.map((id,j)=>i===j?next:id)
+      squad.editing=next
+      squad.builds[next]??=defaults(next)
+      edited()
+      roster()
+    },
     move, removeMember, selectSlot, newSlot, deleteSlot, renameSlot, exportTeam, importTeam,
     updateBuild, applyTraining, matchMeta, unlocked,
     edit(id) { squad.editing = id; roster(); },
