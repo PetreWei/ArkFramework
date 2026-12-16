@@ -10,7 +10,7 @@ import {preferences} from "./stores"
 import type {Member} from "./roster"
 const emit=defineEmits<{expand:[boolean]}>()
 const {preset,builds,expanded=false,first=false}=defineProps<{first?:boolean;expanded?:boolean;preset?:string[];builds?:Member[]}>()
-const selected=ref(0)
+const selected=defineModel<number>("inspection",{default:0})
 const sortOptions=[
   ["release","实装时间","Release time","↓"],["oldest","实装时间","Release time","↑"],
   ["name","名称","Name","↑"],["nameDesc","名称","Name","↓"],

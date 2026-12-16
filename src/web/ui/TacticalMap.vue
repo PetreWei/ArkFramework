@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {computed,ref,watch} from "vue"
-import {spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
-import type {Tactics} from "./tactics"
+import {fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {planFor,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
-const {data,ui,info,ranges,preset,builds}=defineProps<{
-  name:string;data:Intel;ui:Tactics;info?:TacticalData;ranges?:RangeTable;preset?:string[];builds?:Member[]
+const {stage,data,ui,info,ranges,preset,builds}=defineProps<{
+  stage:string;name:string;data:Intel;ui:Tactics;info?:TacticalData;ranges?:RangeTable;preset?:string[];builds?:Member[]
 }>()
 const field=ref<HTMLElement>(),svg=ref<SVGSVGElement>()
 const width=computed(()=>(data.cells[0]?.length||0)*50)
@@ -19,16 +19,27 @@ const trace=computed(()=>{
   return traceRoute(info.walk,r)
 })
 const hover=ref("")
-const planning=ref(false),picked=ref(""),turn=ref(0)
+const planning=ref(false),turn=ref(0)
+const inspection=defineModel<number>("inspection",{default:0})
 const team=computed(()=>preset??roster.value.team)
-const placements=ref<Record<string,{x:number;y:number;turn:number}>>({})
+const picked=computed({
+  get:()=>preset?team.value[inspection.value]||team.value[0]||"":roster.value.member?.id||team.value[0]||"",
+  set:(id:string)=>{
+    if(!team.value.includes(id))return
+    if(preset)inspection.value=team.value.indexOf(id)
+    else roster.value.edit(id)
+  }
+})
+const placements=computed(()=>planFor(JSON.stringify([stage,preset?"preset":roster.value.slotIndex])))
+function clearPlan(){
+  for(const id of Object.keys(placements.value))delete placements.value[id]
+}
 const vAvatar={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,false)}}
-watch(team,ids=>{
+watch([team,placements],([ids,plan])=>{
   if(!ids.length)planning.value=false
-  for(const id of Object.keys(placements.value))if(!ids.includes(id))delete placements.value[id]
-  if(!ids.includes(picked.value))picked.value=ids[0]||""
+  for(const id of Object.keys(plan))if(!ids.includes(id))delete plan[id]
 },{immediate:true,deep:true})
-watch(picked,id=>{turn.value=placements.value[id]?.turn??0})
+watch([picked,placements],([id,plan])=>{turn.value=plan[id]?.turn??0},{immediate:true})
 function legal(x:number,y:number,id:string){
   const field=data.cells[y]?.[x]
   const unit=ranges?.units[id]
@@ -68,9 +79,9 @@ function drop(e:DragEvent){
   if(id&&ranges)place(tile(e),id)
 }
 function jump(delta:number){
-  const indexes=data.events.flatMap((s,i)=>ui.filter<0||s.enemy===ui.filter?[i]:[])
+  const indexes=fragments(data.events,ui.filter)
+    .filter(group=>ui.group==="*"||group.key===ui.group).flatMap(group=>group.indexes)
   if(!indexes.length)return
-  ui.group="*"
   ui.selected=indexes[(indexes.indexOf(ui.selected)+delta+indexes.length)%indexes.length]
   ui.route=true
 }
@@ -188,7 +199,7 @@ defineExpose({reveal(){
         <select v-model="picked" :aria-label="t('干员','Operator')"><option v-for="id in team" :key="id" :value="id">{{ nameOf(id) }}</option></select>
         <button id="rotate" :title="t('旋转','Rotate')" @click="rotate">{{ ['→','↓','←','↑'][turn] }} ↻</button>
         <button :disabled="!placements[picked]" @click="delete placements[picked]">{{ t("移除","Remove") }}</button>
-        <button @click="placements={}">{{ t("清空","Clear") }}</button>
+        <button @click="clearPlan">{{ t("清空","Clear") }}</button>
         <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
       </template>
       <template v-else-if="spawn">

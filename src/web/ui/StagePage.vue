@@ -39,6 +39,8 @@ function navigate(e:KeyboardEvent) {
 }
 const {info,ranges,abilities}=useTacticalData(()=>view.current.id)
 const briefing=computed(()=>info.value?.notes[preferences.locale]||info.value?.notes.en)
+const inspection=ref(0)
+watch(()=>view.current.id,()=>{inspection.value=0})
 const fixed=computed(()=>catalog.presetBuilds[view.current.id])
 const ids=computed(()=>view.current.trainingCamp ? fixed.value?.map(m=>m.id) : view.current.presetRoster)
 const locked=computed(()=>fixedSquad(view.current))
@@ -86,7 +88,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 <template>
   <div ref="workspace" class="operation" :class="{presetLayout:locked}" :data-drawer="drawer">
     <Roster v-if="!locked" :expanded="!!drawer" :first="drawer==='squad'" @expand="show($event?'squad':'')"/>
-    <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :key="view.current.id" :preset="ids" :builds="builds"/>
+    <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :key="view.current.id" :preset="ids" :builds="builds" v-model:inspection="inspection"/>
     <section v-else id="panel-squad" class="lineup">
       <div class="head operationBar"><h2>{{ t("编队","Squad") }}</h2>
         <span>{{ t("预设编队","Preset squad") }}</span>
@@ -102,7 +104,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
+      <TacticalMap v-if="view.details" :key="view.selection" ref="map" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>

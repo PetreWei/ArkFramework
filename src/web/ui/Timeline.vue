@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,watch} from "vue"
+import {computed,nextTick,ref,watch} from "vue"
 import {spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
@@ -29,6 +29,24 @@ watch(()=>[ui.filter,ui.group],()=>{
   limit.value=10
   if(events.value)events.value.scrollTop=0
 })
+watch(()=>ui.selected,async index=>{
+  const group=visible.value.findIndex(g=>g.indexes.includes(index))
+  if(group<0)return
+  limit.value=Math.max(limit.value,group+1)
+  await nextTick()
+  const box=events.value
+  const row=box?.querySelector<HTMLElement>('[data-event="'+index+'"]')
+  if(!box||!row||!box.clientHeight)return
+  const delta=row.getBoundingClientRect().top-box.getBoundingClientRect().top
+  if(delta<0||delta+row.offsetHeight>box.clientHeight)
+    box.scrollTop+=delta-(box.clientHeight-row.offsetHeight)/2
+})
+function clearFilter(){
+  ui.filter=-1
+  ui.group="*"
+  ui.selected=0
+  ui.ordinal=0
+}
 function more(){
   const el=events.value
   if(el && limit.value<visible.value.length && el.scrollTop+el.clientHeight>=el.scrollHeight-100)limit.value+=10
@@ -44,6 +62,9 @@ function select(index:number) {
     <div class="head">
 
       <small>{{ t("片段内相对秒数 · 橙色为条件出兵","Seconds within fragment · Amber = conditional") }}</small>
+      <button v-if="ui.filter>=0" id="clearEnemy" @click="clearFilter" :title="t('全部敌人','All enemies')">
+        {{ data.enemies[ui.filter]?.name }} ×
+      </button>
       <select id="groups" :aria-label="t('出兵片段','Spawn fragment')" :value="ui.group" @change="chooseGroup">
         <option value="*">{{ t("全部片段","All fragments") }}</option>
         <option v-for="g in groups" :key="g.key" :value="g.key">{{ label(g.first) }}</option>

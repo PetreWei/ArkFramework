@@ -3,6 +3,17 @@ import {viewport,type TacticalData,type RangeTable} from "./intel"
 import {json} from "./api"
 import {preferences,session} from "./stores"
 
+// Keep a bounded set of drafts in this tab. Drafts never enter saved squad data.
+type Placement={x:number;y:number;turn:number}
+const drafts=new Map<string,Record<string,Placement>>()
+export function planFor(key:string){
+  const plan=drafts.get(key)??reactive<Record<string,Placement>>({})
+  drafts.delete(key)
+  drafts.set(key,plan)
+  if(drafts.size>32)drafts.delete(drafts.keys().next().value!)
+  return plan
+}
+
 // Keep map state when switching tabs or UI language. Reset on a new stage selection.
 let current=-1
 const ui=reactive({
