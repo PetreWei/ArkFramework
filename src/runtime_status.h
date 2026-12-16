@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <ark/directory_id.h>
-#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <cstdint>
@@ -9,15 +9,17 @@
 // Fixed local control surface. No paths, arbitrary plugin names or code from the client.
 namespace ark::runtime {
 // Status8 slot zero is retired. Keep the remaining command IDs stable.
-inline constexpr std::array names{"", "local_battle.dll", "damage_meter.dll"};
+inline constexpr std::size_t slot_count = 3;
 enum State : LONG { Missing, Active, Inactive, Failed, Busy };
 enum Action : LONG { Load = 1, Unload, Reload };
 
 struct Snapshot {
     volatile LONG64 tick;
     volatile LONG pid, reserved, command, result;
-    volatile LONG states[names.size()];
+    volatile LONG states[slot_count];
 };
+
+static_assert(sizeof(Snapshot) == 40 && offsetof(Snapshot, states) == 24);
 
 class Channel {
     HANDLE mapping_ = nullptr;

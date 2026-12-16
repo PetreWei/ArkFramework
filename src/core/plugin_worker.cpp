@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "plugin_manager.h"
-#include "../runtime_status.h"
+#include "plugin_control.h"
 #include "plugin_support.h"
 
 namespace ark::core {
@@ -50,7 +50,6 @@ void PluginManager::scan() {
     for (std::filesystem::directory_iterator it(root_ / "plugins", error), end;
          !error && it != end; it.increment(error)) {
         std::error_code entry_error;
-        if (path_key(it->path().filename()) == L"workspace.dll") continue;
         if (is_leaf_dll(it->path().filename()) && it->is_regular_file(entry_error)) {
             load_now(it->path().filename());
         }
@@ -83,49 +82,10 @@ void PluginManager::start() {
 
 void PluginManager::run() {
     scan();
-    runtime::Channel channel(root_, true);
-    auto* status = channel.get();
-    std::array<bool, runtime::names.size()> known{};
-    auto update = [&] {
-        if (!status) return;
-        const auto snapshot = views();
-        for (size_t i = 1; i < known.size(); ++i) {
-            auto state = known[i] ? runtime::Inactive : runtime::Missing;
-            for (const auto& view : snapshot) {
-                if (_stricmp(view.file.c_str(), runtime::names[i])) continue;
-                known[i] = true;
-                state = view.active ? runtime::Active :
-                        view.state == PluginState::Failed ? runtime::Failed :
-                        view.state == PluginState::Unloaded ? runtime::Inactive : runtime::Busy;
-                break;
-            }
-            InterlockedExchange(&status->states[i], state);
-        }
-        InterlockedExchange64(&status->tick, static_cast<LONG64>(GetTickCount64()));
-    };
-    update();
-    ULONGLONG next_update = GetTickCount64() + 500;
+    auto control = open_plugin_control(*this, root_);
     while (running_) {
         process_requests();
-        if (status && status->command > 0) {
-            const LONG cmd = InterlockedExchange(&status->command, -1);
-            const size_t index = static_cast<unsigned>(cmd) / 10;
-            const auto action = cmd % 10;
-            bool ok = false;
-            if (channel.fresh() && index < known.size() && known[index]) {
-                const auto* file = runtime::names[index];
-                if (action == runtime::Reload) ok = reload_now(file);
-                if (action == runtime::Unload) ok = unload_now(file);
-                if (action == runtime::Load) ok = load_now(file);
-            }
-            update();
-            InterlockedExchange(&status->result, ok ? 1 : -1);
-            InterlockedExchange(&status->command, 0);
-        }
-        if (GetTickCount64() >= next_update) {
-            update();
-            next_update = GetTickCount64() + 500;
-        }
+        if (control) control->poll();
         std::this_thread::sleep_for(kWorkerPollInterval);
     }
 }

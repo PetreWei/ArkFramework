@@ -38,6 +38,9 @@ void on_task(void*) {
 } // namespace
 
 ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
+#ifdef TEST_RETIRED_DEPENDENCY
+    static const char* const dependencies[] = {"WoRkSpAcE.DlL"};
+#endif
     static const ArkPluginInfoV1 info{
         sizeof(ArkPluginInfoV1),
         kDeclaredAbiVersion,
@@ -45,6 +48,9 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
         "Lifecycle Fixture",
         "1.0",
         "Tests",
+#ifdef TEST_RETIRED_DEPENDENCY
+        ARK_PLUGIN_DEFAULT, dependencies, 1,
+#endif
     };
     return &info;
 }

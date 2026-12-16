@@ -25,7 +25,7 @@ std::filesystem::path from_utf8(const std::string& text);
 // Case-insensitive identity of a path (lower-cased wide string).
 std::wstring path_key(const std::filesystem::path& path);
 
-// True for a bare "*.dll" file name that cannot escape the plugin directory.
+// True for a safe bare DLL name accepted by the host policy.
 bool is_leaf_dll(const std::filesystem::path& path);
 
 // Requires plugin.mutex. Only loading or active plugins may register anything.

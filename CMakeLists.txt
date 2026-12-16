@@ -71,11 +71,14 @@ target_link_libraries(ark_native_hooks PRIVATE ark_headers ark_minhook)
 add_library(ark_plugin_runtime OBJECT ${ARK_PLUGIN_RUNTIME_SOURCES})
 target_link_libraries(ark_plugin_runtime PRIVATE ark_headers)
 
+add_library(ark_workbench_control OBJECT src/app/plugin_control.cpp)
+target_link_libraries(ark_workbench_control PRIVATE ark_headers)
+
 add_library(ArkFramework SHARED
   ${ARK_CORE_ENTRY_SOURCES}
   $<TARGET_OBJECTS:ark_plugin_runtime>
   $<TARGET_OBJECTS:ark_native_hooks>)
-target_link_libraries(ArkFramework PRIVATE ark_headers ark_minhook d3d11 dxgi user32 gdi32)
+target_link_libraries(ArkFramework PRIVATE ark_workbench_control ark_headers ark_minhook d3d11 dxgi user32 gdi32)
 
 # Both entry points share the same implementation and compile settings.
 list(REMOVE_ITEM ARK_LOADER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/main.cpp")
@@ -151,7 +154,7 @@ if(BUILD_TESTING)
 
   add_executable(lifecycle_tests tests/lifecycle_tests.cpp
     $<TARGET_OBJECTS:ark_plugin_runtime> $<TARGET_OBJECTS:ark_native_hooks>)
-  target_link_libraries(lifecycle_tests PRIVATE ark_test_headers ark_minhook)
+  target_link_libraries(lifecycle_tests PRIVATE ark_workbench_control ark_test_headers ark_minhook)
 
   add_executable(native_hook_tests tests/native_hook_tests.cpp $<TARGET_OBJECTS:ark_native_hooks>)
   target_link_libraries(native_hook_tests PRIVATE ark_test_headers ark_minhook)
@@ -159,7 +162,9 @@ if(BUILD_TESTING)
   add_library(fixture SHARED tests/fixtures/fixture_plugin.cpp)
   add_library(bad_abi SHARED tests/fixtures/fixture_plugin.cpp)
   target_compile_definitions(bad_abi PRIVATE TEST_BAD_ABI)
-  set(ark_fixtures fixture bad_abi)
+  add_library(retired_dependency SHARED tests/fixtures/fixture_plugin.cpp)
+  target_compile_definitions(retired_dependency PRIVATE TEST_RETIRED_DEPENDENCY)
+  set(ark_fixtures fixture bad_abi retired_dependency)
 
   # One real DLL per FIXTURE_KIND (1..12), in this order.
   set(service_fixtures provider consumer intermediate indirect undeclared cycle_a cycle_b

@@ -2,6 +2,7 @@
 #include <ark/runtime_paths.h>
 #include "../companion_stop.h"
 #include "../runtime_files.h"
+#include "../app/plugin_policy.h"
 #include "game_window.h"
 #include <fstream>
 #include <mutex>
@@ -58,12 +59,12 @@ public:
             ",\"english\":" + std::to_string(setting(L"english")) +
             ",\"compact\":" + std::to_string(setting(L"compact")) +
             ",\"plugins\":[";
-        for (size_t i = 1; i < runtime::names.size(); ++i) {
+        for (size_t i = 1; i < app::plugin_names.size(); ++i) {
             std::error_code ec;
-            auto file = root_ / "plugins" / runtime::names[i];
+            auto file = root_ / "plugins" / app::plugin_names[i];
             bool installed = fs::is_regular_file(file, ec);
             if (i > 1) out += ',';
-            out += "{\"id\":" + std::to_string(i) + ",\"name\":\"" + std::string(runtime::names[i]) + "\",\"installed\":" +
+            out += "{\"id\":" + std::to_string(i) + ",\"name\":\"" + std::string(app::plugin_names[i]) + "\",\"installed\":" +
                    std::to_string(installed) + ",\"state\":" +
                    std::to_string(s ? s->states[i] : 0) + "}";
         }
@@ -73,7 +74,7 @@ public:
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
         if (id == 0) return 400;
-        if (id >= runtime::names.size() || action < runtime::Load || action > runtime::Reload)
+        if (id >= app::plugin_names.size() || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);
         if (!lock) return 409;

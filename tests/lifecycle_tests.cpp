@@ -307,12 +307,18 @@ void test_reject_legacy_workspace(const Environment& env) {
     fs::create_directories(root / "plugins");
     install_fixture(env, root, L"fixture.dll");
     install_fixture(env, root, L"fixture.dll", L"workspace.dll");
+    install_fixture(env, root, L"retired_dependency.dll");
     PluginManager manager(root, true);
     ARK_CHECK(manager.load_now("fixture.dll"));
     ARK_CHECK(!manager.load_now("workspace.dll"));
+    ARK_CHECK(!manager.load_now(root / "plugins" / "WoRkSpAcE.DLL"));
+    ARK_CHECK(!manager.request_ui_reload("WORKSPACE.dll"));
+    ARK_CHECK(!manager.reload_now("workspace.dll"));
+    ARK_CHECK(!manager.load_now("retired_dependency.dll"));
     manager.start();
     Sleep(750);
     ARK_CHECK(!loaded_module(root, L"workspace"));
+    ARK_CHECK(!loaded_module(root, L"retired_dependency"));
     ARK_CHECK(loaded_module(root));
     manager.stop();
 
@@ -806,11 +812,17 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
         ARK_CHECK(loaded_module(root, stem.c_str()));
     }
 #ifdef ARK_TEST_WEB_CONTROL
+    static_assert(ark::app::plugin_names.size() == 3);
+    static_assert(std::string_view(ark::app::plugin_names[0]).empty());
+    static_assert(std::string_view(ark::app::plugin_names[1]) == "local_battle.dll");
+    static_assert(std::string_view(ark::app::plugin_names[2]) == "damage_meter.dll");
     bool verified = false;
-    for (size_t i = 1; i < ark::runtime::names.size(); ++i) {
-        if (name != ark::runtime::names[i]) continue;
+    for (size_t i = 1; i < ark::app::plugin_names.size(); ++i) {
+        if (name != ark::app::plugin_names[i]) continue;
         ark::web::System console(root);
         const auto pid = std::to_string(GetCurrentProcessId());
+        ARK_CHECK(console.change(0, ark::runtime::Load, pid) == 400);
+        ARK_CHECK(console.change(ark::runtime::slot_count, ark::runtime::Load, pid) == 400);
         ARK_CHECK(console.change(i, ark::runtime::Unload, "0") == 409);
         ARK_CHECK(console.change(i, ark::runtime::Reload, pid) == 204);
         ARK_CHECK(loaded_module(root, stem.c_str()));

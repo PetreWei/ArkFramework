@@ -32,7 +32,6 @@ bool PluginManager::load_now(const std::filesystem::path& path) {
 bool PluginManager::load(const std::filesystem::path& input, std::vector<std::wstring>& chain,
                          bool accept_active) {
     const auto leaf = std::filesystem::path(path_key(input.filename()));
-    if (leaf == L"workspace.dll") return false;
     const bool inside_plugins =
         path_key(input.parent_path().lexically_normal()) == path_key(root_ / "plugins");
     if (!is_leaf_dll(leaf) || (!is_leaf_dll(input) && !inside_plugins)) {

@@ -1,4 +1,5 @@
 #include "plugin_support.h"
+#include "plugin_control.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -37,7 +38,8 @@ bool is_leaf_dll(const std::filesystem::path& path) {
     if (name.back() == L' ' || name.back() == L'.') {
         return false;
     }
-    return path.filename() == path && path_key(path.extension()) == L".dll";
+    return path.filename() == path && path_key(path.extension()) == L".dll" &&
+           permitted_plugin(path_key(path));
 }
 
 bool accepts_registrations(const Plugin& plugin) {

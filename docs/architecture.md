@@ -10,7 +10,9 @@ The SDK callback table is ABI 2. Metadata and frame structures keep their own ve
 
 The standalone [SDK](plugin-sdk.md#standalone-sdk) exposes two headers through `Ark::PluginSDK`. Test plugins compile against that same restricted include directory. The SDK contract test checks Windows x64 layout and field offsets. The core owns the implementation and links MinHook in the native hook and frame paths. The plugin manager object library compiles independently of MinHook headers.
 
-The core still publishes a fixed plugin list through `src/runtime_status.h` and skips the retired workspace DLL during discovery and loading. These are application policies. Keep them out of the plugin SDK. Web control tests run only in Web builds and use an isolated fixture in place of an installed plugin.
+The manager validates safe DLL leaf names before consulting the host policy. The application supplies `permitted_plugin` and `open_plugin_control` at link time. The worker owns the control object and polls it after queued requests. Neither function is part of the public SDK.
+
+`src/app/plugin_policy.h` reserves the retired workspace DLL and assigns the two Web management IDs. Discovery still accepts other SDK plugins. `src/runtime_status.h` defines the fixed Status8 layout, with slot zero reserved. Both the Web service and the worker use the same management list. The worker accepts management requests only for recognized slots it has observed. Web control tests run only in Web builds and use an isolated fixture in place of an installed plugin.
 
 Review ABI and frame changes together with the runtime and fixture migration. The previous ABI included ImGui context and input callbacks. Existing ABI 1 plugins cannot consume the ABI 2 table. Browser features, application-specific services and release packaging can be reviewed separately.
 
