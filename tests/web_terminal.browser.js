@@ -20,7 +20,38 @@ async page=>{
     const button=el('[data-category="'+id+'"]')
     check((await button.innerText()).startsWith(short) && await button.getAttribute("title")===full,id)
   }
+  const filters=el("[data-difficulty]")
+  const ids=()=>el("#matches [data-stage]").evaluateAll(nodes=>nodes.map(n=>n.dataset.stage))
+  for(let episode=0;episode<=17;episode++){
+    await el("#areas button").nth(episode).click()
+    const variant=episode<10?"challenge":episode<15?"adverse":"hazard"
+    const expected=["normal",variant,...(episode>=5?["extreme"]:[])]
+    const actual=await filters.evaluateAll(nodes=>nodes.map(n=>n.dataset.difficulty))
+    check(actual.join()===expected.join(),"Episode "+episode+" filters "+actual)
+    const all=await ids()
+    const alt=el('[data-difficulty="'+variant+'"]')
+    await alt.click()
+    const matches=await ids()
+    check(matches.length && matches.every(id=>episode<10?id.endsWith("#f#"):episode<15?id.startsWith("tough_"):id.endsWith("#s")),"Variant "+episode)
+    if(episode===14 || episode===15){
+      await language("zh-CN","stage")
+      check(await alt.innerText()===(episode===14?"磨难":"险地"),"Localized Adverse")
+      await language("en","stage")
+      check(await alt.getAttribute("aria-pressed")==="true","Filter lost on translation")
+    }
+    await el('[data-difficulty="normal"]').click()
+    const normal=await ids()
+    check(normal.length && normal.every(id=>!id.includes("#") && !/^(hard|easy|tough)_/.test(id)),"Normal "+episode)
+    await el('[data-difficulty="normal"]').click()
+    check((await ids()).join()===all.join(),"Clear "+episode)
+    if(episode>=5){
+      await el('[data-difficulty="extreme"]').click()
+      const hard=await ids()
+      check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
+    }
+  }
   await mode("APRIL")
+  check(!await filters.count(),"Unnecessary difficulty filters")
   await active("act7fun_06")
   check((await el('[data-category="APRIL"]').innerText()).startsWith("April Compile"),"April title")
   await el(".tile").first().waitFor()

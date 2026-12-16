@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
 import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stages"
-import {roles,t} from "./i18n"
+import {difficultyKey,roles,t} from "./i18n"
 import BattleControls from "./BattleControls.vue"
 const {view,expanded,first}=defineProps<{first:boolean;view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()
@@ -47,9 +47,24 @@ const areas=computed(()=>{
   return entries
 })
 const visited=ref(expanded),limit=ref(80)
-const rows=computed(()=>{
+const difficulty=ref<ReturnType<typeof difficultyKey>>()
+const scope=computed(()=>{
   if(f.keywords.trim())return searchStages(eligible.value,f.keywords)
   return eligible.value.filter(s=>(!f.category || s.category===f.category) && (!f.zone || s.zone===f.zone))
+})
+const difficulties=computed(()=>{
+  if(!f.zone || f.keywords.trim())return []
+  const labels=new Map(scope.value.map(s=>[difficultyKey(s),s.difficulty]))
+  const keys=(["normal","challenge","adverse","hazard","sixStar","extreme"] as const).filter(k=>labels.has(k))
+  return keys.length>1 ? keys.map(key=>({key,label:labels.get(key)})) : []
+})
+const rows=computed(()=>difficulty.value ? scope.value.filter(s=>difficultyKey(s)===difficulty.value) : scope.value)
+function filterDifficulty(key:ReturnType<typeof difficultyKey>){
+  difficulty.value=difficulty.value===key ? undefined : key
+  resetList()
+}
+watch(difficulties,choices=>{
+  if(difficulty.value && !choices.some(c=>c.key===difficulty.value))difficulty.value=undefined
 })
 const hint=computed(()=>{
   const count=new Set(rows.value.map(operationKey)).size
@@ -73,6 +88,7 @@ async function reveal(){
   }
 }
 function follow(s:Stage,include=true){
+  if(f.category!==s.category || f.zone!==s.zone || difficulty.value!==difficultyKey(s))difficulty.value=undefined
   f.category=s.category
   f.zone=s.zone||""
   f.keywords=""
@@ -88,6 +104,7 @@ function choose(id:string){
   else if(id)view.select(id)
 }
 function browse(category:string,zone=""){
+  difficulty.value=undefined
   f.keywords=""
   f.category=category
   f.zone=zone || areas.value.at(-1)?.[0] || ""
@@ -100,10 +117,12 @@ function browse(category:string,zone=""){
   }
 }
 function filterChanged(){
+  difficulty.value=undefined
   resetList()
   if(!f.keywords && !rows.value.length && f.category && counts.value.get(f.category))browse(f.category)
 }
 function bookmarks(){
+  difficulty.value=undefined
   f.bookmarked=!f.bookmarked
   if(f.bookmarked){
     f.category=f.zone=""
@@ -143,7 +162,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
       <div class="helpText" role="tooltip">{{ terminalHelp }}</div>
       <div class="filters">
         <input id="search" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
-          :placeholder="hint" :title="hint" @input="resetList" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
+          :placeholder="hint" :title="hint" @input="difficulty=undefined;resetList()" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
         <button id="custom" :aria-pressed="f.custom" @click="f.custom=!f.custom;filterChanged()">{{ t("自由编队","Custom") }}</button>
         <button id="preset" :aria-pressed="f.preset" @click="f.preset=!f.preset;filterChanged()">{{ t("预设编队","Preset") }}</button>
         <button id="bookmarked" :aria-pressed="f.bookmarked" @click="bookmarks">{{ t("已收藏","Bookmarked") }}</button>
@@ -155,18 +174,24 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
         <div id="areas" v-if="areas.length && !f.keywords">
           <button v-for="[id,area] in areas" :data-zone="id" :key="id" :aria-current="!f.keywords && f.zone===id" @click="browse(f.category,id)">{{ area }}</button>
         </div>
-        <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
-          <div class="result" v-for="s in visible" :key="s.id">
-            <button :data-stage="s.id" :title="s.name" :aria-label="stageLabel(s)+' '+s.difficulty" :aria-current="s.id===view.current.id" @click="choose(s.id)">
-              <b>{{ code(s) }}</b><small v-if="s.difficulty!==t('普通','Normal') || s.category==='BOSS_RUSH'">{{ s.difficulty }}</small>
-              <span v-if="!f.zone || f.keywords">{{ code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
-            </button>
-            <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
-              <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" :fill="marked.has(s.id)?'currentColor':'none'"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
-            </button>
+        <div class="stageColumn">
+          <div v-if="difficulties.length" class="difficultyBar">
+            <button v-for="choice in difficulties" :key="choice.key" :data-difficulty="choice.key"
+              :aria-pressed="difficulty===choice.key" @click="filterDifficulty(choice.key)">{{ choice.label }}</button>
           </div>
-          <p v-if="!rows.length" role="status">{{ t("没有匹配的关卡","No matching stages") }}</p>
-          <button v-if="limit<rows.length" @click="limit+=80">＋ {{ rows.length-limit }}</button>
+          <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
+            <div class="result" v-for="s in visible" :key="s.id">
+              <button :data-stage="s.id" :title="s.name" :aria-label="stageLabel(s)+' '+s.difficulty" :aria-current="s.id===view.current.id" @click="choose(s.id)">
+                <b>{{ code(s) }}</b><small v-if="s.difficulty!==t('普通','Normal') || s.category==='BOSS_RUSH'">{{ s.difficulty }}</small>
+                <span v-if="!f.zone || f.keywords">{{ code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
+              </button>
+              <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
+                <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" :fill="marked.has(s.id)?'currentColor':'none'"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
+              </button>
+            </div>
+            <p v-if="!rows.length" role="status">{{ t("没有匹配的关卡","No matching stages") }}</p>
+            <button v-if="limit<rows.length" @click="limit+=80">＋ {{ rows.length-limit }}</button>
+          </div>
         </div>
       </div>
     </template>
@@ -214,7 +239,11 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .browser{display:flex;min-height:0;flex:1;border-top:1px solid var(--line)}
 .browser>div{overflow:auto;width:28%;padding:6px;border-right:1px solid var(--line)}
 #areas{width:36%}
-#matches{flex:1;background:var(--bg)}
+.browser>.stageColumn{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:0;background:var(--bg)}
+#matches{flex:1;overflow:auto;padding:6px}
+.difficultyBar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--line)}
+.browser .difficultyBar button{flex:1;width:auto;white-space:nowrap;text-align:center;padding:6px 5px;font-size:13px;border:1px solid var(--line);border-radius:4px}
+.browser .difficultyBar button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#193238}
 .browser button{background:none;display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;padding:10px 12px}
 .browser button:hover{background:#253340}
 .browser button[aria-current=true]{background:#193238;color:var(--mint);box-shadow:inset 3px 0 var(--mint)}
@@ -225,5 +254,5 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .result button:first-child{min-width:0;padding-inline:8px}
 .result small{margin-left:6px}
 @media(max-width:960px){.quickStage{padding-inline:5px;font-size:13px}}
-@media(max-width:670px){.browser{flex-direction:column}.browser>div,#areas{width:100%;height:22%}.head{flex-wrap:nowrap}}
+@media(max-width:670px){.browser{flex-direction:column}.browser>div,#areas{width:100%;height:22%}.browser>.stageColumn{width:100%}.head{flex-wrap:nowrap}}
 </style>

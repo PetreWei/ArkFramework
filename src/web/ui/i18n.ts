@@ -20,6 +20,15 @@ export const roles: Record<string,[string,string]> = {
   SPECIAL: ["特种", "Specialist"],
 };
 
+export function difficultyKey(e:Stage) {
+  if(e.category==="MAIN" && (/^hard_/.test(e.id) || /^H\d+-/.test(e.code)))return "extreme"
+  if(e.variant==="突袭" || e.id.endsWith("#f#"))return "challenge"
+  if(e.variant==="六星" || /#s#?$/.test(e.id))return e.category==="MAIN" ? "hazard" : "sixStar"
+  if(e.variant==="磨难" || e.id.startsWith("tough_") || (e.category==="CLIMB_TOWER" && e.id.endsWith("_ex")))return "adverse"
+  if(e.variant==="easy" || e.variant==="emergency" || /^R[0-9]+$/.test(e.variant||"") || e.category==="BOSS_RUSH")return "special"
+  return "normal"
+}
+
 export function kind(e:Stage) {
   if(e.preview && /^R[0-9]+$/.test(e.variant||""))return e.variant!
   if(e.variant==="easy")return t("剧情体验","Story")
@@ -29,10 +38,14 @@ export function kind(e:Stage) {
     if(e.id.includes("_ex"))return t("恢宏试炼","Spectacular")
     if(e.id.includes("_fin"))return t("最终试炼","Ultimate")
   }
-  if(e.variant==="突袭" || e.id.endsWith("#f#"))return t("突袭","Challenge")
-  if(e.variant==="六星" || /#s#?$/.test(e.id))return t("六星","Six-star")
-  if(e.variant==="磨难" || e.id.startsWith("tough_") || (e.category==="CLIMB_TOWER" && e.id.endsWith("_ex")))return t("磨难","Adverse")
-  return t("普通","Normal")
+  switch(difficultyKey(e)){
+    case "challenge":return t("突袭","Challenge")
+    case "extreme":return t("绝境","Extreme")
+    case "hazard":return t("险地","Adverse")
+    case "adverse":return t("磨难","Adverse")
+    case "sixStar":return t("六星","Six-star")
+    default:return t("普通","Normal")
+  }
 }
 
 export const categories: Record<string,[string,string]> = {
