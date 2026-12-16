@@ -56,10 +56,14 @@ def build(root, cn, icons, aliases, skill_ids):
             areas[params[0]] = match[1].strip()
     areas.update({key: value.strip() for key, value in names(table(root, "climb_tower_table")["towers"]).items()})
     areas.update(names(table(root, "roguelike_topic_table")["topics"]))
-    for number in range(15, 18):
+    # Later chapters use activity titles. Reuse the previous chapter's localized numbering.
+    heading = zones["main_14"]["zoneNameFirst"]
+    for number, numeral in enumerate(("十五", "十六", "十七"), start=15):
         activity = f"act{number-13}mainss"
         if activity in areas:
-            areas[f"main_{number}"] = areas[activity]
+            prefix = heading.replace("14", str(number)).replace("十四", numeral)
+            title = areas[activity].strip()
+            areas[f"main_{number}"] = title if title.startswith(prefix) else f"{prefix} {title}"
     # Older catalogs expose already translated class and faction labels.
     branches = names(equipment["subProfDict"], "subProfessionName")
     factions = names(table(root, "handbook_team_table"), "powerName")

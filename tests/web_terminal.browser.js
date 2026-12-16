@@ -20,6 +20,18 @@ async page=>{
     const button=el('[data-category="'+id+'"]')
     check((await button.innerText()).startsWith(short) && await button.getAttribute("title")===full,id)
   }
+  for(const [locale,prefixes] of [
+    ["zh-TW",["第十五章","第十六章","第十七章"]],
+    ["ja",["第十五章","第十六章","第十七章"]],
+    ["ko",["에피소드 15","에피소드 16","에피소드 17"]],
+    ["en",["Episode 15","Episode 16","Episode 17"]]
+  ]){
+    await language(locale,"stage")
+    for(const [index,prefix] of prefixes.entries()){
+      const title=await el("#areas button").nth(15+index).innerText()
+      check(title.startsWith(prefix+" ") && title.split(prefix).length===2,"Chapter heading "+locale+" "+title)
+    }
+  }
   const filters=el("[data-difficulty]")
   const ids=()=>el("#matches [data-stage]").evaluateAll(nodes=>nodes.map(n=>n.dataset.stage))
   for(let episode=0;episode<=17;episode++){
