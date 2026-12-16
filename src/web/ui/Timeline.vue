@@ -20,10 +20,12 @@ const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
 })))
 const scrubGroup=computed(()=>visible.value.find(g=>g.key===currentKey.value))
 function scrub(e:Event){
-  const g=scrubGroup.value
-  if(!g)return
   emit("pause")
-  const time=(e.target as HTMLInputElement).valueAsNumber
+  ui.clock=(e.target as HTMLInputElement).valueAsNumber
+}
+watch(()=>ui.clock,time=>{
+  const g=scrubGroup.value
+  if(time<0||!g)return
   let latest=-Infinity,index=g.indexes[0],ordinal=0
   for(const i of g.indexes){
     const event=data.events[i]
@@ -34,8 +36,7 @@ function scrub(e:Event){
   ui.selected=index
   ui.ordinal=ordinal
   ui.clock=time
-  ui.route=true
-}
+})
 function label(a:Spawn) {
   return (a.branch?t("分支 ","Branch ")+a.branch:t("波次 ","Wave ")+a.wave)+" / "+t("片段 ","Fragment ")+a.fragment
 }

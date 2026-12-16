@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "治疗占比":["治療佔比","回復割合","치유 비중"],
   "作战情报":["作戰情報","作戦情報","작전 정보"],
   "范围图层":["範圍圖層","範囲表示","범위 표시"],
   "单人":["單人","選択中","선택됨"],

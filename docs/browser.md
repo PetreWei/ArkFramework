@@ -115,11 +115,13 @@ Local battle requires a compatible provider and plugin. From the game home scree
 
 With Damage Meter enabled, Live shows operator damage, DPS and shares. A secondary statistics window omits battle controls. History compares two timestamped records. Stage records filters by exact ID across pages of 50. Older records may lack individual curves.
 
-History shows signed differences as A minus B. The comparison lists operators on either side, including squad members with no damage. It highlights changes in training and planned positions. Partial runs remain marked. A dash in Healing means the meter supplied no usable healing measurement. Healing never contributes to damage, DPS or damage share.
+History shows signed differences as A minus B. The comparison lists operators on either side, including squad members with no damage. It highlights changes in training and planned positions. Partial runs remain marked. A dash in Healing means the meter supplied no usable healing measurement. Healing never contributes to damage, DPS or damage share. HPS uses elapsed battle time. Healing share uses the team healing total. The chart can switch to HPS for records with healing samples from the updated local provider. Totals alone cannot reconstruct a healing curve.
 
 ### Intelligence and strategy files
 
 The Intelligence panel sits below the operation workspace. Use Up, Down, Home and End in the left tab list. Scrubbing the Timeline pauses map playback and selects the latest spawn at that fragment-relative time. Conditional and branch spawns remain marked separately.
+
+Click a moving enemy or its legend portrait to pause playback and filter Timeline by enemy. Hover a portrait to inspect its attributes. Map routes estimate static terrain distance, with diagonal movement costing the square root of two and no corner cutting. Timed waits during disappearance advance the clock without drawing a crossing. The deployment slider uses battle seconds and only shows timed placements while scrubbing. Select All to include untimed placements again.
 
 Use Plan on the map, place operators, then open Plans. Enter battle-relative deployment seconds to sort the list. Untimed operators follow timed ones. Equal times retain placement order. Estimated DP uses starting DP, the cap, natural recovery and each configured deployment cost. Negative values flag a shortfall. The estimate excludes talents, skills, refunds and special stage modifiers. Saved layouts retain timing and facing.
 

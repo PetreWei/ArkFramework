@@ -15,6 +15,8 @@ export interface Meter {
   recent?: number
   hud?: {dp?:number; life?:number; slots?:number; remaining?:number; enemyTotal?:number; countedKills?:number; countedLeaks?:number; estimatedKills?:number; estimatedLeaks?:number}
   series?: [number,number][]
+  healingSeries?:[number,number][]
+  operatorHealingSeries?:Record<string,[number,number][]>
   operatorSeries?: Record<string,[number,number][]>
   timeline?: [number,number,number,number,number][] // second, DP, life, valid kills, leaks
   timelineTruncated?: boolean

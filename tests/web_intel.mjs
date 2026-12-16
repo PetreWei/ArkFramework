@@ -71,3 +71,12 @@ const seq=playback({events:[base,{...base,conditional:true},{...base,branch:"x"}
 assert.equal(seq.skipped,6)
 assert.equal(seq.tracks.length,3)
 assert.equal(seq.duration,10)
+
+const hidden=trajectory(traceRoute(terrain,{...walk,steps:[
+  ["DISAPPEAR",0],["WAIT_FOR_SECONDS",3],["APPEAR_AT_POS",[2,0]]
+]}),1,0)
+assert.equal(positionAt(hidden,2),undefined)
+assert.deepEqual(positionAt(hidden,3.5),[124,99])
+assert.equal(tiles([[cell("tile_deepwater")]])[0].water,true)
+assert.equal(tiles([[cell("tile_tunel_in")]])[0].portal,true)
+assert.equal(tiles([[cell("tile_hole")]])[0].pit,true)

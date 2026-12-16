@@ -13,8 +13,12 @@ const mix=computed(()=>breakdown(m))
 const actor=ref("")
 const axis=ref<SVGSVGElement>()
 const second=ref<number|null>(null)
-watch(()=>m,()=>{if(!m.operatorSeries?.[actor.value])actor.value=""})
-const chart=computed(()=>plot(actor.value ? {...m,series:m.operatorSeries?.[actor.value]} : m))
+const hps=ref(false)
+const healed=computed(()=>healing(m))
+const sources=computed(()=>hps.value?m.operatorHealingSeries:m.operatorSeries)
+watch(()=>m,()=>{if(!m.healingSeries?.length)hps.value=false})
+watch(sources,()=>{if(!sources.value?.[actor.value])actor.value=""})
+const chart=computed(()=>plot({...m,series:actor.value?sources.value?.[actor.value]:hps.value?m.healingSeries:m.series}))
 const events=computed(()=>m.timeline?.filter((p,i,list)=>!i || p.slice(2).some((v,k)=>v!==list[i-1][k+2]))||[])
 const point=computed(()=>m.timeline?.find(p=>p[0]===second.value))
 function hover(e:PointerEvent) {
@@ -45,11 +49,11 @@ const metrics=computed(()=>{
     ] : []),
     [t("总伤害","Damage"),num(sum.value)],
     [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))],
-    [t("治疗量","Healing"),num(healing(m))]
+    [t("治疗量","Healing"),num(healed.value)],["HPS",num(rate(healed.value??NaN,m.elapsed))]
   ]
 })
 const headers=computed(()=>[t("干员","Operator"),t("伤害","Damage"),"DPS",t("物理","Physical"),
-  t("法术","Arts"),t("真实","True"),t("元素","Elemental"),t("治疗量","Healing"),t("占比","Share")])
+  t("法术","Arts"),t("真实","True"),t("元素","Elemental"),t("治疗量","Healing"),t("占比","Share"),"HPS",t("治疗占比","Heal share")])
 const column=ref(1),descending=ref(true)
 function sort(index:number) {
   descending.value=column.value===index?!descending.value:index!==0
@@ -61,7 +65,7 @@ const rows=computed(()=>m.rows.map(r=>({
   share:sum.value?100*r.actual/sum.value:0
 })).sort((a,b)=>{
   const i=column.value
-  const delta=i===0?a.name.localeCompare(b.name):i===8?a.share-b.share:a.cells[i-1]-b.cells[i-1]
+  const delta=i===9||i===10?a.cells[6]-b.cells[6]:i===0?a.name.localeCompare(b.name):i===8?a.share-b.share:a.cells[i-1]-b.cells[i-1]
   return (descending.value?-delta:delta)||a.id.localeCompare(b.id)
 }))
 const vAvatar:ObjectDirective<HTMLImageElement,string>={
@@ -79,14 +83,15 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
   </div>
   <div class="plot">
     <div class="chartbar">
-      <select v-if="m.operatorSeries && Object.keys(m.operatorSeries).length" :aria-label="t('伤害来源','Damage source')" v-model="actor">
+      <button v-if="m.healingSeries?.length" class="hpsSwitch" :aria-pressed="hps" @click="hps=!hps">{{ hps?'DPS':'HPS' }}</button>
+      <select v-if="sources && Object.keys(sources).length" :aria-label="t('伤害来源','Damage source')" v-model="actor">
         <option value="">{{ t("全队","Team") }}</option>
-        <option v-for="(_,id) in m.operatorSeries" :key="id" :value="id">{{ view.name(id) }}</option>
+        <option v-for="(_,id) in sources" :key="id" :value="id">{{ view.name(id) }}</option>
       </select>
-      {{ t("每秒伤害","Damage per second") }} · {{ chart.step }}s
+      {{ hps?"HPS":t("每秒伤害","Damage per second") }} · {{ chart.step }}s
       <small>{{ t("峰值 ","Peak ") }}{{ num(chart.peak) }}</small>
     </div>
-    <svg ref="axis" @pointermove="hover" @pointerleave="second=null" viewBox="0 0 800 112" preserveAspectRatio="none" role="img" :aria-label="'DPS · '+num(chart.peak)">
+    <svg ref="axis" @pointermove="hover" @pointerleave="second=null" viewBox="0 0 800 112" preserveAspectRatio="none" role="img" :aria-label="(hps?'HPS':'DPS')+' · '+num(chart.peak)">
       <polygon fill="#63e6cf25" :points="'0,110 '+chart.path+' 800,110'"/>
       <polyline fill="none" stroke="#63e6cf" stroke-width="2" :points="chart.path"/>
       <line v-if="point" :x1="800*point[0]/Math.max(1,Math.ceil(m.elapsed))" :x2="800*point[0]/Math.max(1,Math.ceil(m.elapsed))" y1="0" y2="110" stroke="#ffc36c"/>
@@ -115,8 +120,10 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
           <td><img alt="" v-avatar="row.id">{{ row.name }}</td>
           <td v-for="(cell,i) in row.cells" :key="i">{{ num(cell) }}</td>
           <td class="share" :style="{'--share':row.share+'%'}">{{ row.share.toFixed(2) }}%</td>
+          <td>{{ num(rate(row.cells[6],m.elapsed)) }}</td>
+          <td>{{ healed&&row.cells[6]>=0?(100*row.cells[6]/healed).toFixed(2)+"%":"—" }}</td>
         </tr>
-        <tr v-if="!rows.length"><td colspan="9">{{ t("尚无伤害记录","No damage recorded yet") }}</td></tr>
+        <tr v-if="!rows.length"><td colspan="11">{{ t("尚无伤害记录","No damage recorded yet") }}</td></tr>
       </tbody>
     </table>
   </div>

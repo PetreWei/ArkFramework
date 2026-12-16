@@ -28,13 +28,16 @@ export function tiles(cells:Cell[][],info?:TacticalData) {
     const bottom=cells.length-1-y
     const device=info?.devices?.[x+","+bottom]
     const blocked=info?.blocked.some(([a,b])=>a===x&&b===bottom)
+    const water=/^tile_(deepwater|water|icemist)/.test(c.key)
+    const pit=/^tile_(hole|blackhole)/.test(c.key)
+    const portal=/^tile_(tunel|tunnel|teleport)/.test(c.key)
     const hazard=/^tile_(hole|lava|volcano|burn|corrosion|poison|infection|icemist|deepwater|water|blackhole)/.test(c.key)
     const wall=info?.heights?info.heights[y]?.[x]==="1":c.key==="tile_wall"||c.terrain==="RANGED"
-    const fill=entry?"#833a38":goal?"#20558b":c.key==="tile_forbidden"?"#1b2731":c.key==="tile_hole"?"#090f17":hazard?"#673e32":wall?"#647582":"#344450"
+    const fill=entry?"#833a38":goal?"#20558b":c.key==="tile_forbidden"?"#1b2731":pit?"#090f17":portal?"#51426a":water?"#245369":hazard?"#673e32":wall?"#647582":"#344450"
     const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const label=coordName(bottom,x)
     const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")+" · "+c.terrain
-    return {x,y,label,entry,goal,wall,fill,stroke,description,device,blocked,hazard,
+    return {x,y,label,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
       hatch:entry||goal||blocked||c.terrain==="NONE"}
   }))
 }
@@ -104,20 +107,28 @@ export function attackArea(points:Point[],x:number,y:number,turn:number):Point[]
 // Static terrain only. Prefer straight steps on ties and never cut blocked corners.
 function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
   const open=(x:number,y:number)=>rows[rows.length-1-y]?.[x]==="1"
-  const queue:Point[]=[start], parents=[-1], seen=new Set([start.join()])
+  type Node={point:Point;cost:number;parent?:Node}
+  const queue:Node[]=[{point:start,cost:0}]
+  const best=new Map([[start.join(),0]])
   const steps=[[1,0],[0,1],[-1,0],[0,-1]]
   if(diagonal)steps.push([1,1],[1,-1],[-1,1],[-1,-1])
-  for(let i=0;i<queue.length;i++){
-    const [x,y]=queue[i]
-    if(x===end[0] && y===end[1]){
+  while(queue.length){
+    let i=0
+    for(let j=1;j<queue.length;j++)if(queue[j].cost<queue[i].cost)i=j
+    const node=queue.splice(i,1)[0]
+    const [x,y]=node.point
+    if(node.cost!==best.get(node.point.join()))continue
+    if(x===end[0]&&y===end[1]){
       const path:Point[]=[]
-      for(let j=i;j>=0;j=parents[j])path.push(queue[j])
+      for(let n:Node|undefined=node;n;n=n.parent)path.push(n.point)
       return path.reverse()
     }
     for(const [dx,dy] of steps){
-      const p:Point=[x+dx,y+dy]
-      if(!open(...p)||seen.has(p.join())||(dx&&dy&&(!open(x+dx,y)||!open(x,y+dy))))continue
-      queue.push(p);parents.push(i);seen.add(p.join())
+      const point:Point=[x+dx,y+dy],key=point.join()
+      const cost=node.cost+(dx&&dy?Math.SQRT2:1)
+      if(cost>=(best.get(key)??Infinity)||!open(...point)||(dx&&dy&&(!open(x+dx,y)||!open(x,y+dy))))continue
+      best.set(key,cost)
+      queue.push({point,cost,parent:node})
     }
   }
   return []
@@ -125,7 +136,7 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
 
 export function traceRoute(rows:string[],r:RouteInfo){
   const pixel=([x,y]:Point):Point=>[x*50+24,(rows.length-1-y)*50+24]
-  const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number}[]=[]
+  const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number;hidden:boolean}[]=[]
   let last:Point|undefined=r.start, incomplete=false
   nodes.push(pixel(last))
   function move(to:Point){
@@ -141,8 +152,8 @@ export function traceRoute(rows:string[],r:RouteInfo){
     if(kind==="DISAPPEAR")last=undefined
     else if(kind==="APPEAR_AT_POS"&&Array.isArray(value)){last=undefined;move(value)}
     else if(kind==="MOVE"&&Array.isArray(value))move(value)
-    else if(typeof kind==="string"&&kind.startsWith("WAIT")&&last&&typeof value==="number")
-      waits.push({point:pixel(last),kind,time:value,before:lines.length})
+    else if(typeof kind==="string"&&kind.startsWith("WAIT")&&typeof value==="number"&&value>=0)
+      waits.push({point:last?pixel(last):nodes[nodes.length-1],hidden:!last,kind,time:value,before:lines.length})
     else incomplete=true
   }
   if(last)move(r.end)
@@ -180,7 +191,7 @@ export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,star
       if(wait.before!==i)continue
       if(wait.kind!=="WAIT_FOR_SECONDS"&&wait.kind!=="WAIT_CURRENT_FRAGMENT_TIME")return []
       const end=wait.kind==="WAIT_FOR_SECONDS"?time+wait.time:Math.max(time,wait.time)
-      if(end>time)result.push({from:wait.point,to:wait.point,start:time,end})
+      if(!wait.hidden&&end>time)result.push({from:wait.point,to:wait.point,start:time,end})
       time=end
     }
     const line=trace.lines[i]

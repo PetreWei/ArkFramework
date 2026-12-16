@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import {t} from "./i18n"
 import {image} from "./images"
 import type {Enemy} from "./intel"
 defineProps<{enemy?:Enemy;index:number}>()
 const vPortrait={mounted(el:HTMLImageElement,{value}:{value:string}){image(el,value,true)}}
 </script>
 <template>
-  <span class="enemyIcon" role="img" :aria-label="enemy?.name||enemy?.id" :title="enemy?.name||enemy?.id">
+  <span class="enemyIcon" role="img" :aria-label="enemy?.name||enemy?.id" :title="enemy?[enemy.name,'HP '+enemy.hp,'ATK '+enemy.attack,'DEF '+enemy.defense,t('法抗','RES')+' '+enemy.resist,t('移速','Speed')+' '+enemy.speed].join(' · '):undefined">
     <span aria-hidden="true">{{ index+1 }}</span>
     <img v-if="enemy?.id" :key="enemy.id" v-portrait="enemy.id" alt="" draggable="false" @error="($event.target as HTMLImageElement).hidden=true">
   </span>

@@ -105,7 +105,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :names="abilities" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
+      <TacticalMap @inspect="selectPane('timeline')" v-if="view.details" :key="view.selection" ref="map" :names="abilities" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>

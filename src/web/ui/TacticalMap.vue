@@ -6,7 +6,7 @@ import Plans from "./Plans.vue"
 import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
-import {playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -24,6 +24,22 @@ const trace=computed(()=>{
   if(!info||!r||!path.value.length||info.walk.length!==data.cells.length)return
   return traceRoute(info.walk,r)
 })
+const previewTrack=computed(()=>trace.value&&spawn.value
+  ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0):[])
+function inspect(index:number,ordinal=0){
+  const event=data.events[index]
+  if(!event)return
+  pause()
+  const clock=ui.clock
+  ui.filter=event.enemy
+  ui.group="*"
+  ui.selected=index
+  ui.ordinal=ordinal
+  ui.route=true
+  ui.clock=clock
+  emit("inspect")
+}
+const emit=defineEmits<{inspect:[]}>()
 const rate=ref(1),playing=ref(false)
 const groups=computed(()=>fragments(data.events,ui.filter))
 const groupIndex=computed(()=>groups.value.findIndex(g=>g.indexes.includes(ui.selected)))
@@ -155,10 +171,15 @@ function rotate(){
 }
 const members=computed(()=>preset?Object.fromEntries((builds??[]).map(m=>[m.id,m])):roster.value.builds)
 const layer=ref("")
+const planTime=ref<number|null>(null)
+const lastPlacement=computed(()=>Math.max(0,...Object.values(placements.value).map(p=>p.at??0)))
+watch([placements,planning,lastPlacement],()=>{planTime.value=null})
+const visiblePlan=computed(()=>Object.fromEntries(Object.entries(placements.value).filter(([,p])=>
+  planTime.value===null||p.at!=null&&p.at<=planTime.value)))
 const areas=computed(()=>{
   if(!layer.value||!ranges)return []
   const counts=new Map<string,number>()
-  for(const [id,p] of Object.entries(placements.value)){
+  for(const [id,p] of Object.entries(visiblePlan.value)){
     const medic=lookup(id)?.category==="MEDIC"
     if(medic!==(layer.value==="medic"))continue
     const m=members.value[id]
@@ -188,7 +209,7 @@ const coverage=computed(()=>{
   const id=picked.value,unit=ranges?.units[id]
   const key=skillMode.value&&skillRange.value||unit?.phases[member.value?.elite??0]
   const tile=grid.value.find(c=>c.label===hover.value)
-  const anchor=tile&&legal(tile.x,tile.y,id)?tile:placements.value[id]
+  const anchor=tile&&legal(tile.x,tile.y,id)?tile:visiblePlan.value[id]
   if(!anchor||!key||!ranges)return []
   return attackArea(ranges.ranges[key]||[],anchor.x,anchor.y,turn.value).filter(([x,y])=>data.cells[y]?.[x])
 })
@@ -335,6 +356,9 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
               fill="none" :stroke="c.stroke" stroke-width="3"/>
             <path v-if="c.device" class="device" d="M24 12L37 25L24 38L11 25Z M24 18V32M17 25H31"
               fill="#17383e" stroke="#77f6ea" stroke-width="2"/>
+            <path v-else-if="c.water" d="M8 22q4-6 8 0t8 0t8 0t8 0M8 31q4-6 8 0t8 0t8 0t8 0" fill="none" stroke="#85ddff" stroke-width="2"/>
+            <path v-else-if="c.pit" d="M12 17l12 8 12-8M12 25l12 8 12-8" fill="none" stroke="#c4b6ed" stroke-width="3"/>
+            <path v-else-if="c.portal" d="M12 36V24a12 12 0 0 1 24 0v12M17 36V24a7 7 0 0 1 14 0v12" fill="none" stroke="#ecd1ff" stroke-width="2"/>
             <path v-else-if="c.hazard" d="M24 13L37 36H11Z M24 20V28M24 30V33" fill="#512d24" stroke="#ffb07c" stroke-width="2"/>
             <path v-else-if="c.blocked" d="M15 16L33 34M15 34L33 16" stroke="#ffb07c" stroke-width="3"/>
             <text v-if="ui.labels&&!c.entry&&!c.goal" class="cellLabel" x="4" y="13">{{ c.label }}</text>
@@ -348,11 +372,11 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
           <g v-else-if="ui.route&&path.length" pointer-events="none">
             <polyline v-for="(line,i) in trace?.lines??[path]" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
-            <g v-for="(wait,i) in trace?.waits" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
+            <g v-for="(wait,i) in trace?.waits.filter(w=>!w.hidden)" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
               <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':'F' }}{{ wait.time }}s</text>
             </g>
-            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
+            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :track="previewTrack" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
           </g>
           <g v-if="planning" pointer-events="none">
             <g v-for="a in areas" :key="a.x+','+a.y" class="areaTile">
@@ -360,7 +384,7 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
               <text v-if="a.count>1" :x="a.x*50+24" :y="a.y*50+30" text-anchor="middle" fill="white" font-weight="bold">{{ a.count }}</text>
             </g>
             <rect v-for="[x,y] in layer?[]:coverage" :key="x+','+y" class="rangeCell" :x="x*50+1" :y="y*50+1" width="46" height="46" fill="#ffab4244" stroke="#ffbe64" stroke-width="1.5"/>
-            <g v-for="(p,id) in placements" :key="id" class="placed" :transform="'translate('+p.x*50+' '+p.y*50+')'">
+            <g v-for="(p,id) in visiblePlan" :key="id" class="placed" :transform="'translate('+p.x*50+' '+p.y*50+')'">
               <rect width="48" height="48" fill="#121b24" :stroke="picked===id?'#62efdb':'white'" stroke-width="2"/>
               <foreignObject x="3" y="3" width="42" height="42"><img v-avatar="String(id)" :alt="nameOf(String(id))" width="42" height="42"></foreignObject>
               <path d="M41 14L52 24L41 34Z" fill="#62efdb" stroke="#0d1c26" :transform="'rotate('+p.turn*90+' 24 24)'"/>
@@ -368,7 +392,7 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
           </g>
         </g>
         <g :transform="transform" v-if="ui.clock>=0" pointer-events="none">
-            <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :data-route="item.route"
+            <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :pointer-events="planning?'none':'all'" @pointerdown.stop @click.stop="inspect(item.index,item.k)" :data-route="item.route"
               :transform="'translate('+item.point.join(' ')+')'">
               <foreignObject x="-14" y="-14" width="28" height="28">
                 <EnemyIcon :class="{selected:item.index===ui.selected}" :enemy="data.enemies[item.enemy]" :index="item.enemy"/>
@@ -393,9 +417,15 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
         <button @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
       </div>
       <div class="enemyKey">
-        <EnemyIcon v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id" :enemy="data.enemies[id]" :index="id" :class="{selected:id===spawn.enemy}"/>
+        <EnemyIcon @click="inspect(sequence.tracks.find(s=>s.enemy===id)!.index)" v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id" :enemy="data.enemies[id]" :index="id" :class="{selected:id===spawn.enemy}"/>
       </div>
     </div>
+    <label class="deploymentClock" v-if="planning&&!shelf&&ui.clock<0&&lastPlacement>0">
+      {{ t("布阵","Plan") }}
+      <input type="range" min="0" :max="lastPlacement" step="0.1" :value="planTime??lastPlacement" @input="planTime=($event.target as HTMLInputElement).valueAsNumber">
+      {{ planTime===null?'—':planTime+'s' }}
+      <button @click="planTime=null">{{ t("全部","All") }}</button>
+    </label>
     <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="info?.stats??{}" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
     <div class="legend">
       <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
@@ -417,12 +447,12 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
           <option disabled value="-1">—</option>
           <option v-for="[r,i] in routes" :key="r" :value="i">{{ t('路线','Route') }} {{ r+1 }}</option>
         </select>
-        <template v-if="ui.clock<0&&ui.route&&trace&&!trace.incomplete&&trace.lines.length">
+        <template v-if="ui.clock<0&&ui.route&&previewTrack.length">
           <button id="previewRoute" :aria-pressed="playing" :title="t('路线示意','Route preview')" @click="playing=!playing">{{ playing?"Ⅱ":"▶" }}</button>
           <button id="routeSpeed" @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
         </template>
         <button :aria-label="t('上次出兵','Previous spawn')" @click="jump(-1)">‹</button>
-        <span class="spawnReadout"><EnemyIcon :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/> ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
+        <span class="spawnReadout"><EnemyIcon @click="inspect(ui.selected,ui.ordinal)" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/> ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
         <button :aria-label="t('下次出兵','Next spawn')" @click="jump(1)">›</button>
       </template>
       <template v-else>
@@ -433,12 +463,15 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
   </div>
 </template>
 <style scoped>
+.deploymentClock{position:absolute;bottom:68px;left:10px;display:flex;align-items:center;gap:8px;background:#101922ed;padding:6px 10px;border-radius:5px;font-size:12px}
+.deploymentClock button{padding:3px 6px}
 .playback{position:absolute;bottom:66px;left:10px;right:10px;background:#101922ed;border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px;z-index:2}
 .playback>div{display:flex;align-items:center;gap:10px}
 .playback input{flex:1;min-width:0;height:20px;accent-color:#62efdb}
 .playback button:last-child{margin-left:auto}
 .playback button{padding:3px 7px;font-size:12px}
 .playback small{color:#ffcb88}
+.movingEnemy,.enemyKey .enemyIcon,.spawnReadout .enemyIcon{cursor:pointer}
 .enemyKey{overflow:auto;white-space:nowrap}
 .canvas{container-type:inline-size;flex:1;min-height:0;position:relative;background:var(--bg)}
 .replaying #field{padding-bottom:160px}

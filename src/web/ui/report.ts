@@ -1,4 +1,4 @@
-import {enemyStats,plot,rate,total,type Meter,type AnalysisView} from "./metrics"
+import {healing,enemyStats,plot,rate,total,type Meter,type AnalysisView} from "./metrics"
 
 export const formats = ["CSV","JSON","PNG"] as const
 function download(blob:Blob,file:string) {
@@ -12,16 +12,16 @@ export function report(m:Meter,view:AnalysisView,format:typeof formats[number]) 
   const name="ArkFramework-"+m.code+"-"+("time" in m ? m.time : m.battle)+"."+format.toLowerCase()
   if(format==="JSON")return download(new Blob([JSON.stringify(m,null,2)],{type:"application/json"}),name)
   const fmt=(n:number)=>Number.isFinite(n)?String(+n.toFixed(2)):"—"
-  const damage=total(m)
-  const rows=m.rows.map(r=>[view.name(r.id),fmt(r.actual),fmt(rate(r.actual,m.elapsed)),fmt(rate(100*r.actual,damage))+"%",...r.types.map(fmt),fmt(r.healing??NaN)])
-  const labels=["Operator","Damage","DPS","Share","Physical","Arts","True","Elemental","Healing"]
+  const damage=total(m),healed=healing(m)
+  const rows=m.rows.map(r=>[view.name(r.id),fmt(r.actual),fmt(rate(r.actual,m.elapsed)),fmt(rate(100*r.actual,damage))+"%",...r.types.map(fmt),fmt(r.healing??NaN),fmt(rate(r.healing??NaN,m.elapsed)),healed?fmt(100*(r.healing??0)/healed)+"%":"—"])
+  const labels=["Operator","Damage","DPS","Share","Physical","Arts","True","Elemental","Healing","HPS","Heal share"]
   if(format==="CSV"){
     const quote=(s:string)=>'"'+(/^\s*[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"'
     const csv=[labels,...rows].map(row=>row.map(quote).join(",")).join("\r\n")
     return download(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}),name)
   }
   const canvas=document.createElement("canvas")
-  canvas.width=1470
+  canvas.width=1710
   canvas.height=360+rows.length*48
   const ctx=canvas.getContext("2d")!
   ctx.fillStyle="#101820"
