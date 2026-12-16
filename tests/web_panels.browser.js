@@ -112,11 +112,11 @@ async page=>{
   await el("#selectSquad").click()
   for(const card of await el('#cards .card').all()){
     if(await el("#slots .filled").count()===12)break
-    if(await card.getAttribute("aria-pressed")==="false")await card.dblclick()
+    if(await card.locator(".changeMember").innerText()==="+")await card.locator(".changeMember").click()
   }
   if(await el("#cards .card").evaluateAll(nodes=>nodes.some(node=>{
     const photo=node.querySelector(".photo")
-    return Math.abs(photo.clientHeight-photo.clientWidth)>1 || /\bR[1-6]\b/.test(node.innerText) || node.querySelector(".operatorName")?.textContent!==node.getAttribute("aria-label")
+    return !photo.clientHeight || getComputedStyle(photo.querySelector("img")).objectFit!=="contain" || /\bR[1-6]\b/.test(node.innerText) || node.querySelector(".operatorName")?.textContent!==node.getAttribute("aria-label")
   })))throw Error("Expected compact operator cards with names only")
   await checkSelection("#cards .card.on")
   const selected=await checkSelection("#slots .editing")

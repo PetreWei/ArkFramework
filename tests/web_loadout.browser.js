@@ -18,10 +18,10 @@ async page=>{
   if(await el("#teamMenu,#teamOptions,.lineup #battle,.collapse,#sync,#pull").count())throw Error("Unexpected squad menu")
   await el("#selectSquad").click()
   for(const id of ["manageSlot","import","export"]){
-    if(!await el(".teamBar #"+id).isVisible())throw Error("Hidden squad action "+id)
+    if(!await el("#"+id).isVisible())throw Error("Hidden squad action "+id)
   }
   for(const id of ["import","export","clear"]){
-    const button=el(".teamBar #"+id)
+    const button=el("#"+id)
     if(!await button.getAttribute("title") || !await button.getAttribute("aria-label"))throw Error("Missing icon label "+id)
   }
   await page.keyboard.press("Escape")
@@ -82,9 +82,10 @@ async page=>{
   await page.keyboard.press("Escape")
   const saved=await download
   if(saved.suggestedFilename()!=="ark-squad.json")throw Error("Unexpected export filename")
-  await slots.nth(1).dblclick()
+  await slots.nth(1).hover()
+  await slots.nth(1).locator(".changeMember").click()
   const remaining=initial.filter((_,i)=>i!==1)
-  if(String(await order())!==String(remaining))throw Error("Double-click must remove only the targeted member")
+  if(String(await order())!==String(remaining))throw Error("Minus must remove only the targeted member")
   await el("#slots .slot:not(.filled)").first().click()
   if(String(await order())!==String(remaining))throw Error("Empty slot removed a member")
   if(!await el("#query").evaluate(input=>input===document.activeElement))throw Error("Empty slot must focus search")

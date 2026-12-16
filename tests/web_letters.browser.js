@@ -3,7 +3,7 @@ async page=>{
   if(new URL(page.url()).hostname!=="127.0.0.1" ||
       await page.locator("#slots .filled,.deleteSlot:enabled").count())throw Error("Empty fixture required")
   await page.click("#selectSquad")
-  await page.locator("#cards .card").first().dblclick()
+  await page.locator("#cards .card").first().locator(".changeMember").click()
   await page.waitForFunction(()=>document.querySelector(".deleteSlot:enabled"))
   for(const letter of "BCDEFGHIJKLMNOPQRSTUVWXYZ"){
     await page.click("#manageSlot")

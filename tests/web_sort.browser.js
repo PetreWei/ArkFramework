@@ -9,7 +9,7 @@ async page=>{
   const ids=await el("#quest option").evaluateAll(list=>list.map(o=>o.value).filter(Boolean))
   if(ids.length<2 || new Set(ids).size!==ids.length)throw Error("Stage ID order")
   await el("#selectSquad").click()
-  const total=Number(await el(".library h2 small").innerText())
+  const total=Number((await el("#query").getAttribute("placeholder")).match(/\d+/)[0])
   const pages=Math.ceil(total/50)
   const current=el(".library .head #pages [role=status]")
   if(await el("#pages input").count() || !await el("#prev").isDisabled())throw Error("Page controls")
@@ -54,7 +54,7 @@ async page=>{
   await el("#operatorSort").selectOption("ascending")
   if(await rank()!=="R1")throw Error("Ascending rarity")
   await el("#query").fill("char_222_bpipe")
-  await el('[data-id="char_222_bpipe"]').dblclick()
+  await el('[data-id="char_222_bpipe"]').locator(".changeMember").click()
   const build={elite:"2",level:"90",potential:"6",skill:"3",skillLevel:"10",module:"uniequip_002_bpipe",moduleLevel:"3"}
   for(const [key,value] of Object.entries(build)){
     const actual=await el("#edit-"+key).inputValue()
@@ -76,10 +76,10 @@ async page=>{
   const top=await el("#cards .card").evaluateAll(xs=>xs.slice(0,5).map(x=>x.dataset.id))
   if(top.join()!=="char_427_vigil,char_362_saga,char_222_bpipe,char_4228_closur,char_1045_svash2")throw Error("Rarity tie-breaks "+top)
   await el("#query").fill("char_002_amiya")
-  await el('[data-id="char_002_amiya"]').dblclick()
+  await el('[data-id="char_002_amiya"]').locator(".changeMember").click()
   for(const id of ["char_112_siege","char_103_angel","char_362_saga","char_290_vigna"]){
     await el("#query").fill(id)
-    await el('[data-id="'+id+'"]').dblclick()
+    await el('[data-id="'+id+'"]').locator(".changeMember").click()
   }
   const order=()=>el("#edit-id option").evaluateAll(nodes=>nodes.map(n=>n.value))
   const members=await order()

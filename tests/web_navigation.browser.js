@@ -42,7 +42,7 @@ async page=>{
   const bagpipe=page.locator('[data-id="char_222_bpipe"]')
   await bagpipe.click()
   if(await page.locator("#slots .filled").count())throw Error("Single click added an operator")
-  await bagpipe.dblclick()
+  await bagpipe.locator(".changeMember").click()
   await page.locator("#edit-id").waitFor()
   const before=await page.locator("#edit-id option").allTextContents()
   await squadPicker.click()

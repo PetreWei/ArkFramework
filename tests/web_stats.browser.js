@@ -6,7 +6,7 @@ async page=>{
   const add=async id=>{
     await el("#selectSquad").click()
     await el("#query").fill(id)
-    await el('[data-id="'+id+'"]').dblclick()
+    await el('[data-id="'+id+'"]').locator(".changeMember").click()
     await page.keyboard.press("Escape")
   }
   const edit=(k,v)=>el("#edit-"+k).selectOption(String(v))

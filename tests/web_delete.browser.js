@@ -17,7 +17,7 @@ async page=>{
   }
   const add=async id=>{
     await el("#query").fill(id)
-    return write(()=>el('[data-id="'+id+'"]').dblclick())
+    return write(()=>el('[data-id="'+id+'"]').locator(".changeMember").click())
   }
   const bin=i=>el('.choice:has([data-slot="'+i+'"]) .deleteSlot')
   await add("char_222_bpipe")

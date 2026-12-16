@@ -17,7 +17,7 @@ async page => {
   await Promise.all([write(),page.locator("#newSlot").click()])
   const level = page.locator("#edit-level")
   await page.locator("#query").fill("char_222_bpipe")
-  const [added]=await Promise.all([write(),page.locator('[data-id="char_222_bpipe"]').dblclick()])
+  const [added]=await Promise.all([write(),page.locator('[data-id="char_222_bpipe"]').locator(".changeMember").click()])
   await page.keyboard.press("Escape")
   await Promise.all([write(),page.locator("#edit-trust").selectOption("37")])
   const [saved]=await Promise.all([write(),level.selectOption("89")])

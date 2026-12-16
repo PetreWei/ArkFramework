@@ -8,8 +8,46 @@ async page=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)}
   await el("#selectSquad").click()
   await el("#cards .card").first().waitFor()
-  for(let i=0;i<12;i++)await el("#cards .card").nth(i).dblclick()
+  const first=el("#cards .card").first(),slot=el("#slots .slot").first()
+  check(await el(".lineup #clear").count()===1 && !await el("#operators #clear,#cards .skillBadge").count(),"Panel actions")
+  for(const panel of [".lineup","#operators"]){
+    await el(panel+" sup").hover()
+    await el(panel+" .helpText").waitFor()
+  }
+  check((await el("#selectSquad").innerText()).includes("Select"),"Select label changed")
+  await el("#role button").nth(1).click()
+  await el("#branches button").first().locator("img.ready").waitFor()
+  await el("#role button").first().locator("img.ready").waitFor()
+  const aligned=await page.evaluate(()=>{
+    const box=selector=>document.querySelector(selector).getBoundingClientRect()
+    return ["left","width","height"].every(key=>box("#role button")[key]===box("#branches button")[key]) &&
+      box("#role img").width===box("#branches img").width
+  })
+  check(aligned,"Branch filter alignment")
+  await el("#role button").nth(1).click()
+  await first.dblclick()
+  check(!await el("#slots .filled").count(),"Double-click added an operator")
+  await first.dragTo(slot)
+  await el("#slots .filled").waitFor()
+  await slot.dblclick()
+  check(await el("#slots .filled").count()===1,"Double-click removed an operator")
+  await slot.hover()
+  await slot.locator(".changeMember").click()
+  check(!await el("#slots .filled").count(),"Squad minus failed")
+  await first.locator(".changeMember").click()
+  await slot.dragTo(el("#cards"))
+  await el("#slots .filled").waitFor({state:"hidden"})
+  await first.locator(".changeMember").click()
+  check(await first.locator(".changeMember").innerText()==="−","Missing minus")
+  await first.locator(".changeMember").click()
+  check(!await el("#slots .filled").count(),"Minus failed")
+  for(let i=0;i<12;i++)await el("#cards .card").nth(i).locator(".changeMember").click()
   await page.waitForFunction(()=>document.querySelectorAll("#slots .filled").length===12 && !document.querySelector("#newSlot").disabled)
+  const before=await slot.getAttribute("title")
+  const second=el("#slots .slot").nth(1)
+  await slot.dragTo(second)
+  check(await second.getAttribute("title")===before,"Squad drag reorder")
+  check(!await el("#cards .skillBadge").count(),"Operator library showed skill icons")
   const checkHeaders=()=>page.evaluate(()=>{
     const headers=[...document.querySelectorAll(".operationBar")].filter(bar=>bar.clientWidth)
     const expanded=document.querySelector(".operation").dataset.drawer
@@ -28,6 +66,25 @@ async page=>{
     for(const width of [375,768,1280,1920]){
       await page.setViewportSize({width,height:768})
       await checkHeaders()
+      if(selectors.includes("#operators")){
+        await el("#cards").evaluate(async grid=>{
+          const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+          await frame()
+          await frame()
+          for(const top of [0,205,grid.scrollHeight]){
+            grid.scrollTop=top
+            await frame()
+            const bounds=grid.getBoundingClientRect()
+            for(const card of grid.querySelectorAll(".card")){
+              const rect=card.getBoundingClientRect()
+              if(rect.bottom<=bounds.top+1 || rect.top>=bounds.bottom-1)continue
+              if(rect.top<bounds.top-1 || rect.bottom>bounds.bottom+1 || card.scrollHeight>card.clientHeight+1)
+                throw Error("Partial card at "+innerWidth+" "+card.innerText)
+            }
+          }
+          grid.scrollTop=0
+        })
+      }
     }
     await page.setViewportSize({width:1366,height:768})
     const [a,b,c,d]=await page.evaluate(list=>list.map(s=>{
@@ -39,7 +96,8 @@ async page=>{
   }
   await layout([".lineup","#operators",".stage"])
   await el("#query").fill("Bagpipe")
-  await el("#selectSquad").click()
+  check((await el("#query").getAttribute("placeholder")).includes("1 operator"),"Missing search count")
+  await el("#closeOperators").click()
   await el("#edit-id").waitFor()
   for(const [width,height] of [[1920,1080],[1280,720],[1024,680],[768,640],[375,720]]){
     await page.setViewportSize({width,height})

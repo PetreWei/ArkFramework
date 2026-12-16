@@ -15,7 +15,7 @@ async page=>{
   async function add(key){
     await el("#selectSquad").click()
     await el("#query").fill(key)
-    await el('[data-id="'+key+'"]').dblclick()
+    await el('[data-id="'+key+'"]').locator(".changeMember").click()
     await page.keyboard.press("Escape")
   }
   await add(id)

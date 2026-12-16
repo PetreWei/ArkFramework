@@ -19,7 +19,7 @@ async page=>{
   }
   await page.click("#selectSquad")
   await page.fill("#query","char_123_fang")
-  await Promise.all([page.waitForResponse(r=>r.url().endsWith("/squads") && r.request().method()==="POST"),el('[data-id="char_123_fang"]').dblclick()])
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith("/squads") && r.request().method()==="POST"),el('[data-id="char_123_fang"]').locator(".changeMember").click()])
   await page.keyboard.press("Escape")
   const custom=await el("#edit-level").inputValue()
   const writes=[]
