@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {flash} from "./pages"
+import {canPlace} from "./strategy"
+import {lookup} from "./rules"
 import Plans from "./Plans.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
@@ -33,7 +35,11 @@ function stepFragment(direction:number){
   ui.selected=next.indexes[0]
   ui.clock=0
 }
-const sequence=computed(()=>info&&currentGroup.value?playback(data,info,currentGroup.value.indexes):undefined)
+const sequence=computed(()=>{
+  if(!info||!currentGroup.value)return
+  const preview=playback(data,info,currentGroup.value.indexes)
+  return {...preview,duration:Math.max(preview.duration,currentGroup.value.duration)}
+})
 const running=ref(false)
 const moving=computed(()=>ui.clock<0?[]:sequence.value?.tracks.flatMap(item=>{
   const point=positionAt(item.track,ui.clock)
@@ -127,12 +133,7 @@ watch([()=>info,()=>ranges,restoredPlan,team],()=>{
   }else flash(t("编队或地形不匹配","Squad or terrain mismatch"))
 },{immediate:true,flush:"post"})
 function legal(x:number,y:number,id:string,units=placements.value){
-  const field=data.cells[y]?.[x]
-  const unit=ranges?.units[id]
-  if(!field||!unit||info?.excluded.includes(id)||field.terrain==="NONE")return false
-  if(field.terrain!=="ALL"&&field.terrain!==unit.position&&unit.position!=="ALL")return false
-  if(info?.blocked.some(([a,b])=>a===x&&b===data.cells.length-1-y))return false
-  return !Object.entries(units).some(([k,p])=>k!==id&&x===p.x&&y===p.y)
+  return canPlace(data,info,ranges,units,id,x,y)
 }
 function place(label:string,id=picked.value){
   const c=grid.value.find(c=>c.label===label)
@@ -142,7 +143,7 @@ function place(label:string,id=picked.value){
   if(!legal(c.x,c.y,id))return
   if(!placements.value[id]&&info&&info.stats.characterLimit>0&&Object.keys(placements.value).length>=info.stats.characterLimit)return
   const facing=picked.value===id?turn.value:placements.value[id]?.turn??0
-  placements.value[id]={x:c.x,y:c.y,turn:facing}
+  placements.value[id]={x:c.x,y:c.y,turn:facing,at:placements.value[id]?.at}
   picked.value=id
   planning.value=true
 }
@@ -151,6 +152,28 @@ function rotate(){
   const p=placements.value[picked.value]
   if(p)p.turn=turn.value
 }
+const members=computed(()=>preset?Object.fromEntries((builds??[]).map(m=>[m.id,m])):roster.value.builds)
+const layer=ref("")
+const areas=computed(()=>{
+  if(!layer.value||!ranges)return []
+  const counts=new Map<string,number>()
+  for(const [id,p] of Object.entries(placements.value)){
+    const medic=lookup(id)?.category==="MEDIC"
+    if(medic!==(layer.value==="medic"))continue
+    const m=members.value[id]
+    if(!m)continue
+    const key=ranges.units[id]?.phases[m.elite]
+    for(const [x,y] of attackArea(ranges.ranges[key]??[],p.x,p.y,p.turn)){
+      const pos=x+","+y
+      counts.set(pos,(counts.get(pos)??0)+1)
+    }
+  }
+  return grid.value.flatMap(({x,y})=>{
+    const count=counts.get(x+","+y)??0
+    if(layer.value==="gaps"?count||info?.walk[y]?.[x]!=="1":!count)return []
+    return [{x,y,count,color:!count?"#f96262":layer.value==="medic"?"#39e5ae":"#ffbc50"}]
+  })
+})
 const skillMode=ref(false)
 const member=computed(()=>preset?builds?.[inspection.value]:roster.value.builds[picked.value])
 const skillRange=computed(()=>{
@@ -268,7 +291,7 @@ function finish(e:PointerEvent) {
   }
   drag=undefined
 }
-defineExpose({reveal(){
+defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
   const el=field.value
   if(!el)return
   const rect=el.getBoundingClientRect()
@@ -280,6 +303,12 @@ defineExpose({reveal(){
     <div class="floating">
       <strong v-if="name" class="mapName">{{ name }}</strong>
       <div class="controls">
+        <select v-if="planning" id="coverage" v-model="layer" :aria-label="t('范围图层','Coverage')">
+          <option value="">{{ t("单人","Selected") }}</option>
+          <option value="attack">{{ t("非医疗范围","Non-Medics") }}</option>
+          <option value="medic">{{ t("医疗范围","Medics") }}</option>
+          <option value="gaps">{{ t("未覆盖地面","Ground gaps") }}</option>
+        </select>
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
         <button id="route" :class="{on:(path.length||ui.clock>=0)&&ui.route}" :aria-pressed="!!(path.length||ui.clock>=0)&&ui.route"
           :disabled="ui.clock<0&&!path.length" @click="ui.route=!ui.route">{{ t("路线","Route") }}</button>
@@ -308,7 +337,7 @@ defineExpose({reveal(){
             <path v-else-if="c.hazard" d="M24 13L37 36H11Z M24 20V28M24 30V33" fill="#512d24" stroke="#ffb07c" stroke-width="2"/>
             <path v-else-if="c.blocked" d="M15 16L33 34M15 34L33 16" stroke="#ffb07c" stroke-width="3"/>
             <text v-if="ui.labels&&!c.entry&&!c.goal" class="cellLabel" x="4" y="13">{{ c.label }}</text>
-            <rect width="48" height="48" :fill="planning&&legal(c.x,c.y,picked)?'#5deeb830':'transparent'"/>
+            <rect width="48" height="48" :fill="planning&&!layer&&legal(c.x,c.y,picked)?'#5deeb830':'transparent'"/>
           </g>
           <g v-if="ui.route&&ui.clock>=0" pointer-events="none">
             <g v-for="[route,lines] in activeRoutes" :key="route" :data-playing-route="route">
@@ -325,7 +354,11 @@ defineExpose({reveal(){
             </g>
           </g>
           <g v-if="planning" pointer-events="none">
-            <rect v-for="[x,y] in coverage" :key="x+','+y" class="rangeCell" :x="x*50+1" :y="y*50+1" width="46" height="46" fill="#ffab4244" stroke="#ffbe64" stroke-width="1.5"/>
+            <g v-for="a in areas" :key="a.x+','+a.y" class="areaTile">
+              <rect :x="a.x*50+1" :y="a.y*50+1" width="46" height="46" :fill="a.color" :fill-opacity="Math.min(.65,.22+.11*a.count)" :stroke="a.color"/>
+              <text v-if="a.count>1" :x="a.x*50+24" :y="a.y*50+30" text-anchor="middle" fill="white" font-weight="bold">{{ a.count }}</text>
+            </g>
+            <rect v-for="[x,y] in layer?[]:coverage" :key="x+','+y" class="rangeCell" :x="x*50+1" :y="y*50+1" width="46" height="46" fill="#ffab4244" stroke="#ffbe64" stroke-width="1.5"/>
             <g v-for="(p,id) in placements" :key="id" class="placed" :transform="'translate('+p.x*50+' '+p.y*50+')'">
               <rect width="48" height="48" fill="#121b24" :stroke="picked===id?'#62efdb':'white'" stroke-width="2"/>
               <foreignObject x="3" y="3" width="42" height="42"><img v-avatar="String(id)" :alt="nameOf(String(id))" width="42" height="42"></foreignObject>
@@ -361,7 +394,7 @@ defineExpose({reveal(){
         <small v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id">{{ id+1 }} · {{ data.enemies[id]?.name }}</small>
       </div>
     </div>
-    <Plans v-if="shelf&&planning" :stage="stage" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
+    <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="info?.stats??{}" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
     <div class="legend">
       <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
       <button v-if="info&&spawn" id="fragment" :aria-pressed="ui.clock>=0" @click="shelf=false;ui.clock=ui.clock<0?0:-1">{{ t("回放","Playback") }}</button>
@@ -369,7 +402,7 @@ defineExpose({reveal(){
         <button id="plans" :aria-expanded="shelf" @click="ui.clock=-1;shelf=!shelf">{{ t("方案","Plans") }}</button>
         <select v-model="picked" :aria-label="t('干员','Operator')"><option v-for="id in team" :key="id" :value="id">{{ nameOf(id) }}</option></select>
         <button id="rotate" :title="t('旋转','Rotate')" @click="rotate">{{ ['→','↓','←','↑'][turn] }} ↻</button>
-        <button v-if="skillRange" id="skillRange" :aria-pressed="skillMode" :title="t('技能范围','Skill range')" @click="skillMode=!skillMode">S{{ member?.skill }}</button>
+        <button v-if="skillRange&&!layer" id="skillRange" :aria-pressed="skillMode" :title="t('技能范围','Skill range')" @click="skillMode=!skillMode">S{{ member?.skill }}</button>
         <button :disabled="!placements[picked]" @click="delete placements[picked]">{{ t("移除","Remove") }}</button>
         <button @click="clearPlan">{{ t("清空","Clear") }}</button>
         <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
@@ -393,7 +426,7 @@ defineExpose({reveal(){
       <template v-else>
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
       </template>
-      <span id="coord">{{ planning?skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
+      <span id="coord">{{ planning?layer?t("基础范围","Base range"):skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
     </div>
   </div>
 </template>
@@ -410,7 +443,7 @@ defineExpose({reveal(){
 #field{height:100%;padding:54px 0 60px}
 .floating,.legend{position:absolute;inset:10px 10px auto;z-index:1;pointer-events:none}
 .controls button,.legend{background:#121b24e6;border:1px solid var(--line);border-radius:5px}
-.controls button{pointer-events:auto;padding:5px 8px;font-size:13px}
+.controls #coverage,.controls button{pointer-events:auto;padding:5px 8px;font-size:13px}
 .controls button:hover{border-color:var(--mint)}
 #minus{margin-left:auto}
 .mapName{display:block;position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 344px);background:#101922dc;padding:5px 9px;border-radius:4px;font-size:14px;line-height:20px;text-align:center;overflow-wrap:anywhere}

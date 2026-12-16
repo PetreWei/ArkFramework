@@ -3,6 +3,7 @@ import {catalog,squad} from "./stores"
 import {fixedSquad} from "./stages"
 import {planFor,planKey,type Placement} from "./tactics"
 import type {RecordEntry} from "./metrics"
+import {parseUnits} from "./strategy"
 import {snapshot} from "./training"
 
 const safeId=/^[0-9]{1,20}-[0-9]{1,20}-[0-9]{1,20}$/
@@ -36,10 +37,8 @@ export async function enrichRun(record:RecordEntry):Promise<RecordEntry>{
       if(saved?.id!==m.id||saved.trust!=null&&(!Number.isInteger(saved.trust)||saved.trust<0||saved.trust>200))throw Error()
       return {...m,trust:saved.trust}
     })
-    if(!data.units||Array.isArray(data.units)||typeof data.units!=="object")return fallback
-    const entries=Object.entries(data.units) as [string,Placement][]
-    if(entries.length>12||entries.some(([id,p])=>!/^char_[a-zA-Z0-9_]+$/.test(id)||
-      ![p.x,p.y,p.turn].every(n=>Number.isInteger(n)&&n>=0&&n<=255)||p.turn>3))return fallback
-    return {...record,squad:{...record.squad,members},plan:data.units,height:data.height}
+    const units=parseUnits(data.units)
+    if(!Number.isInteger(data.height)||data.height<1||data.height>256||Object.values(units).some(p=>p.y>=data.height))return fallback
+    return {...record,squad:{...record.squad,members},plan:units,height:data.height}
   }catch{return fallback}
 }

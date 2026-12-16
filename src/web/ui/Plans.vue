@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import {onMounted,ref} from "vue"
+import {onMounted,ref,computed} from "vue"
 import {api,apiBase,headers} from "./api"
+import {coordName} from "./intel"
+import {t,nameOf,type Member} from "./roster"
+import {schedule,parseUnits} from "./strategy"
 import type {Placement} from "./tactics"
-import {t} from "./roster"
 type Layout={name:string;units:Record<string,Placement>}
-const {stage,plan,valid}=defineProps<{stage:string;plan:Layout["units"];valid:(units:Layout["units"])=>boolean}>()
+const {stage,plan,valid,stats,members,height}=defineProps<{stats:Record<string,number>;members:Record<string,Member>;height:number;stage:string;plan:Layout["units"];valid:(units:Layout["units"])=>boolean}>()
 const emit=defineEmits<{apply:[Layout["units"]];close:[]}>()
+const steps=computed(()=>schedule(plan,members,stats))
+function timing(p:Placement,event:Event){
+  const input=event.target as HTMLInputElement
+  if(input.validity.valid)p.at=input.value===""?undefined:input.valueAsNumber
+  else input.value=String(p.at??"")
+}
 const layouts=ref<Layout[]>([]),name=ref(""),busy=ref(true),error=ref(""),file=ref<HTMLInputElement>()
 let path="",revision=""
 function parse(value:any):Layout{
   if(typeof value?.name!=="string"||!value.name.trim()||value.name.length>48||
      !value.units||typeof value.units!=="object"||Array.isArray(value.units))throw Error()
-  const units:Layout["units"]={}
-  for(const [id,p] of Object.entries(value.units) as [string,Placement][]){
-    if(!/^char_[a-zA-Z0-9_]{1,90}$/.test(id)||![p.x,p.y,p.turn].every(n=>Number.isInteger(n)&&n>=0&&n<=255)||p.turn>3)throw Error()
-    units[id]={x:p.x,y:p.y,turn:p.turn}
-  }
-  if(!Object.keys(units).length||Object.keys(units).length>12)throw Error()
+  const units=parseUnits(value.units)
+  if(!Object.keys(units).length)throw Error()
   return {name:value.name.trim(),units}
 }
 onMounted(async()=>{
@@ -87,6 +91,15 @@ async function readFile(){
 </script>
 <template>
   <aside class="shelf" @keydown.esc="$emit('close')">
+    <template v-if="steps.length">
+      <small>{{ t("部署时间（秒） · 预计剩余费用（仅自然回复）","Deploy at (s) · Estimated DP left (natural recovery only)") }}</small>
+      <label class="step" v-for="({id,p,cost,balance},i) in steps" :key="id">
+        <b>{{ i+1 }}</b><span>{{ nameOf(id) }}</span>
+        <span>{{ coordName(height-1-p.y,p.x) }} {{ ["→","↓","←","↑"][p.turn] }}</span>
+        <input type="number" min="0" max="86400" step="0.1" placeholder="—" :aria-label="nameOf(id)" :value="p.at" @change="timing(p,$event)">
+        <span>−{{ cost??"?" }} → <b :class="{short:balance!=null&&balance<0}">{{ balance??"—" }}</b></span>
+      </label>
+    </template>
     <form @submit.prevent="save">
       <input id="planName" v-model="name" maxlength="48" :placeholder="t('方案名称','Plan name')">
       <button id="savePlan" :disabled="busy||!revision||!name.trim()||!Object.keys(plan).length">{{ t("保存","Save") }}</button>
@@ -103,6 +116,10 @@ async function readFile(){
   </aside>
 </template>
 <style scoped>
+.step{display:grid;grid-template-columns:18px minmax(65px,1fr) 46px 74px 80px;gap:5px;align-items:center;font-size:13px;margin:6px 0}
+.step input{width:100%;padding:5px}
+.step b{color:var(--mint)}
+.step .short{color:#ff8074}
 .shelf{position:absolute;bottom:70px;left:10px;width:min(420px,calc(100% - 20px));max-height:65%;overflow:auto;background:#141f29;border:1px solid var(--line);border-radius:7px;padding:10px;z-index:3;box-shadow:0 8px 28px #0007}
 .shelf form,.savedPlan{display:flex;gap:6px}
 .savedPlan{margin-top:6px}

@@ -117,6 +117,16 @@ With Damage Meter enabled, Live shows operator damage, DPS and shares. A seconda
 
 History shows signed differences as A minus B. The comparison lists operators on either side, including squad members with no damage. It highlights changes in training and planned positions. Partial runs remain marked. A dash in Healing means the meter supplied no usable healing measurement. Healing never contributes to damage, DPS or damage share.
 
+### Intelligence and strategy files
+
+The Intelligence panel sits below the operation workspace. Use Up, Down, Home and End in the left tab list. Scrubbing the Timeline pauses map playback and selects the latest spawn at that fragment-relative time. Conditional and branch spawns remain marked separately.
+
+Use Plan on the map, place operators, then open Plans. Enter battle-relative deployment seconds to sort the list. Untimed operators follow timed ones. Equal times retain placement order. Estimated DP uses starting DP, the cap, natural recovery and each configured deployment cost. Negative values flag a shortfall. The estimate excludes talents, skills, refunds and special stage modifiers. Saved layouts retain timing and facing.
+
+The coverage selector aggregates base ranges by Medic or non-Medic class. Numbers show overlap. Ground gaps highlight walkable tiles outside non-Medic ranges. Class membership is an approximation of healing and damage capability. Targeting rules, skills and changing terrain can alter coverage.
+
+Export strategy saves one local JSON file containing the stage, builds, placements, facing and optional timing. Import checks the catalog, builds and terrain before confirmation. Fixed squads use the installed preset. Import never starts a battle. History compares planned deployment seconds with sampled DP and the first one-second damage bucket for each actor. Neither sample proves the time or location of an actual deployment.
+
 **Restore setup** returns to Operation with the historical stage and compatible squad settings. Preset operations keep the current custom squad intact. Review the restored setup and use Start separately. A placement snapshot records the map plan at launch, independent of actual in-battle deployments. A record without a snapshot has no historical placement information.
 
 For accepted web launches, the browser stores the plan, members and trust in a separate local file under `runtime/config/web-run-<request-id>.json`. The run file uses the local launch reply ID, is immutable, and contains no game credentials. Include these files with the original trial history when moving workspaces. The optional companion must preserve the request ID as `requestId` on each record, mark fixed formations with `preset` and supply `squad.members` (empty for fixed formations). For legacy presets the workbench can display the current catalog build. Meters that report healing include a nonnegative `healing` field per actor. Older companions without these fields retain basic damage analysis.

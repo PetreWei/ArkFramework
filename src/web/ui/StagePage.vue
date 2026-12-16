@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {catalog,preferences} from "./stores"
+import StrategyFile from "./StrategyFile.vue"
 import Roster from "./Roster.vue"
 import StageRecords from "./StageRecords.vue"
 import TacticalMap from "./TacticalMap.vue"
@@ -30,7 +31,7 @@ function selectPane(pane:Pane) {
 }
 function navigate(e:KeyboardEvent) {
   const index=panes.indexOf(active.value)
-  const next=({Home:0, End:panes.length-1, ArrowLeft:(index+panes.length-1)%panes.length,
+  const next=({Home:0, End:panes.length-1, ArrowUp:(index+panes.length-1)%panes.length,ArrowDown:(index+1)%panes.length,ArrowLeft:(index+panes.length-1)%panes.length,
     ArrowRight:(index+1)%panes.length} as Record<string,number>)[e.key]
   if(next===undefined)return
   e.preventDefault()
@@ -109,7 +110,8 @@ const map=ref<InstanceType<typeof TacticalMap>>()
     </StagePicker>
   </div>
   <aside :key="view.selection" ref="intel" class="intelPanel">
-        <div class="paneTabs" role="tablist" :aria-label="t('关卡','Stage')" @keydown="navigate">
+        <div class="head operationBar"><h2>{{ t("作战情报","Intelligence") }}</h2><StrategyFile/></div>
+        <div class="paneTabs" role="tablist" aria-orientation="vertical" :aria-label="t('作战情报','Intelligence')" @keydown="navigate">
           <button v-for="pane in panes" :key="pane" role="tab" :id="'tab-'+pane"
             :aria-controls="'panel-'+pane" :aria-selected="active===pane"
             :tabindex="active===pane?0:-1" @click="selectPane(pane)">
@@ -160,7 +162,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
             <span>{{ t("常规出兵","Main spawns") }} <b>{{ view.details.total }}</b></span>
             <span v-if="view.details.branchCount">{{ t("分支出兵","Branch spawns") }} <b>{{ view.details.branchCount }}</b></span>
           </div>
-          <Timeline :can-play="!!info" :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
+          <Timeline :duration="map?.duration" @pause="map?.pause()" :can-play="!!info" :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
           </template>
         </section>
         </template>
@@ -178,14 +180,15 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 .intelPanel{height:clamp(340px,74dvh,850px);margin-bottom:16px}
 .details{padding:20px;overflow:auto}
 .details h2{margin-top:12px}
-.intelPanel{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
-.paneTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#111a23;border-bottom:1px solid var(--line)}
-.paneTabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:14px 4px;border:0;border-radius:0;background:none;color:var(--soft);font-weight:600;white-space:normal}
+.intelPanel>.operationBar{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);height:54px}
+.intelPanel{display:grid;grid-template-columns:clamp(88px,13vw,184px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.paneTabs{display:grid;align-content:start;overflow:auto;background:#111a23;border-right:1px solid var(--line)}
+.paneTabs button{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:6px;min-width:0;padding:16px clamp(6px,1vw,18px);border:0;border-radius:0;background:none;color:var(--soft);font-weight:600;white-space:normal}
 .paneTabs button:hover{background:#1b2934;color:#fff}
-.paneTabs button[aria-selected=true]{color:var(--mint);background:#173034;box-shadow:inset 0 -3px var(--mint)}
+.paneTabs button[aria-selected=true]{color:var(--mint);background:#173034;box-shadow:inset 3px 0 var(--mint)}
 .paneTabs button:focus-visible{outline:2px solid var(--mint);outline-offset:-4px}
 .paneTabs small{font:12px Consolas,monospace}
-.intelPanel section{border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
+.intelPanel section{min-width:0;overflow:auto;border:0;border-radius:0;flex:1;min-height:0;display:flex;flex-direction:column}
 .counts{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px}
 .scripted{margin:auto;padding:16px;text-align:center;color:var(--soft)}
 .counts{flex-wrap:wrap;color:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}
@@ -197,5 +200,6 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 .intelPanel :deep(#events){flex:1}
 .intelPanel :deep(.labels){position:sticky;top:0;z-index:1;background:var(--card)}
 
+@media(max-width:760px){.intelPanel>.operationBar{height:auto;gap:4px}}
 @media(max-width:740px){.operation{grid-template-columns:repeat(2,minmax(326px,1fr));overflow:auto;scroll-snap-type:x proximity}.operation>*{scroll-snap-align:start}.paneTabs button{font-size:12px;flex-wrap:wrap}}
 </style>

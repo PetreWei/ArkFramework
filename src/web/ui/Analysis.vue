@@ -46,6 +46,13 @@ function placement(m:RecordEntry,id:string){
   const p=m.plan?.[id]
   return p?" · "+(m.height?coordName(m.height-1-p.y,p.x):"("+p.x+", "+p.y+")")+" "+["→","↓","←","↑"][p.turn]:""
 }
+function observations(m:RecordEntry){
+  return Object.entries(m.plan??{}).sort((a,b)=>(a[1].at??Infinity)-(b[1].at??Infinity)).map(([id,p])=>{
+    const dp=p.at==null?undefined:m.timeline?.find(row=>row[0]===Math.floor(p.at!))?.[1]
+    const hit=m.operatorSeries?.[id]?.find(row=>row[1]>0)?.[0]
+    return {id,at:p.at,dp:dp!=null&&dp>=0?dp:"—",hit}
+  })
+}
 const choices=computed(()=>records.value.map(r=>{
   const locale=preferences.locale
   return {time:r.time,stage:r.stage,search:[r.code,r.stage,...r.squad.members.map(m=>view.name(m.id)),...r.rows.map(m=>view.name(m.id))].join(" ").toLowerCase(),label:[r.code,new Date(r.time).toLocaleString(locale),
@@ -149,6 +156,12 @@ onMounted(()=>{if(view.history)refresh()})
           <div class="members">
             <span v-for="r in m.squad.members" :key="r.id">{{ view.name(r.id) }} · E{{ r.elite }} Lv.{{ r.level }} P{{ r.potential }} S{{ r.skill }}/{{ r.skillLevel }}{{ r.module?" · "+view.module(r.id,r.module)+" "+r.moduleLevel:"" }}{{ r.trust!=null?" · "+r.trust+"%":"" }}{{ placement(m,r.id) }}</span>
           </div>
+          <details v-if="m.plan&&Object.keys(m.plan).length" class="observations">
+            <summary>{{ t("计划与实测","Plan and observations") }}</summary>
+            <table><thead><tr><th>{{ t("干员","Operator") }}</th><th>{{ t("计划时间","Planned") }}</th><th>{{ t("当秒费用","DP that second") }}</th><th>{{ t("首次伤害","First damage") }}</th></tr></thead>
+              <tbody><tr v-for="r in observations(m)" :key="r.id"><td>{{ view.name(r.id) }}</td><td>{{ r.at==null?"—":r.at+"s" }}</td><td>{{ r.dp }}</td><td>{{ r.hit==null?"—":r.hit+"s" }}</td></tr></tbody>
+            </table>
+          </details>
           <Damage :view="view" :m="m"/>
         </template>
       </section>
@@ -156,8 +169,9 @@ onMounted(()=>{if(view.history)refresh()})
   </template>
 </template>
 <style scoped>
-.runDiff{margin:12px 0;background:#141f29;padding:12px;overflow:auto}
-.runDiff summary{cursor:pointer}
+.observations table{width:100%;text-align:left;font-size:13px;margin-top:8px}
+.observations,.runDiff{margin:12px 0;background:#141f29;padding:12px;overflow:auto}
+.observations summary,.runDiff summary{cursor:pointer}
 .runDiff table{width:100%;margin-top:8px;text-align:right;font-variant-numeric:tabular-nums}
 .runDiff :is(th,td){padding:5px 8px;border-bottom:1px solid var(--line)}
 .runDiff :is(th,td):is(:first-child,:last-child){text-align:left}

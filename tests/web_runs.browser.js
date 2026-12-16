@@ -11,7 +11,7 @@ async page=>{
     starts++
     check(payload.action==="start"&&!payload.plan&&!payload.training[0].trust,"Unexpected payload")
     const run={stage:payload.stage,code:"1-7",battle:12,requestId,time:1700000000000,elapsed:10,
-      series:[[1,500]],squad:{stage:payload.stage,label:"1-7",members:payload.training},
+      series:[[1,500]],timeline:[[2,17,10,0,0]],operatorSeries:{[payload.members[0]]:[[3,500]]},squad:{stage:payload.stage,label:"1-7",members:payload.training},
       rows:[{id:payload.members[0],actual:500,types:[300,200,0,0],healing:125}]}
     runs=[run,{...run,time:run.time-1,requestId:undefined,rows:[{...run.rows[0],actual:300,healing:undefined}],
       squad:{...run.squad,members:[{...payload.training[0],skill:1}]}}]
@@ -29,6 +29,10 @@ async page=>{
   await el("#plan").click()
   await el('[data-label="D3"]').click()
   await el(".placed").waitFor()
+  await el("#plans").click()
+  await el(".step input").fill("2")
+  await el(".step input").press("Tab")
+  await el("#plans").click()
   const stored=page.waitForResponse(r=>r.url().endsWith("/runs/"+requestId)&&r.request().method()==="POST",{timeout:8000})
   await el("#launch").click()
   check((await stored).status()===204,"Local snapshot missing")
@@ -41,6 +45,8 @@ async page=>{
   await el("#compare section > select").last().selectOption("1699999999999")
   await el(".runDiff tbody").waitFor()
   check((await el(".runDiff tbody").innerText()).includes("Skill"),"No training diff")
+  await el(".observations summary").click()
+  check((await el(".observations tbody").innerText()).includes("2s\t17\t3s"),"Plan comparison")
   check((await el("#compare section").first().innerText()).includes("D3"),"No placement")
   check((await el("#compare section .metrics").first().innerText()).includes("125"),"Healing")
   await el(".retry").first().click()

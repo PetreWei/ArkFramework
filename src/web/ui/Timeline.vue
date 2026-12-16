@@ -4,8 +4,8 @@ import {spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
 const vEnemy={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,true)}}
-const {data,ui,canPlay}=defineProps<{canPlay:boolean;data:Intel;ui:Tactics}>()
-const emit=defineEmits<{reveal:[]}>()
+const {data,ui,canPlay}=defineProps<{duration?:number;canPlay:boolean;data:Intel;ui:Tactics}>()
+const emit=defineEmits<{reveal:[];pause:[]}>()
 const events=ref<HTMLElement>(),limit=ref(10)
 const active=computed(()=>data.events[ui.selected])
 const groups=computed(()=>fragments(data.events,ui.filter))
@@ -18,6 +18,24 @@ const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
     return {index,spawn,dots,left:dots[0]||0,width:dots.length?dots[dots.length-1]-dots[0]:0}
   })
 })))
+const scrubGroup=computed(()=>visible.value.find(g=>g.key===currentKey.value))
+function scrub(e:Event){
+  const g=scrubGroup.value
+  if(!g)return
+  emit("pause")
+  const time=(e.target as HTMLInputElement).valueAsNumber
+  let latest=-Infinity,index=g.indexes[0],ordinal=0
+  for(const i of g.indexes){
+    const event=data.events[i]
+    const k=event.interval>0?Math.min(event.count-1,Math.floor((time-event.delay+1e-6)/event.interval)):0
+    const offset=spawnOffset(event,k)
+    if(offset<=time&&offset>latest){latest=offset;index=i;ordinal=k}
+  }
+  ui.selected=index
+  ui.ordinal=ordinal
+  ui.clock=time
+  ui.route=true
+}
 function label(a:Spawn) {
   return (a.branch?t("分支 ","Branch ")+a.branch:t("波次 ","Wave ")+a.wave)+" / "+t("片段 ","Fragment ")+a.fragment
 }
@@ -73,6 +91,12 @@ function select(index:number) {
         <option v-for="g in groups" :key="g.key" :value="g.key">{{ label(g.first) }}</option>
       </select>
     </div>
+    <label v-if="scrubGroup&&canPlay" class="scrub">
+      <span>{{ label(scrubGroup.first) }}</span>
+      <input id="scrubTimeline" type="range" min="0" :max="duration??scrubGroup.duration" step="0.1" :aria-label="t('片段时间','Fragment time')"
+        :value="ui.clock>=0?ui.clock:active?spawnOffset(active,ui.ordinal):0" @input="scrub">
+      <output>+{{ (ui.clock>=0?ui.clock:active?spawnOffset(active,ui.ordinal):0).toFixed(1) }}s</output>
+    </label>
     <label v-if="ui.clock<0 && active && active.count>1" class="spawnCursor">
       <span>{{ data.enemies[active.enemy]?.name }} · {{ ui.ordinal+1 }}/{{ active.count }}</span>
       <input type="range" min="0" :max="active.count-1" v-model.number="ui.ordinal" @input="ui.clock=-1">
@@ -105,8 +129,8 @@ function select(index:number) {
 </template>
 <style>
 .timeLine{position:absolute;top:-9px;bottom:-9px;width:2px;background:#62efdb;z-index:1;pointer-events:none}
-.spawnCursor{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;font-variant-numeric:tabular-nums}
-.spawnCursor input{flex:1;min-width:60px;accent-color:#56e2d2}
+.scrub,.spawnCursor{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.scrub input,.spawnCursor input{flex:1;min-width:60px;accent-color:#56e2d2}
 .spawnCursor output{white-space:nowrap}
 .spawnCursor .conditional{color:#ffbb65}
 .moreEvents {width:100%}

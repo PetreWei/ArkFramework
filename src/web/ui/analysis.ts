@@ -29,23 +29,27 @@ export function analysisPage() {
       (stage ? "?stage="+encodeURIComponent(stage) : "")),
     async restore(record) {
       try {
-        const stage=catalog.stages.find(s=>s.id===record.stage)
-        if(!stage||record.squad.stage!==stage.id)throw Error()
-        const fixed=fixedSquad(stage)
-        if(fixed){
-          void load(stage)
-        }else{
-          if(record.preset||!record.squad.members.length)throw Error()
-          if(!await flushSquad()&&!confirm(t("放弃未保存的编队更改？","Discard unsaved squad changes?")))return
-          restore(record.squad)
-          connectSquad()
-          roster()
-        }
-        restoredPlan.value=record.plan?{stage:stage.id,slot:fixed?"preset":editor.slotIndex,units:record.plan}:undefined
-        preferences.mode = "stage";
+        await restoreSetup(record)
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));
       }
     },
   });
+}
+
+export async function restoreSetup(record:Pick<import("./metrics").RecordEntry,"stage"|"squad"|"plan"|"preset">){
+  const stage=catalog.stages.find(s=>s.id===record.stage)
+  if(!stage||record.squad.stage!==stage.id)throw Error()
+  const fixed=fixedSquad(stage)
+  if(fixed){
+    void load(stage)
+  }else{
+    if(record.preset||!record.squad.members.length)throw Error()
+    if(!await flushSquad()&&!confirm(t("放弃未保存的编队更改？","Discard unsaved squad changes?")))return
+    restore(record.squad)
+    connectSquad()
+    roster()
+  }
+  restoredPlan.value=record.plan?{stage:stage.id,slot:fixed?"preset":editor.slotIndex,units:record.plan}:undefined
+  preferences.mode = "stage";
 }

@@ -9,6 +9,10 @@ const details = stageCache(async id => (await api("stages/" + encodeURIComponent
 
 const previewDetails = stageCache(async id => (await api("previews/" + encodeURIComponent(id))).text())
 
+export async function levelData(e:Stage){
+  return e.preview ? (e.preview==="record" ? false : await previewDetails(e.id))
+      : e.trainingCamp ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
+}
 export async function load(e:Stage, initial = false) {
   catalog.current = e;
   sessionStorage.stage = e.id;
@@ -16,8 +20,7 @@ export async function load(e:Stage, initial = false) {
   const v = ++catalog.serial;
   catalog.d = null;
   try {
-    const next = e.preview ? (e.preview==="record" ? false : await previewDetails(e.id))
-      : e.trainingCamp ? trainingGrounds.find(row=>row.id===e.id)?.intel ?? false : session.info?.catalog ? await details(e.id) : false;
+    const next = await levelData(e)
     if (catalog.serial !== v) return;
     catalog.d = next;
   } catch {
