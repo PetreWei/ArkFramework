@@ -424,6 +424,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             if (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0) break;
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
+            if (action == Tray::StopWaiting && companionStop) {
+                companionStop->cancel_wait();
+                nextCheck = Clock::now();
+            }
             if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
                 if (action == Tray::StartNative && (!companionStop || !companionStop->prepare()))
                     launcherState = LauncherState::Failed;

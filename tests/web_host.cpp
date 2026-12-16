@@ -11,6 +11,31 @@ int main(int argc, char** argv) {
     if (argc < 2 || argc > 3) {
         return 1;
     }
+    if (argc == 3 && std::string_view(argv[2]) == "cancel-fixture") {
+        using namespace ark::companion;
+        using ark::launcher::Phase;
+        const std::filesystem::path root(argv[1]);
+        StopSignal signal(root);
+        ark::launcher::Publisher status(root);
+        status.update(Phase::Waiting);
+        if (!signal.prepare() || waiting(root) || signal.cancel_wait()) return 2;
+        {
+            ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
+            if (!marker.valid() || !waiting(root)) return 3;
+            for (auto phase : {Phase::Loading, Phase::Connected, Phase::Failed, Phase::Starting}) {
+                status.update(phase);
+                if (waiting(root) || signal.cancel_wait()) return 4;
+            }
+            for (auto phase : {Phase::Waiting, Phase::RestartRequired}) {
+                status.update(phase);
+                if (!signal.prepare()) return 5;
+                ark::loader::ScopedHandle observer(OpenEventW(SYNCHRONIZE, FALSE, stop_name(root).c_str()));
+                if (!observer.valid() || stopped(observer.get()) || !signal.cancel_wait()) return 6;
+                if (!stopped(observer.get()) || signal.prepare()) return 7;
+            }
+        }
+        return signal.prepare() && !waiting(root) && !signal.cancel_wait() ? 0 : 8;
+    }
     if (argc == 3 && std::string_view(argv[2]) == "stop-fixture") {
         const auto name = ark::companion::stop_name(argv[1]);
         ark::loader::ScopedHandle stop(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));

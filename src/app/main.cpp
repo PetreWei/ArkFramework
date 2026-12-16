@@ -195,6 +195,8 @@ int run(bool check, bool managed) {
     if (const DWORD error = ensure_status_console()) {
         return notice(std::wstring(ark::ui::windowError()) + std::to_wstring(error), 5);
     }
+    ScopedHandle marker(managed ? CreateEventW(nullptr, TRUE, FALSE,
+        ark::companion::managed_name(root).c_str()) : nullptr);
     return run_interactive_session(root, stop.get());
 }
 } // namespace

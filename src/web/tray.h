@@ -1,5 +1,6 @@
 #pragma once
 #include "../native_ui.h"
+#include "../companion_stop.h"
 #include <windows.h>
 #include <shellapi.h>
 #include "host.h"
@@ -8,10 +9,10 @@
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, StartNative, Restart, Exit };
+    enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit };
 
     explicit Tray(const Launcher& launcher, const std::filesystem::path& root)
-        : launcher_(launcher), ini_(ark::paths::config(root,"workspace.ini")) {
+        : launcher_(launcher), root_(root), ini_(ark::paths::config(root,"workspace.ini")) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -76,7 +77,7 @@ private:
         }
     }
     const Launcher& launcher_;
-    std::filesystem::path ini_;
+    std::filesystem::path root_, ini_;
     NOTIFYICONDATAW icon_{};
     Action action_ = Idle;
     bool installed_ = false;
@@ -110,6 +111,9 @@ private:
                         if (state == LauncherState::Ready || state == LauncherState::GameOpen ||
                             state == LauncherState::Failed)
                             AppendMenuW(menu, MF_STRING, StartNative, ark::ui::launch());
+                        if ((state == LauncherState::Waiting || state == LauncherState::RestartRequired) &&
+                            companion::waiting(tray->root_))
+                            AppendMenuW(menu, MF_STRING, StopWaiting, ark::ui::stopWaiting());
                     }
                     AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);

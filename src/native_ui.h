@@ -67,6 +67,13 @@ inline constexpr Label gameClosed{{
     L"ゲーム未起動",
     L"게임 미실행"
 }};
+inline constexpr Label stopWaiting{{
+    L"停止等待游戏",
+    L"停止等待遊戲",
+    L"Stop waiting for game",
+    L"ゲームの起動待ちを停止",
+    L"게임 시작 대기 중지"
+}};
 inline constexpr Label waitGame{{
     L"等待游戏启动",
     L"等待遊戲啟動",
