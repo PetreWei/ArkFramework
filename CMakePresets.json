@@ -2,6 +2,15 @@
   "version": 3,
   "configurePresets": [
     {
+      "name": "daily",
+      "inherits": "browser",
+      "binaryDir": "${sourceDir}/build/msvc-daily",
+      "cacheVariables": {
+        "BUILD_TESTING": "OFF",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/msvc-daily/release"
+      }
+    },
+    {
       "name": "web",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/msvc-web",
@@ -27,6 +36,12 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "daily",
+      "configurePreset": "daily",
+      "targets": ["install"],
+      "jobs": 4
+    },
     {
       "name": "web",
       "configurePreset": "web",

@@ -9,7 +9,7 @@ add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-s
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_stage_search.mjs")
 add_executable(web_host_tests tests/web_host.cpp)
 target_link_libraries(web_host_tests PRIVATE ark_web ark_headers)
-ark_output_directory("${ARK_DIST_DIRECTORY}" web_host_tests)
+ark_output_directory("${ARK_TEST_DIRECTORY}" web_host_tests)
 set(ARK_TEST_COMPANION "" CACHE FILEPATH "Optional independently built workspace DLL for integration tests")
 if(ARK_TEST_COMPANION)
   set(companion_host "${CMAKE_BINARY_DIR}/integration/web_host_tests.exe")
@@ -26,10 +26,13 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME catalog_rules COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/catalog_rules.py")
   add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
+  add_test(NAME install_layout COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/install_layout.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "$<CONFIG>")
   add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")
   add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
   add_executable(runtime_layout_tests tests/runtime_layout.cpp)
   target_link_libraries(runtime_layout_tests PRIVATE ark_headers)
+  ark_output_directory("${ARK_TEST_DIRECTORY}" runtime_layout_tests)
   add_test(NAME runtime_layout COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_layout.py" "$<TARGET_FILE:runtime_layout_tests>")
   add_test(NAME app_modes COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_modes.py" "$<TARGET_FILE:ArkFrameworkApp>")

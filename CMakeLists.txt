@@ -82,7 +82,7 @@ add_library(ark_loader STATIC ${ARK_LOADER_SOURCES})
 target_link_libraries(ark_loader PUBLIC ark_headers PRIVATE user32 advapi32 shell32)
 add_executable(ArkFrameworkLoader src/loader/main.cpp)
 target_link_libraries(ArkFrameworkLoader PRIVATE ark_loader)
-if(ARK_WEB AND NOT BUILD_TESTING)
+if(ARK_WEB)
   set_target_properties(ArkFrameworkLoader PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
@@ -107,22 +107,18 @@ list(REMOVE_ITEM ARK_DAMAGE_METER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/plugins/d
 add_library(ark_csv OBJECT plugins/damage_meter/csv_export.cpp)
 target_link_libraries(ark_csv PRIVATE ark_headers)
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
-target_link_libraries(damage_meter PRIVATE ark_csv)
-target_link_libraries(damage_meter PRIVATE ark_headers user32)
+target_link_libraries(damage_meter PRIVATE ark_csv ark_headers user32)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
 
 # Only the daily entry point and the runtime are distributed. Test hosts,
 # diagnostic utilities and any third-party plugins stay in the build tree.
-if(ARK_WEB)
-  install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION .)
-endif()
 install(FILES "$<TARGET_FILE:ArkFramework>"
   "$<TARGET_FILE:ArkBootstrap>" DESTINATION runtime)
 foreach(dir IN ITEMS data config logs cache)
   install(DIRECTORY DESTINATION "runtime/${dir}")
 endforeach()
 install(FILES "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
-install(FILES LICENSE DESTINATION .)
+install(FILES LICENSE DESTINATION . COMPONENT Web)
 install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.txt)
 
 # ---------------------------------------------------------------------------
@@ -179,8 +175,9 @@ if(BUILD_TESTING)
   foreach(fixture_target IN LISTS ark_fixtures)
     target_link_libraries(${fixture_target} PRIVATE ark_test_headers)
   endforeach()
-  ark_output_directory("${ARK_TEST_DIRECTORY}" damage_meter_tests lifecycle_tests native_hook_tests
-    ${ark_fixtures})
+  ark_output_directory("${ARK_TEST_DIRECTORY}"
+    workspace_pipe_tests resource_catalog_tests portrait_tests damage_meter_tests
+    lifecycle_tests native_hook_tests ${ark_fixtures})
 
   if(ARK_WEB)
     add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)

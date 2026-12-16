@@ -182,7 +182,7 @@ The Web component contains the EXE and licenses.
 ## Performance checks
 
 ```powershell
-python tests/web_host.py build/msvc-web/dist/web_host_tests.exe .tools/live-workspace
+python tests/web_host.py build/msvc-web/tests/web_host_tests.exe .tools/live-workspace
 ```
 
 Use an isolated directory. The test process receives a temporary service URL and measures startup and repeated requests.

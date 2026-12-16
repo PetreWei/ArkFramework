@@ -44,6 +44,15 @@ docs/plugin-sdk.md      Plugin development guide
 
 Use an x64 Visual Studio 2022 Developer Command Prompt with MSVC, Windows SDK, CMake 3.22+ and Ninja. The browser build also requires Node.js 22.12+ and npm. Index generation and release checks use Python 3.9+.
 
+For daily use, build and stage the single-EXE installation without Python, Playwright, test fixtures or the standalone diagnostic executable.
+
+```sh
+cmake --preset daily
+cmake --build --preset daily
+```
+
+The daily preset installs into `build/msvc-daily/release`. It leaves the running workspace and its data untouched. Use the browser preset for tests and verified releases.
+
 Build the core, SDK fixtures and bundled plugin without installing Node.js:
 
 ```sh
@@ -59,7 +68,7 @@ cmake --preset core -B build/core-min -DBUILD_TESTING=OFF
 cmake --build build/core-min -j 4
 ```
 
-This builds the core, bootstrap, diagnostic loader and damage meter without the resource library, test host, Node.js or Python. With the browser preset and testing disabled, the standalone loader is an explicit target. The daily EXE links the same loader library. For release verification use the normal test-enabled presets.
+This builds the core, bootstrap, diagnostic loader and damage meter without the resource library, test host, Node.js or Python. All Web builds leave the standalone diagnostic loader as an explicit target. The daily EXE links the same loader library. For release verification use the normal test-enabled presets.
 
 Version 8.9 uses plugin ABI 2. Upgrade the core and all native plugins as a set after stopping the previous runtime. Old plugin binaries cannot use the new callback layout. Keep the previous installation for rollback.
 
@@ -128,7 +137,7 @@ Releases use `runtime` for plugins, logs and settings. Development builds use th
 
 ### Developer diagnostics
 
-`ArkFramework.exe --check` checks startup files without elevation.
+`ArkFramework.exe --check` checks startup files without elevation. Build the optional diagnostic executable with `cmake --build --preset browser --target ArkFrameworkLoader`.
 
 ```text
 ArkFrameworkLoader.exe --watch [--method remote-thread|window-hook] [--timeout-seconds N] [--report file.json]
@@ -147,16 +156,16 @@ Add `--report <path>` to the developer loader command for JSON output.
 - `lifecycle_tests` checks real DLLs, dependencies, services and shutdown.
 - `native_hook_tests` checks shared chains, enable and disable operations and cross-thread teardown.
 
-`build\browser\dist\ArkFrameworkHost.exe` is a standalone D3D11 host. These three methods use replay data to check frame dispatch and clean exit.
+`build\msvc-browser\dist\ArkFrameworkHost.exe` is a standalone D3D11 host. These three methods use replay data to check frame dispatch and clean exit.
 
 ```powershell
-.\build\browser\dist\ArkFrameworkHost.exe --self-test
-.\build\browser\dist\ArkFrameworkLoader.exe --self-test --method remote-thread --timeout-seconds 30
-.\build\browser\dist\ArkFrameworkLoader.exe --self-test --method window-hook --timeout-seconds 30
-.\build\browser\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
+.\build\msvc-browser\dist\ArkFrameworkHost.exe --self-test
+.\build\msvc-browser\dist\ArkFrameworkLoader.exe --self-test --method remote-thread --timeout-seconds 30
+.\build\msvc-browser\dist\ArkFrameworkLoader.exe --self-test --method window-hook --timeout-seconds 30
+.\build\msvc-browser\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
 ```
 
-Run `.\build\browser\dist\ArkFrameworkHost.exe --close-test` for the shutdown regression. The host sends `WM_CLOSE` after the first dispatched frame. Exit code zero means the window callback could wait for the framework thread without blocking cleanup.
+Run `.\build\msvc-browser\dist\ArkFrameworkHost.exe --close-test` for the shutdown regression. The host sends `WM_CLOSE` after the first dispatched frame. Exit code zero means the window callback could wait for the framework thread without blocking cleanup.
 
 ## Plugin development
 
