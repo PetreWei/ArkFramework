@@ -62,6 +62,21 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  await mode("AUTOCHESS")
+  for(const locale of ["zh-CN","zh-TW","ja","ko","en"]){
+    await language(locale,"stage")
+    for(const [zone,count] of [["act1vautochess",70],["act1autochess",44],["act2autochess",6],["act3autochess",100]]){
+      await el('[data-zone="'+zone+'"]').click()
+      const names=await el("#quest option").allTextContents()
+      check(names.length===count && new Set(names).size===count && names.every(n=>n && !/autochess|undefined|_|NaN/i.test(n)),"Stronghold labels "+zone+" "+names.filter((v,i)=>names.indexOf(v)!==i||v.includes("_")))
+    }
+  }
+  check(await el('[data-zone="act3autochess"]').innerText()==="Stronghold Protocol: Regulation","Regulation title")
+  check((await el('[data-stage="map_act3autochess_act3autochess_h07_01_s"] b').innerText()).includes("Solo · OpFor: Armor"),"Solo boss")
+  await el('[data-zone="act1vautochess"]').click()
+  await el('[data-stage="act1vautochess_m01"]').click()
+  await active("act1vautochess_m01")
+  check(await el("#quest option:checked").innerText()==="AC-TR-1 Entry Protocol","Stronghold tutorial")
   await mode("COOP")
   await active("act2multi_fortress-hard-01")
   check(await el("#matches [data-stage]").count()===44,"Icebreaker #2 event stages")

@@ -1,3 +1,4 @@
+import {stronghold} from "./stronghold"
 import {catalog,preferences} from "./stores"
 import {filters} from "./roster"
 import {operationOrder} from "./startup"
@@ -59,10 +60,10 @@ export async function localize(code:string,persist=false) {
     const layoutName=sandbox && (selected.stages?.[s.id] || en.stages?.[s.id])
     const layoutCode=sandbox && (selected.codes?.[s.id] || en.codes?.[s.id])
     const localizedArea=mission || translated(s.areas,area||"")
-    const season=s.zone?.match(/^act([12])autochess$/)
+    if(s.category==="AUTOCHESS")return stronghold(s,code,id=>selected.enemies?.[id] || en.enemies?.[id])
     return {...s,code:owner || layoutCode || label("codes",s.id,s.code,s.id),
       name:layoutName || (s.preview && !s.name ? "" : translated(s.names,label("stages",s.id,s.name,s.code===s.id?"":s.id))),
-      area:s.category==="STORY"?t(...categories.STORY):season?localizedArea+" #"+season[1]:localizedArea}
+      area:s.category==="STORY"?t(...categories.STORY):localizedArea}
   })
   if(source.stages.length) {
     const ids=new Set(source.stages.map(s=>s.id))
