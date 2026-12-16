@@ -4,11 +4,11 @@ async page=>{
   page.setDefaultTimeout(10000)
   let mock={connected:true,suspended:true,ready:false}
   await page.route("**/api/v1/battle",route=>route.fulfill({json:mock}))
-  let launcher=1
+  let launcher=1,phase=0,managed=0
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET")return route.continue()
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),launcher,phase:0,native:0}})
+    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native:0}})
   })
   await page.reload()
   await page.locator("header #connectionNotice").waitFor()
@@ -41,8 +41,22 @@ async page=>{
   await blocked("Game running · Offline")
   await page.locator("#systemTab").click()
   await page.locator("#system dd").filter({hasText:"Game running · Offline"}).waitFor()
-  launcher=7
+  launcher=7;phase=2;managed=1
   await notice.filter({hasText:"Waiting for game"}).waitFor()
+  await page.locator("#sessionOwner dd").filter({hasText:"Workbench"}).waitFor()
+  await page.locator("#waitHint").filter({hasText:"Stop waiting for game"}).waitFor()
+  managed=0
+  await page.locator("#sessionOwner dd").filter({hasText:"Separate window"}).waitFor()
+  await page.locator("#waitHint").filter({hasText:"Close the diagnostic window"}).waitFor()
+  const dialog=page.waitForEvent("dialog")
+  const click=page.locator("#stop").click()
+  const prompt=await dialog
+  const message=prompt.message()
+  await prompt.dismiss()
+  await click
+  if(!message.includes("standalone diagnostics"))throw Error("Missing exit scope")
+  phase=0;launcher=6
+  await page.locator("#sessionOwner").waitFor({state:"detached"})
   await page.locator("#stageTab").click()
   mock={connected:true,instance:"fixture",ready:true,training:[]}
   await notice.waitFor({state:"detached"})

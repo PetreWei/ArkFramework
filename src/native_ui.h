@@ -109,6 +109,13 @@ inline constexpr Label restart{{
     L"Web サービスを再起動",
     L"웹 서비스 재시작"
 }};
+inline constexpr Label exitManaged{{
+    L"退出工作台并停止监视",
+    L"退出工作臺並停止監看",
+    L"Quit workbench and stop monitoring",
+    L"ワークベンチを終了して監視を停止",
+    L"작업대 종료 및 모니터링 중지"
+}};
 inline constexpr Label exitService{{
     L"退出 ArkFramework",
     L"退出 ArkFramework",

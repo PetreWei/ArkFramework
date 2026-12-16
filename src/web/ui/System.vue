@@ -85,6 +85,10 @@ function manage(index:number, action:number) {
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
           <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
+          <div v-if="data && (data.managed || data.phase)" id="sessionOwner">
+            <dt>{{ t("监视会话","Monitoring") }}</dt>
+            <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
+          </div>
         </dl>
         <p v-if="data?.launchFailed" class="launch-error" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
@@ -92,7 +96,12 @@ function manage(index:number, action:number) {
           <br>{{ t("请查看加载器窗口中的详细信息。","Check the launcher window for details.") }}
         </p>
         <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
-        <p v-if="data?.phase===3">{{ t("当前游戏未连接。加载器会等待下次启动。","The current game is offline. The launcher is waiting for the next launch.") }}</p>
+        <p v-if="data?.phase===3">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
+        <p v-if="data && (data.phase===2 || data.phase===3)" id="waitHint">
+          {{ data.managed && data.tray
+            ? t("若要取消，请右键托盘图标并选择「停止等待游戏」。","To cancel, right-click the tray icon and choose Stop waiting for game.")
+            : t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}
+        </p>
         <p v-if="data && !data.phase && !state.connected && !data.native && [1,5,6].includes(data.launcher)">
           {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启用游戏连接…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
@@ -151,7 +160,8 @@ body.compact :is(button,input,select) {padding:5px 9px}
 #system dl {margin:12px 0}
 #system dl div,.plugin,.logbar,.actions {display:flex;align-items:center;gap:10px}
 #system dl div {justify-content:space-between;padding:4px 0}
-#system dd {margin:0}
+#system dd {margin:0;text-align:right;overflow-wrap:anywhere}
+#system dt {flex-shrink:0}
 .plugin {padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .plugin div:first-child {flex:1;min-width:160px}
 .plugin small {display:block;margin-top:3px}

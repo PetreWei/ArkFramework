@@ -117,7 +117,8 @@ private:
                     }
                     AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                    AppendMenuW(menu, MF_STRING, Exit, ark::ui::exitService());
+                    AppendMenuW(menu, MF_STRING, Exit, companion::managed(tray->root_) ?
+                        ark::ui::exitManaged() : ark::ui::exitService());
                     SetForegroundWindow(hwnd);
                     const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                         pos.x, pos.y, 0, hwnd, nullptr);

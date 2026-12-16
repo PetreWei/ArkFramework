@@ -1,6 +1,6 @@
 #pragma once
 #include <ark/runtime_paths.h>
-#include "../launcher_status.h"
+#include "../companion_stop.h"
 #include "../runtime_files.h"
 #include "game_window.h"
 #include <fstream>
@@ -48,6 +48,7 @@ public:
             ",\"build\":\"" + build + "\"" +
             ",\"tray\":" + std::to_string(tray) +
             ",\"phase\":" + std::to_string(static_cast<DWORD>(session.phase)) +
+            ",\"managed\":" + std::to_string(companion::managed(root_)) +
             ",\"launchFailed\":" + std::to_string(session.failed) +
             ",\"launchError\":" + std::to_string(session.error) +
             ",\"launcher\":" + std::to_string(launcher) +

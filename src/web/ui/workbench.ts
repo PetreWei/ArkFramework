@@ -31,7 +31,7 @@ ArkUI.mount({
     await localize(code,true)
   },
   async stop() {
-    if (!confirm(t("关闭本地服务？", "Stop local service?"))) return;
+    if (!confirm(t("退出工作台并停止由它启动的监视？游戏和独立诊断窗口将保持运行。", "Quit the workbench and stop any monitoring it started? The game and standalone diagnostics will stay open."))) return;
     try {
       await flushSquad();
       await draftWriter;

@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
         if (!signal.prepare() || waiting(root) || signal.cancel_wait()) return 2;
         {
             ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
-            if (!marker.valid() || !waiting(root)) return 3;
+            if (!marker.valid() || !managed(root) || !waiting(root)) return 3;
             for (auto phase : {Phase::Loading, Phase::Connected, Phase::Failed, Phase::Starting}) {
                 status.update(phase);
                 if (waiting(root) || signal.cancel_wait()) return 4;

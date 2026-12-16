@@ -27,6 +27,7 @@ export interface Settings {
   pid: number
   launcher: number
   phase: number
+  managed: number
   launchFailed: number
   launchError: number
   native: number

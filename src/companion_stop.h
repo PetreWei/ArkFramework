@@ -18,12 +18,15 @@ inline std::wstring managed_name(const std::filesystem::path& root) {
     const auto name = stop_name(root);
     return name.empty() ? name : name + L".Managed";
 }
-inline bool waiting(const std::filesystem::path& root) {
-    const auto phase = launcher::read(root).phase;
-    if (phase != launcher::Phase::Waiting && phase != launcher::Phase::RestartRequired) return false;
+inline bool managed(const std::filesystem::path& root) {
     const auto name = managed_name(root);
+    if (name.empty()) return false;
     loader::ScopedHandle marker(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
     return marker.valid();
+}
+inline bool waiting(const std::filesystem::path& root) {
+    const auto phase = launcher::read(root).phase;
+    return (phase == launcher::Phase::Waiting || phase == launcher::Phase::RestartRequired) && managed(root);
 }
 // A previous owner may still be unwinding. Never reset its cancellation signal.
 class StopSignal {

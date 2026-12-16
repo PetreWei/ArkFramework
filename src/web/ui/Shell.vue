@@ -67,7 +67,7 @@ const status = computed(() => ({
       <select id="lang" :aria-label="t('语言','Language')" :value="preferences.locale" @change="api.language(($event.target as HTMLSelectElement).value)">
         <option v-for="(label,key) in languages" :key="key" :value="key" :lang="key">{{ label }}</option>
       </select>
-      <button v-if="!monitor" id="stop" :title="t('关闭本地服务','Stop local service')" :aria-label="t('关闭本地服务','Stop local service')" @click="api.stop">⏻</button>
+      <button v-if="!monitor" id="stop" :title="t('退出工作台','Quit workbench')" :aria-label="t('退出工作台','Quit workbench')" @click="api.stop">⏻</button>
     </div>
   </div></header>
   <div v-if="state.runtimeIssue" class="wrap draft-warning" role="alert">

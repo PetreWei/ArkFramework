@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as root:
         client.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
         settings = json.loads(client.getresponse().read())
         assert settings["pid"] == owner.pid
-        assert settings["launcher"] == 1
+        assert settings["launcher"] == 1 and settings["managed"] == 0
         client.request("POST", "/api/v1/system", body="launcher=1", headers={
             "Authorization": "Bearer " + parts.fragment, "Content-Type": "text/plain",
             "Origin": "http://" + parts.netloc})
