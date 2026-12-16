@@ -1,3 +1,4 @@
+import {maxSquadMembers} from "./capacity"
 import type {RecordEntry} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
@@ -55,7 +56,7 @@ export function move(id:string, to:number) {
   if (old < 0) {
     if (squad.team.some((x) => base(lookup(x)!) === base(lookup(id)!)))
       return flash(t("同一干员的不同形态无法同时入队", "An alternate form is already assigned"));
-    if (squad.team.length >= 12) return flash(t("编队已满", "Squad full"));
+    if (squad.team.length >= maxSquadMembers) return flash(t("编队已满", "Squad full"));
   }
   const next = [...squad.team];
   if (old < 0) next.splice(to, 0, id);

@@ -56,7 +56,7 @@ async page=>{
   check(await second.getAttribute("title")===before,"Squad drag reorder")
   check(!await el("#cards .skillBadge").count(),"Operator library showed skill icons")
   const checkHeaders=()=>page.evaluate(()=>{
-    const headers=[...document.querySelectorAll(".operationBar")].filter(bar=>bar.clientWidth)
+    const headers=[...document.querySelectorAll(".operationBar:not(.intelPanel .operationBar)")].filter(bar=>bar.clientWidth)
     const expanded=document.querySelector(".operation").dataset.drawer
     if(headers.length!==(expanded?4:2))throw Error("Missing panel header")
     for(const bar of headers){
@@ -115,7 +115,7 @@ async page=>{
     const metrics=await page.evaluate(()=>{
       const [a,b]=[...document.querySelectorAll(".lineup .operationBar,.stage .operationBar")].map(x=>x.getBoundingClientRect())
       return [a.y===b.y && a.right<b.x,document.querySelector(".intelPanel").getBoundingClientRect().top,
-        document.documentElement.scrollWidth,[...document.querySelectorAll(".operationBar")].map(x=>x.scrollWidth-x.clientWidth)]
+        document.documentElement.scrollWidth,[...document.querySelectorAll(".operationBar:not(.intelPanel .operationBar)")].map(x=>x.scrollWidth-x.clientWidth)]
     })
     check(metrics[0] && Math.abs(metrics[1]-height)<2 && metrics[2]===width && Math.max(...metrics[3])<2,JSON.stringify({width,metrics}))
   }

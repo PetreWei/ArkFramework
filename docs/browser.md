@@ -109,7 +109,7 @@ Two tabs can receive event streams. Additional tabs renegotiate every five secon
 
 System displays loader and core separately, offers supported plugin operations and lets you inspect, filter and export logs. The old `browser` flag is ignored. The tray, System and `ArkFramework.exe --check` check for `ArkFramework.dll` and `ArkBootstrap.dll`. Plugins are optional. Full installations offer the native launcher. Development uses frame version 0 from `<ark/frame_version.h>`.
 
-Local battle requires a compatible provider and plugin. From the game home screen select a stage and 1–12 members. Check preset constraints and use Start in the Stage header. Use the local session controls to return. Minimizing pauses requests and preserves the latest snapshot until the window returns.
+Local battle requires a compatible provider and plugin. From the game home screen select a stage and 1–32 local members. Filling the twelfth slot reveals an extra slot. Each addition reveals another until the local limit of 32. Extra members use ordinary operator builds. They do not borrow a friend support unit or increase the stage deployment limit. Individual modes may enforce smaller formations. Check preset constraints and use Start in the Stage header. Use the local session controls to return. Minimizing pauses requests and preserves the latest snapshot until the window returns.
 
 ### Damage and history
 

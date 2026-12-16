@@ -1,3 +1,4 @@
+import {maxSquadMembers} from "./capacity"
 import {catalog, session, squad} from "./stores"
 import {t, kind} from "./i18n"
 import type {Member, Training, Operator} from "./roster"
@@ -162,7 +163,7 @@ export function launchBlock() {
 export function valid(ids:unknown): ids is string[] {
   return (
     Array.isArray(ids) &&
-    ids.length <= 12 &&
+    ids.length <= maxSquadMembers &&
     ids.every(lookup) &&
     new Set(ids.map((x) => base(lookup(x)!))).size === ids.length
   );

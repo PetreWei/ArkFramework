@@ -6,6 +6,7 @@ const vm = require("node:vm");
 
 const context = vm.createContext({
   sessionStorage: { removeItem(key) { delete this[key]; } }, document: {hidden: false}, setTimeout() {},
+  captureRun: () => undefined,
   $: () => null, flash() {}, render() {}, status() {}, esc: String,
 });
 const run = (code) => vm.runInContext(code, context);
@@ -44,7 +45,7 @@ for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
 });
 // Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
-for (const name of ["stageSequence", "stages", "i18n", "rules", "startup", "draft", "training", "squads", "battle", "analysis"]) {
+for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "startup", "draft", "training", "squads", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web/ui", name + ".ts");
   const source = fs.readFileSync(file, "utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
   vm.runInContext(ts.transpile(source, {target:ts.ScriptTarget.ES2022}), context, {filename:file});

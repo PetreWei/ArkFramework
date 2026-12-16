@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {regularSlots,visibleSlots} from "./capacity"
 import {computed,ref,watch,type ObjectDirective} from "vue"
 import {roster as r,filters as f,t,nameOf,categories,rank,rarityColors} from "./roster"
 import ClassBadge from "./ClassBadge.vue"
@@ -129,8 +130,8 @@ function readFile() {
       <span class="presetLabel">{{ t("预设编队","Preset squad") }}</span>
     </div>
     <div class="formation">
-      <div class="slots" id="slots">
-        <template v-for="(_,i) in Math.max(12,preset.length)" :key="i">
+      <div class="slots" id="slots" :class="{extended:preset.length>regularSlots}">
+        <template v-for="(_,i) in Math.max(regularSlots,preset.length)" :key="i">
           <button v-if="preset[i]" class="slot filled member" :class="{editing:selected===i}"
             :style="{'--rank':rarityColors.get(preset[i])}" :title="nameOf(preset[i])"
             :aria-label="(i+1)+' '+nameOf(preset[i])" :aria-pressed="selected===i" @click="selected=i">
@@ -167,8 +168,8 @@ function readFile() {
     </div>
     <div class="helpText" role="tooltip">{{ squadHelp }}</div>
     <div class="formation">
-    <div class="slots" id="slots">
-      <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
+    <div class="slots" id="slots" :class="{extended:r.team.length>=regularSlots}">
+      <div v-for="(_,i) in visibleSlots(r.team.length)" :key="r.team[i] || i" class="slot" :data-extra="i>=regularSlots || undefined" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
         :aria-pressed="empty>=0 ? empty===i : !!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="selectPosition(i)"
         @dblclick.prevent="r.team[i] && r.removeMember(i)"
@@ -317,6 +318,8 @@ function readFile() {
   border-color:var(--rank,var(--mint));outline:2px solid var(--rank,var(--mint));outline-offset:-2px
 }
 #slots{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:6px}
+#slots.extended{grid-template-columns:repeat(7,minmax(0,1fr))}
+#slots .slot[data-extra]:not(.filled){border-style:dashed;border-color:var(--mint);color:var(--mint)}
 #slots .slot:not(.filled){cursor:pointer}
 #slots .slot:not(.filled):is(:hover,[aria-pressed=true]){border-color:var(--mint);color:var(--mint)}
 #slots .slot{aspect-ratio:1/2;max-height:clamp(128px,23vh,240px);width:100%;align-items:center;overflow:hidden}

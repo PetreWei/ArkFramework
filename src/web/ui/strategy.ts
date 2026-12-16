@@ -1,3 +1,4 @@
+import {maxSquadMembers} from "./capacity"
 import type {Placement} from "./tactics"
 import type {Intel,RangeTable,TacticalData} from "./intel"
 import type {Member} from "./roster"
@@ -5,7 +6,7 @@ import {operatorStats} from "./operatorStats"
 
 export type Units=Record<string,Placement>
 export function parseUnits(raw:unknown):Units{
-  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length>12)throw Error()
+  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length>maxSquadMembers)throw Error()
   const units:Units={}
   for(const [id,p] of Object.entries(raw) as [string,Placement][]){
     if(!/^char_[a-zA-Z0-9_]{1,90}$/.test(id)||![p.x,p.y,p.turn].every(n=>Number.isInteger(n)&&n>=0&&n<=255)||p.turn>3)throw Error()

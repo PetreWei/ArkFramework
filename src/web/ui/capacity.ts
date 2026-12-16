@@ -1,0 +1,6 @@
+// Keep the local editor and placement limits aligned with nb::maxSquadMembers.
+export const maxSquadMembers = 32
+export const regularSlots = 12
+export function visibleSlots(count:number) {
+  return Math.min(maxSquadMembers,Math.max(regularSlots,count+1))
+}
