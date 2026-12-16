@@ -1,4 +1,5 @@
 #include "native_capture.h"
+#include "modifier_filter.h"
 
 #include <windows.h>
 
@@ -529,7 +530,8 @@ void NativeCapture::record_damage(void* logger, void* modifier, bool elemental) 
     const bool counted = elemental
                              ? il2cpp.is_element_damage(modifier, il2cpp.is_element_damage_info)
                              : il2cpp.is_damage(modifier, il2cpp.is_damage_info);
-    if (!counted) {
+    const auto type = il2cpp.damage_type(modifier, il2cpp.damage_type_info);
+    if (!accepts_modifier(elemental, counted, type)) {
         return;
     }
     void* source = il2cpp.source(modifier, il2cpp.source_info);
@@ -556,7 +558,7 @@ void NativeCapture::record_damage(void* logger, void* modifier, bool elemental) 
     std::int64_t real_delta = 0;
     std::memcpy(&real_delta, static_cast<char*>(modifier) + real_delta_offset_, sizeof(real_delta));
     event.actual_damage = std::abs(from_fixed_point(real_delta));
-    event.damage_type = il2cpp.damage_type(modifier, il2cpp.damage_type_info);
+    event.damage_type = type;
     copy_id(event.actor_id, sizeof(event.actor_id),
             il2cpp.string(il2cpp.character_id(source, il2cpp.character_id_info)));
     if (event.actor_id[0] && std::isfinite(event.calculated_damage) &&

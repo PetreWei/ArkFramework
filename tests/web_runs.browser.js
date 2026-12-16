@@ -12,7 +12,8 @@ async page=>{
     check(payload.action==="start"&&!payload.plan&&!payload.training[0].trust,"Unexpected payload")
     const run={stage:payload.stage,code:"1-7",battle:12,requestId,time:1700000000000,elapsed:10,
       series:[[1,500]],timeline:[[2,17,10,0,0]],operatorSeries:{[payload.members[0]]:[[3,500]]},squad:{stage:payload.stage,label:"1-7",members:payload.training},
-      rows:[{id:payload.members[0],actual:500,types:[300,200,0,0],healing:125}]}
+      rows:[{id:payload.members[0],actual:500,types:[300,200,0,0],healing:0},
+        {id:"char_120_hibisc",actual:0,types:[0,0,0,0],healing:125}]}
     runs=[run,{...run,time:run.time-1,requestId:undefined,rows:[{...run.rows[0],actual:300,healing:undefined}],
       squad:{...run.squad,members:[{...payload.training[0],skill:1}]}}]
     await route.fulfill({json:{...ready,id:requestId,queued:true}})
@@ -25,7 +26,10 @@ async page=>{
   await el("#selectSquad").click()
   await el("#query").fill("Bagpipe")
   await el('[data-id="char_222_bpipe"] .changeMember').click()
+  await el("#query").fill("Hibiscus")
+  await el('[data-id="char_120_hibisc"] .changeMember').click()
   await el("#closeOperators").click()
+  await el("#slots .filled").first().click()
   await el("#plan").click()
   await el('[data-label="D3"]').click()
   await el(".placed").waitFor()
@@ -49,6 +53,8 @@ async page=>{
   check((await el(".observations tbody").innerText()).includes("2s\t17\t3s"),"Plan comparison")
   check((await el("#compare section").first().innerText()).includes("D3"),"No placement")
   check((await el("#compare section .metrics").first().innerText()).includes("125"),"Healing")
+  const medic=el("#compare section").first().locator("tbody tr").filter({hasText:"Hibiscus"})
+  check((await medic.innerText()).includes("125"),"Missing healing-only medic")
   await el(".retry").first().click()
   await el(".placed").waitFor()
   check(await el("#quest").inputValue()==="main_01-07" && starts===1,"Restore must not launch")

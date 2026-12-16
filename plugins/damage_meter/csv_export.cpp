@@ -11,7 +11,7 @@ namespace {
 
 constexpr char kUtf8Bom[] = "\xEF\xBB\xBF";
 constexpr char kHeader[] =
-    "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds)\n";
+    "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds),Effective healing\n";
 constexpr int kDecimalPlaces = 4;
 
 double ratio(double value, double total) {
@@ -45,7 +45,7 @@ std::optional<std::string> write_csv_report(const char* root_directory, const Ba
                << row->calculated << ',' << ratio(row->actual, duration) << ','
                << ratio(row->calculated, duration) << ',' << ratio(row->actual, actual_total) << ','
                << ratio(row->calculated, calculated_total) << ',' << row->elemental_buildup << ','
-               << stats.game_time << '\n';
+               << stats.game_time << ',' << row->healing << '\n';
     }
     if (!stream) return std::nullopt;
     const auto bytes = stream.view();

@@ -1,4 +1,5 @@
 #include "../plugins/damage_meter/csv_export.h"
+#include "../plugins/damage_meter/modifier_filter.h"
 #include <filesystem>
 #include <fstream>
 #include <chrono>
@@ -124,6 +125,12 @@ void test_damage_types() {
     emit("A", ARK_DAMAGE_ELEMENTAL, 999, 777, ARK_ELEMENTAL);
     // Healing has its own counter. Unknown types are dropped.
     emit("A", ARK_DAMAGE_HEAL, 1000, 1000);
+    using ark::damage_meter::accepts_modifier;
+    ARK_CHECK(!accepts_modifier(false, false, ARK_DAMAGE_NONE));
+    ARK_CHECK(!accepts_modifier(true, true, ARK_DAMAGE_HEAL));
+    ARK_CHECK(accepts_modifier(false, false, ARK_DAMAGE_HEAL));
+    emit("char_120_hibisc", ARK_DAMAGE_HEAL, 500, 175);
+    emit("char_120_hibisc", ARK_DAMAGE_HEAL, 500, 0);
     emit("A", ARK_DAMAGE_NONE, 1000, 1000);
     emit("A", 99, 1000, 1000);
 
@@ -132,9 +139,11 @@ void test_damage_types() {
     std::size_t count = history.read(0, events, 64, &status);
     BattleStats model;
     consume_all(model, events, count);
-    ARK_CHECK(model.rows.size() == 2 && model.total(true) == 380 && model.total(false) == 692);
+    ARK_CHECK(model.rows.size() == 3 && model.total(true) == 380 && model.total(false) == 692);
 
     const ActorRow& a = model.rows.at("A");
+    const auto& medic = model.rows.at("char_120_hibisc");
+    ARK_CHECK(medic.healing == 175 && medic.actual == 0 && medic.calculated == 0);
     ARK_CHECK(a.healing == 1000 && model.rows.at("B").healing == 0);
     ARK_CHECK(a.actual == 230 && a.calculated == 292 && a.elemental_buildup == 999);
     ARK_CHECK(a.types[0].actual == 110 && a.types[0].calculated == 132);
@@ -339,13 +348,19 @@ void test_repeat_export() {
     const auto dir = "csv-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     ARK_CHECK(fs::create_directory(dir));
     BattleStats stats{};
-    const auto first = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
+    auto& medic = stats.rows["char_120_hibisc"];
+    medic.id = "char_120_hibisc";
+    medic.healing = 175;
+    const auto first = ark::damage_meter::write_csv_report(dir.c_str(), stats, {&medic}, {});
     ARK_CHECK(first.has_value());
     {
         std::ifstream report(*first);
         std::string header;
         std::getline(report, header);
-        ARK_CHECK(header == "\xEF\xBB\xBF" "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds)");
+        std::string row;
+        std::getline(report, row);
+        ARK_CHECK(row.ends_with(",175.0000"));
+        ARK_CHECK(header == "\xEF\xBB\xBF" "Operator,Operator ID,Actual HP loss,Calculated damage,Actual DPS,Calculated DPS,Actual share,Calculated share,Elemental buildup,Game time (seconds),Effective healing");
     }
     std::ofstream{*first} << "existing";
     const auto second = ark::damage_meter::write_csv_report(dir.c_str(), stats, {}, {});
