@@ -1,3 +1,4 @@
+import {minimumSlotCount, storedSlotLimit} from "./capacity"
 import {familyParents,mainStories,stageSequence} from "./stageSequence"
 import {categories} from "./i18n"
 import {expired, json} from "./api"
@@ -73,7 +74,7 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
 }
 
 function slotList(value:unknown):value is Slots {
-  return Array.isArray(value) && value.length >= 5 && value.length <= 256 && value.every(slot =>
+  return Array.isArray(value) && value.length >= minimumSlotCount && value.length <= storedSlotLimit && value.every(slot =>
     slot === null || (typeof slot?.stage === "string" && typeof slot.label === "string" &&
       Array.isArray(slot.members) && slot.members.every((m:unknown) => isRecord(m) && typeof m.id === "string")))
 }

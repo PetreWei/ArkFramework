@@ -29,7 +29,6 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
             res.set_content(provider->history(offset, stage), "application/json; charset=utf-8");
         } catch (...) { res.status = 500; }
     });
-    server.Get("/api/v1/training", query(&StageProvider::training));
     server.Get("/api/v1/battle", query(&StageProvider::status));
     auto write = [provider, &origin](std::string (StageProvider::*save)(const std::string&)) {
         return [provider, save, origin](const httplib::Request& req, httplib::Response& res) {

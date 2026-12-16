@@ -26,7 +26,6 @@ public:
     std::string metadata() override { return read(Query::Metadata); }
     std::string slots() override { return read(Query::Slots); }
     std::string saveSquad(const std::string& input) override { return read(Query::Save, input); }
-    std::string training() override { return read(Query::Training); }
     std::string history(unsigned offset, const std::string& input) override { return read(Query::History, input, offset); }
     std::string status() override { return read(Query::Status); }
     std::string edit(const std::string& input) override { return read(Query::Edit, input); }

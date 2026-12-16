@@ -45,6 +45,15 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 set(ARK_BROWSER_TEST_DATA "" CACHE PATH "Optional indexed data for isolated browser fixtures")
+option(ARK_INTEGRATION "Require local provider and browser tests" OFF)
+if(ARK_INTEGRATION)
+  if(NOT Python3_Interpreter_FOUND OR NOT EXISTS "${ARK_TEST_COMPANION}" OR
+     NOT EXISTS "${ARK_BROWSER_TEST_DATA}/resource-index.tsv" OR
+     NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
+    message(FATAL_ERROR "Missing integration prerequisites. See README.md for the provider, data and Python setup.")
+  endif()
+  add_test(NAME squad_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/squad_contract.py")
+endif()
 if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
   foreach(fixture connection retry settings capacity tactics)
     add_test(NAME browser_${fixture} COMMAND "${ARK_NODE_EXECUTABLE}"

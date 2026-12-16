@@ -1,4 +1,4 @@
-import {maxSquadMembers} from "./capacity"
+import {maxSquadMembers, squadLimit, storedSlotLimit} from "./capacity"
 import type {RecordEntry} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
@@ -73,7 +73,6 @@ export function removeMember(i:number) {
   edited();
   roster();
 }
-export const squadLimit=26
 export function defaultSquadName(i:number){
   return i<squadLimit ? String.fromCharCode(65+i) : String(i+1)
 }
@@ -193,7 +192,7 @@ export async function newSlot() {
   return true
 }
 async function writeSlot(index:number, next:Preset|null) {
-  if (squad.savingSlot || index<0 || index>=256) return false
+  if (squad.savingSlot || index<0 || index>=storedSlotLimit) return false
   if(index>=squadLimit && !squad.presets[index]){
     flash(t("编队已达上限","Squad limit reached"))
     return false

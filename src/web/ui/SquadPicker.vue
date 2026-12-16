@@ -2,7 +2,8 @@
 import {computed,nextTick,ref} from "vue"
 import {roster as r,t} from "./roster"
 
-import {defaultSquadName,squadLimit} from "./squads"
+import {defaultSquadName} from "./squads"
+import {squadLimit} from "./capacity"
 const {manage=false}=defineProps<{manage?:boolean}>()
 const menuId=computed(()=>manage?"manageChoices":"squadChoices")
 const trigger=ref<HTMLButtonElement>()

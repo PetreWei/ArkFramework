@@ -97,7 +97,7 @@ cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmak
 
 Migration checks for conflicts, preserves sources and verifies hashes. See the [release guide](../README.md#migration). Stop older services manually when switching directories or upgrading from versions lacking service handoff. Compatible same-directory upgrades can prompt to switch.
 
-Companion builds since 8.5 import five legacy squad files into `workspace.db` once. Export newer squads before reverting to 8.3 or 8.4. Those versions read only legacy JSON. See [storage and rollback](architecture.md).
+Back up `workspace.db` with the workbench closed before updating the companion. On first access the updated companion upgrades schema 1 to schema 2. Older providers cannot open schema 2. To downgrade, restore the matching database backup and provider together. A fresh database imports the five legacy Web squad files once. Browser drafts remain separate in `config/web-draft.json`. See [storage and rollback](architecture.md).
 
 ## Sessions and drafts
 
@@ -175,7 +175,7 @@ The Web component contains the EXE and licenses.
 
 - Each service binds to a random loopback port. The browser reads the session token from the URL fragment. Requests use bearer authorization under `/api/v1`. Never share a session URL.
 - `GET events` uses streaming fetch. `POST stop` shuts down the service.
-- `GET catalog` supplies training and filters. `GET labels/{locale}` serves dictionaries. `GET squads` and `POST squads` manage slots. `GET battle` reads state. State changes require same-origin JSON. Legacy training and saveSlot support remains for compatible providers. Wait for a new instance ID after reload.
+- `GET catalog` supplies training and filters. `GET labels/{locale}` serves dictionaries. `GET squads` and `POST squads` manage slots. `GET battle` reads state. State changes require same-origin JSON. Clients that used the retired training route should read catalog and squads separately. Send slot edits only to POST squads. Wait for a new instance ID after reload.
 - Place an independently built `ArkWorkspace.dll` beside the executable to enable the companion. The loader uses the executable directory exclusively. Reads can be concurrent. Validate writes inside the provider. Restart the host after replacing the DLL.
 - HTTP uses [cpp-httplib v0.70.0](https://github.com/yhirose/cpp-httplib/tree/1f59c57662156cc07bd7638b68534d90b430dff1) under the bundled MIT license.
 

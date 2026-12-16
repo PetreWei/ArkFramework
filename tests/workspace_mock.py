@@ -168,11 +168,11 @@ def check(exe, root):
         winner, = [r for r in results if isinstance(r, list)]
         loser, = [r for r in results if isinstance(r, dict)]
         assert loser == {"error": "slot-conflict", "slots": winner}
-        assert call("training")["slots"] == winner
+        call("training", expect=404)
         assert call("squads") == winner and winner[1] == squad
         assert json.loads(old.read_text()) == squad
         assert not (root / "config/web-squad-1.json").exists()
-        assert call("battle", dict(action="saveSlot", slot=1, expected=None, squad=squad))["error"] == "slot-conflict"
+        call("battle", dict(action="saveSlot", slot=1, expected=None, squad=squad), expect=400)
         expanded = dict(squad,name="Team 6",notes="1-7",tags="test",favorite=True)
         saved = call("squads", dict(slot=6,expected=None,squad=expanded))
         assert saved == winner+[expanded] == call("squads")
@@ -198,7 +198,7 @@ def check(exe, root):
         assert seen == []
         with sqlite3.connect(database) as con:
             assert con.execute("pragma integrity_check").fetchone() == ("ok",)
-            assert con.execute("pragma user_version").fetchone() == (1,)
+            assert con.execute("pragma user_version").fetchone() == (2,)
             con.execute("update squads set body='broken' where slot=1")
         con.close()
         assert save("C")["error"] == "slot-corrupt"
@@ -231,7 +231,7 @@ def check(exe, root):
         if "--soak" in sys.argv:
             from web_host import usage
             samples = [usage(proc)[0]]
-            timings = {"battle": [], "training": []}
+            timings = {"battle": [], "squads": []}
             started = time.monotonic()
             for batch in range(10):
                 for i in range(100):
@@ -240,14 +240,14 @@ def check(exe, root):
                     timings["battle"].append((time.perf_counter() - before) * 1000)
                     if i % 20 == 0:
                         before = time.perf_counter()
-                        assert call("training")["slots"][0] is None
-                        timings["training"].append((time.perf_counter() - before) * 1000)
+                        assert call("squads")[0] is None
+                        timings["squads"].append((time.perf_counter() - before) * 1000)
                 samples.append(usage(proc)[0])
             from statistics import median, quantiles
             for key, times in timings.items():
                 print(key, "p50 %.2f ms, p95 %.2f ms, max %.2f ms" %
                       (median(times), quantiles(times, n=100, method="inclusive")[94], max(times)))
-            print("1000 polls, 50 training reads, %.2f seconds, working set MiB" %
+            print("1000 polls, 50 squad reads, %.2f seconds, working set MiB" %
                   (time.monotonic()-started), [round(n, 2) for n in samples])
         assert not list(root.rglob("*.lock"))
         # Reopening a new service must not import old files again.
@@ -260,7 +260,37 @@ def check(exe, root):
         assert url.hostname == "127.0.0.1" and len(url.fragment) == 64
         assert call("squads")[1] is None  # The deleted slot stays deleted.
         assert call("catalog") == catalog
+        # Exercise both v1 layouts. Malformed upgrades must roll back all DDL.
         with sqlite3.connect(database) as con:
+            con.execute("pragma user_version=1")
+            con.execute("create table extra_squads(slot integer primary key, body text not null)")
+            con.execute("insert into extra_squads values(257, 'invalid')")
+        con.close()
+        call("squads", expect=500)
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (1,)
+            assert con.execute("select slot from extra_squads").fetchall() == [(257,)]
+            assert not con.execute("select name from sqlite_master where name='squads_v1'").fetchall()
+            con.execute("delete from extra_squads")
+            con.execute("insert into extra_squads values(256, ?)", (json.dumps(expanded),))
+        con.close()
+        migrated = call("squads")
+        assert len(migrated) == 256 and migrated[255] == expanded and migrated[3] == trusted
+        call("squads", dict(slot=27, expected=None, squad=empty), expect=400)
+        assert call("squads", dict(slot=26, expected=None, squad=empty))[25] == empty
+        assert call("squads", dict(slot=256, expected=expanded, squad=squad))[255] == squad
+        assert len(call("squads", dict(slot=256, expected=squad, squad=None))) == 26
+        call("squads", dict(slot=27, expected=None, squad=empty), expect=400)
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (2,)
+            assert not con.execute("select name from sqlite_master where name='extra_squads'").fetchall()
+            assert con.execute("select body from squads where slot=1").fetchone() == ("broken",)
+            con.execute("delete from squads where slot>5")
+            con.execute("pragma user_version=1")
+        con.close()
+        assert call("squads")[3] == trusted
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (2,)
             con.execute("pragma user_version=99")
         con.close()
         call("squads", expect=500)

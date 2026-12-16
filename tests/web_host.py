@@ -116,7 +116,6 @@ def run(exe, root, real, offline=False):
         request("/api/v1/history", 401, {})
         request("/api/v1/history", 405, auth, "POST")
         request("/api/v1/training", 401, {})
-        request("/api/v1/training", 405, auth, "POST")
         request(battle, 401, {})
         request(battle, 401, {}, "POST")
         request(battle, 403, dict(auth, Origin="https://example.org"), "POST")
@@ -183,7 +182,7 @@ def run(exe, root, real, offline=False):
             request("/api/v1/catalog", 304, dict(auth, **{"If-None-Match":meta["ETag"]}))
             training = json.loads(body)
             if status["details"]:
-                assert read("training") == dict(training, slots=read("squads"))
+                request("/api/v1/training", 404)
                 assert len(read("squads")) == 5
                 assert isinstance(read("history"), list)
             filters = training["filters"]

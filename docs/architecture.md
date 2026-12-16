@@ -24,7 +24,7 @@ Squad writes carry both the previous and proposed document, with a 40 KiB envelo
 
 ## Boundaries
 
-The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeScript client built by Vite. Each tab owns four shallow reactive stores for the catalog, squad, session and preferences. The browser owns interaction. The optional provider implements `include/ark/workspace.h`. Routes in `src/web/provider_routes.h` expose squads, training, history and battle state. The public build can read an offline catalog without a provider.
+The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeScript client built by Vite. Each tab owns four shallow reactive stores for the catalog, squad, session and preferences. The browser owns interaction. The optional provider implements `include/ark/workspace.h`. Routes in `src/web/provider_routes.h` expose squads, history and battle state. Operator training metadata travels with the catalog. The public build can read an offline catalog without a provider.
 
 | State | Owner | Recovery |
 |---|---|---|
@@ -57,9 +57,9 @@ The legacy development migration requires an explicit local marker. With service
 
 ## Storage and analysis
 
-The companion provider loads system `winsqlite3.dll`. First access imports five legacy files and sets `application_id` and `user_version` atomically. Interrupted transactions roll back. Invalid JSON protects the affected slot against overwrite. Oversized files and I/O errors abort migration. Original files remain for downgrade.
+The companion provider loads system `winsqlite3.dll`. First access imports five legacy files and sets `application_id` and `user_version` atomically. Interrupted transactions roll back. Invalid JSON protects the affected slot against overwrite. Oversized files and I/O errors abort migration. Original files remain available. Before upgrading, copy the closed workspace database for rollback. Older providers cannot open schema 2.
 
-Slots 1–5 use `squads`. `extra_squads` supports sequential append up to 256 total with the same optimistic concurrency checks. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
+Schema 2 merges both version 1 tables into `squads` in a single transaction. The original slot numbers and raw bodies survive migration. Only A–Z can be created. Existing slots 27–256 can be edited and deleted. Deleted overflow slots cannot be reused. The API keeps a five-entry minimum for older workspaces and checks the expected value on each write. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
 
 `GET /api/v1/history` returns the newest 50 records. Append `/50` for the next page or filter with `stage` by full ID. `history-index.db` tracks filename, modification time and size. Removed files disappear on the next query. JSON is the fallback. When replacing files without changing size or modification time, stop the service and move the old index aside. Compute counts and estimates at display time.
 
@@ -69,7 +69,7 @@ Slots 1–5 use `squads`. `extra_squads` supports sequential append up to 256 to
 
 Run `cmake --preset browser`, `cmake --build --preset browser` and `ctest --preset browser`. The public offline test covers inheritance, conditional branches, caching and size limits. Use an isolated preview for browser tests. Start with 0-1, Bagpipe in slot one, a matching draft and an empty second slot. Run the tab, storage, analysis, draft, session and intel checks in `tests/web_*.browser.js`. Use fresh fixtures for startup failures and navigation. The locales test also requires the five packs from the [workbench guide](browser.md#language-packs).
 
-Keep private providers, plugins, records and personal squads out of public releases. The local `rollback/web-8.7-verified` tags identify the 1-7 baseline. Use matching source tags across both repositories. The earlier `rollback/web-8.3.0` reads legacy JSON only. Export newer slots before downgrading. Draft version 1 remains compatible with optional old mode and panel fields. Install the ABI 2 core and plugins together. The companion DLL belongs beside the EXE.
+Keep private providers, plugins, records and personal squads out of public releases. Restore a matching database backup before reverting the provider. The local `rollback/web-8.7-verified` tags identify the 1-7 baseline. Use matching source tags across both repositories. The earlier `rollback/web-8.3.0` reads legacy JSON only. Export newer slots before downgrading. Draft version 1 remains compatible with optional old mode and panel fields. Install the ABI 2 core and plugins together. The companion DLL belongs beside the EXE.
 
 
 ### Optional integration tests

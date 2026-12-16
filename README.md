@@ -42,7 +42,7 @@ docs/plugin-sdk.md      Plugin development guide
 
 ## Build
 
-Use an x64 Visual Studio 2022 Developer Command Prompt with MSVC, Windows SDK, CMake 3.22+ and Ninja. The browser build also requires Node.js 22.12+ and npm. Index generation and release checks use Python 3.9+.
+Use an x64 Developer Command Prompt for Visual Studio 2022 or Build Tools 2026 with MSVC, Windows SDK, CMake 3.22+ and Ninja. The browser build also requires Node.js 22.12+ and npm. Index generation and release checks use Python 3.9+.
 
 For daily use, build and stage the single-EXE installation without Python, Playwright, test fixtures or the standalone diagnostic executable.
 
@@ -60,6 +60,23 @@ cmake --preset core
 cmake --build --preset core
 ctest --preset core
 ```
+
+### Local integration tests
+
+The optional integration preset uses an independent local provider checkout at `plugins/local_battle`. The public browser and release presets remain independent of that checkout. Use Python 3.9+, a matching Playwright installation resolvable by Node, Chromium (or set `ARK_CHROMIUM` to its executable), a prepared `runtime/data/resource-index.tsv` and a sibling `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`.
+
+Run from the repository root. The browser fixtures use disposable workspaces and a mock service.
+
+```sh
+cmake -S plugins/local_battle --preset release
+cmake --build plugins/local_battle/out/msvc -j 4
+ctest --test-dir plugins/local_battle/out/msvc --output-on-failure
+cmake --preset integration
+cmake --build --preset integration
+ctest --preset integration
+```
+
+Override `ARK_TEST_COMPANION` and `ARK_BROWSER_TEST_DATA` at configure time for non-default output locations. Use a separate build directory for public packaging.
 
 For a minimal native build, use a separate directory so the test presets keep their defaults.
 

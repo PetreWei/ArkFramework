@@ -23,7 +23,7 @@ using namespace ark::loader;
 namespace fs = std::filesystem;
 
 struct Session {
-    bool legacy_loader = false;
+    bool diagnostic_loader = false;
     bool game = false;
 };
 
@@ -41,16 +41,16 @@ Session current_session() {
     }
     do {
         const bool game = !_wcsicmp(entry.szExeFile, kGameImageName);
-        const bool legacy = !_wcsicmp(entry.szExeFile, L"ArkFrameworkLoader.exe");
-        if (!game && !legacy) {
+        const bool diagnostic = !_wcsicmp(entry.szExeFile, L"ArkFrameworkLoader.exe");
+        if (!game && !diagnostic) {
             continue;
         }
         DWORD id = 0;
         if (!ProcessIdToSessionId(entry.th32ProcessID, &id) || id != desktop) {
             continue;
         }
-        if (legacy) {
-            session.legacy_loader = true;
+        if (diagnostic) {
+            session.diagnostic_loader = true;
             continue;
         }
         session.game = true;
@@ -101,7 +101,6 @@ constexpr wchar_t managedArgs[] = L"--loader --managed";
 // Reuse the native loader entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
-    if (root != runtime_directory()) return {};
     return [root, retryAt = ULONGLONG{}, failed = false](ark::web::CompanionAction action) mutable {
         try {
             ark::runtime::Channel channel(root, false);
@@ -119,9 +118,11 @@ ark::web::Launcher native_launcher(const fs::path& root) {
                 }
             }
             if (!ark::runtime::inspect_files(root).missing.empty()) return State::Missing;
+            const auto session = current_session();
+            if (session.diagnostic_loader) return State::Running;
             if (action == ark::web::CompanionAction::Inspect) {
                 if (failed) return State::Failed;
-                return current_session().game ? State::GameOpen : State::Ready;
+                return session.game ? State::GameOpen : State::Ready;
             }
             if (running_framework_pid()) {
                 notice(ark::ui::alreadyLoaded(), 0);
@@ -155,7 +156,7 @@ int run(bool check, bool managed) {
     if (session.game && running_framework_pid()) {
         return notice(ark::ui::coreRunning(), 0);
     }
-    if (session.legacy_loader) {
+    if (session.diagnostic_loader) {
         return notice(ark::ui::loaderRunning(), 0);
     }
 

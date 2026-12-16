@@ -27,6 +27,16 @@
       "binaryDir": "${sourceDir}/build/msvc-browser"
     },
     {
+      "name": "integration",
+      "inherits": "browser",
+      "binaryDir": "${sourceDir}/build/msvc-integration",
+      "cacheVariables": {
+        "ARK_INTEGRATION": "ON",
+        "ARK_TEST_COMPANION": "${sourceDir}/plugins/local_battle/out/msvc/web/ArkWorkspace.dll",
+        "ARK_BROWSER_TEST_DATA": "${sourceDir}/runtime/data"
+      }
+    },
+    {
       "name": "core",
       "inherits": "web",
       "binaryDir": "${sourceDir}/build/core",
@@ -58,6 +68,11 @@
       "jobs": 4
     },
     {
+      "name": "integration",
+      "configurePreset": "integration",
+      "jobs": 4
+    },
+    {
       "name": "core",
       "configurePreset": "core",
       "jobs": 4
@@ -85,6 +100,12 @@
       "execution": {
         "noTestsAction": "error"
       }
+    },
+    {
+      "name": "integration",
+      "configurePreset": "integration",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
     },
     {
       "name": "core",
