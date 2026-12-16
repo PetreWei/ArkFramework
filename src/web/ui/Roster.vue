@@ -73,8 +73,8 @@ const pageCount = computed(()=>Math.ceil(matches.value.length/pageSize))
 watch(()=>[f.query,f.stars,f.role,f.branch,f.position,f.factions],()=>{f.page=0})
 watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
 const searchHint=computed(()=>t("搜索 {n} 名干员",matches.value.length===1?"Search {n} operator":"Search {n} operators").replace("{n}",String(matches.value.length)))
-const squadHelp=computed(()=>t("点击 + 或 − 添加或移除干员，拖动调整顺序。","Use + or − to add or remove operators. Drag to reorder."))
-const operatorHelp=computed(()=>t("点击 + 或 − 添加或移除干员，或在两个面板之间拖动。","Use + or − to add or remove operators, or drag between panels."))
+const squadHelp=computed(()=>t("点击 + 添加，双击干员或点击 − 移除。拖动调整顺序。","Click + to add. Double-click a member or click − to remove. Drag to reorder."))
+const operatorHelp=computed(()=>t("双击干员或点击 + 添加，点击 − 移除。也可在两个面板之间拖动。","Double-click an operator or click + to add. Click − to remove. You can also drag between panels."))
 const visited=ref(false)
 watch(()=>expanded,value=>{
   if(value)visited.value=true
@@ -171,6 +171,7 @@ function readFile() {
       <div v-for="(_,i) in 12" :key="r.team[i] || i" class="slot" :style="{'--rank':rarityColors.get(r.team[i] || drag)}" :class="{filled:r.team[i],over:over===i || empty===i,editing:empty<0 && r.team[i]===r.member?.id && !!r.member}"
         :title="r.team[i]?nameOf(r.team[i]):undefined" role="button" tabindex="0" :aria-label="(i+1)+' '+(r.team[i]?nameOf(r.team[i]):t('空位','Empty'))"
         :aria-pressed="empty>=0 ? empty===i : !!r.team[i] && r.team[i]===r.member?.id" :draggable="!!r.team[i]" @click="selectPosition(i)"
+        @dblclick.prevent="r.team[i] && r.removeMember(i)"
         @keydown.enter.self.prevent="selectPosition(i)" @keydown.space.self.prevent="selectPosition(i)"
         @dragstart="start($event,r.team[i],true)" @dragend="end"
         @dragover.prevent="drag && (over=i)" @dragleave="over=-1" @drop.prevent="drop(i)">
@@ -178,7 +179,7 @@ function readFile() {
           <img data-bust v-portrait="r.team[i]" draggable="false" alt="">
           <ClassBadge :category="categories.get(r.team[i]) || ''"/>
           <SkillBadge :id="r.team[i]"/>
-          <button class="changeMember" :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)">−</button>
+          <button class="changeMember" :aria-label="t('移除 ','Remove ')+nameOf(r.team[i])" @click.stop="r.removeMember(i)" @dblclick.stop>−</button>
         </template>
         <span v-else class="changeMember" aria-hidden="true">+</span>
       </div>
@@ -247,12 +248,13 @@ function readFile() {
   <div class="cards" id="cards" ref="cards">
     <div v-for="o in matches.slice(f.page*pageSize,(f.page+1)*pageSize)" :key="o.id" class="card"
       :class="{on:r.team.includes(o.id)}" role="group" :style="{'--rank':rank[o.rarity]}"
-      :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="r.team.includes(o.id) && selectPosition(r.team.indexOf(o.id))">
+      :aria-label="o.name" :data-rarity="o.rarity" :data-id="o.id" :title="[o.name,'R'+o.rarity,r.classes[o.category],r.training[o.id]?.branch,o.code,o.id].filter(Boolean).join(' · ')" draggable="true" @dragstart="start($event,o.id)" @dragend="end" @click="r.team.includes(o.id) && selectPosition(r.team.indexOf(o.id))"
+      @dblclick.prevent="add(o.id)">
       <div class="photo">
         <img v-portrait="o.id" draggable="false" alt="">
         <ClassBadge :category="o.category"/>
         <button class="changeMember" :aria-label="(r.team.includes(o.id)?t('移除 ','Remove '):t('添加 ','Add '))+o.name"
-          @click.stop="toggleMember(o.id)">{{ r.team.includes(o.id)?'−':'+' }}</button>
+          @click.stop="$event.detail < 2 && toggleMember(o.id)" @dblclick.stop>{{ r.team.includes(o.id)?'−':'+' }}</button>
       </div>
       <span class="operatorName">{{ o.name }}</span>
     </div>
