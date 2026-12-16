@@ -50,7 +50,25 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  const checkNames=async(zone,code)=>{
+    await el('[data-zone="'+zone+'"]').click()
+    for(const width of [1366,768,375]){
+      await page.setViewportSize({width,height:768})
+      const names=await el("#matches [data-stage]").evaluateAll((buttons,code)=>buttons
+        .filter(b=>b.querySelector("b").textContent===code).map(b=>{
+          const name=b.querySelector(".stageName")
+          if(!name || name.textContent!==b.title || getComputedStyle(name).display!=="inline" ||
+            b.scrollWidth>b.clientWidth+1 || b.scrollHeight>b.clientHeight+1)throw Error(b.innerText)
+          return name.textContent
+        }),code)
+      check(new Set(names).size>1,"Distinct names for "+code)
+    }
+    await page.setViewportSize({width:1366,height:768})
+  }
+  await mode("SANDBOX")
+  await checkNames("sandbox_1","RA-NO")
   await mode("ROGUELIKE")
+  await checkNames("rogue_1","ISW-NO")
   await el('[data-zone="rogue_4"]').click()
   check((await filters.allTextContents()).join()==="Normal,Challenge","I.S. filter labels")
   await el('[data-difficulty="challenge"]').click()

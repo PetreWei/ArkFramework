@@ -25,6 +25,7 @@ function representatives(stages:Stage[]){
   }
   return [...entries.values()]
 }
+const inlineName=(s:Stage)=>s.category==="ROGUELIKE" || s.category==="SANDBOX"
 const stageLabel=(s:Stage)=>code(s)===s.name ? s.name : [code(s),s.name].filter(Boolean).join(" ")
 const stageHelp=computed(()=>t("点击关卡编号切换关卡，按 Alt + ↑ / ↓ 跨章节切换。","Use the stage menu to switch within a chapter. Alt + ↑ / ↓ moves across chapters."))
 const terminalHelp=computed(()=>t("选择模式或章节会打开最后一关。按 Ctrl + K 搜索所有关卡。","Choose a mode or chapter to open its last stage. Press Ctrl + K to search all stages."))
@@ -186,10 +187,12 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
           <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
             <div class="result" v-for="s in visible" :key="s.id">
               <button :data-stage="s.id" :title="s.name" :aria-label="stageLabel(s)+' '+s.difficulty" :aria-current="s.id===view.current.id" @click="choose(s.id)">
-                <b>{{ code(s) }}</b><small v-if="difficultyKey(s)!=='normal' || s.category==='BOSS_RUSH' || (s.category==='ROGUELIKE' && s.difficulty!==t('普通','Normal'))">{{ s.difficulty }}</small>
-                <span v-if="!f.zone || f.keywords">{{ code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
+                <b>{{ code(s) }}</b>
+                <span class="stageName" v-if="inlineName(s) && s.name && s.name!==code(s) && s.name!=='—'">{{ s.name }}</span>
+                <small v-if="difficultyKey(s)!=='normal' || s.category==='BOSS_RUSH' || (s.category==='ROGUELIKE' && s.difficulty!==t('普通','Normal'))">{{ s.difficulty }}</small>
+                <span class="stagePath" v-if="!f.zone || f.keywords">{{ inlineName(s) || code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
               </button>
-              <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
+              <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+stageLabel(s)" @click="mark(s.id)">
                 <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" :fill="marked.has(s.id)?'currentColor':'none'"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
               </button>
             </div>
@@ -256,7 +259,8 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .result{display:flex;border-bottom:1px solid var(--line)}
 .result button+button{width:38px;flex:none}
 .result b{color:var(--mint)}
-.result span{display:block;margin-top:3px}
+.stageName{margin-inline-start:6px}
+.stagePath{display:block;margin-top:3px}
 .result button:first-child{min-width:0;padding-inline:8px}
 .result small{margin-left:6px}
 @media(max-width:960px){.quickStage{padding-inline:5px;font-size:13px}}
