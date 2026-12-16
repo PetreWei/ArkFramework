@@ -20,7 +20,6 @@ function terminalModes(){
   return modes
 }
 function terminalEntry(s:Stage,classes:Map<string,string>):Stage{
-  if(s.id==="act17d7_01")return {...s,category:"OTHER",zone:"APRIL",area:t("四月辑录","APRIL COMPILE")}
   if(s.category==="STORY"){
     const role=classes.get(s.operator??"") || classes.get(s.presetRoster?.[0]??"") || ""
     const suffix=roles[role]?t(...roles[role]):t("其他","Other")

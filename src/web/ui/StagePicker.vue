@@ -44,7 +44,6 @@ const areas=computed(()=>{
   }
   const entries=[...zones]
   if(f.category==="ARCHIVES")entries.sort(([a],[b])=>archiveOrder.indexOf(a)-archiveOrder.indexOf(b))
-  if(f.category==="OTHER")entries.sort(([a],[b])=>Number(b==="APRIL")-Number(a==="APRIL"))
   return entries
 })
 const visited=ref(expanded),limit=ref(80)

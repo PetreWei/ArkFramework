@@ -45,7 +45,9 @@ def generate(data):
             order = min((activities[k]["startTime"] for k in linked if k in activities), default=10**12)
             kind = archive.get("type") or activities.get(event, {}).get("displayType")
             mode = activities.get(event, {}).get("type")
-            if mode in SPECIAL:
+            if event == "act17d7":
+                category = "APRIL"
+            elif mode in SPECIAL:
                 category = SPECIAL[mode]
             elif kind == "MINISTORY":
                 category = "VIGNETTE"
@@ -72,6 +74,9 @@ def generate(data):
     for (category, _, _), keys in sorted(groups.items()):
         lines.append(f'  ["{category}","{" ".join(keys)}"],')
     lines.append("]")
+    story_ids = sorted(k for k, s in stages.items()
+                       if s["stageType"] in ("MAIN", "SUB") and s.get("isStoryOnly"))
+    lines.append(f'export const mainStories = new Set("{" ".join(story_ids)}".split(" "))')
     output = Path(__file__).resolve().parents[1] / "src/web/ui/stageSequence.ts"
     output.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
 

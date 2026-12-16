@@ -28,6 +28,11 @@ def sources(root):
     for r in table("handbook_info")["handbookStageData"].values():
         yield "STORY", "memory", "", r
     events = table("activity")
+    for r in (events.get("actFunData") or {}).get("stages", {}).values():
+        if r.get("levelId") and not r.get("isStoryOnly"):
+            event = r["stageId"].split("_")[0]
+            year = str(2019 + int(event[3:-3]))
+            yield "APRIL", "april_" + year, year, dict(r, isPredefined=True)
     design = events["activity"].get("TYPE_ACT42D0", {}).get("act42d0", {})
     for group in ("stageInfoData", "challengeInfoData"):
         for r in design.get(group, {}).values():

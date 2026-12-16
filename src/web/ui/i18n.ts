@@ -55,6 +55,7 @@ export const categories: Record<string,[string,string]> = {
   MUSEUM: ["视相博物馆", "Visual Museum"],
   STORY: ["悖论模拟", "Paradox Simulation"],
   TRAINING: ["训练场", "Training Grounds"],
+  APRIL: ["四月辑录", "April Compile"],
   MULTI: ["多维合作", "Multivariate Cooperation"],
   LOCK: ["联锁竞赛", "Interlocking Competition"],
   DESIGN: ["纷争演绎", "Design of Strife"],

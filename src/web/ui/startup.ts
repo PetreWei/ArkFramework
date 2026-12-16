@@ -1,4 +1,4 @@
-import {stageSequence} from "./stageSequence"
+import {mainStories,stageSequence} from "./stageSequence"
 import {categories} from "./i18n"
 import {expired, json} from "./api"
 import {catalog, squad} from "./stores"
@@ -112,6 +112,10 @@ export function orderOperations(stages:Stage[]) {
     const entry=ranks.get(stage.id)
     const fallback=stage.category==="SUB" ? "MAIN" : stage.category
     stage.category=entry?.category ?? (groups.includes(fallback) ? fallback : fallback==="GUIDE" ? fallback : "SIDE")
+    if(stage.id==="act17d7_01"){
+      stage.zone="april_2021"
+      stage.area="2021"
+    }
     stage.order=operationOrder(stage.category,entry?.order)
     const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
     const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
@@ -180,6 +184,8 @@ export async function restoreEditor(info:WorkspaceInfo) {
   }
   orderOperations(catalog.stages)
   appendPreviews(catalog.stages,previews)
+  // Older provider snapshots may include cutscenes even when the resource index omits them.
+  catalog.stages=catalog.stages.filter(s=>!mainStories.has(s.id))
   if(isRecord(presets)){
     for(const [id,rows] of Object.entries(presets)){
       if(Array.isArray(rows) && rows.length && rows.length<=100 && rows.every(presetMember))
