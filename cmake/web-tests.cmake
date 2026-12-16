@@ -46,7 +46,7 @@ endif()
 
 set(ARK_BROWSER_TEST_DATA "" CACHE PATH "Optional indexed data for isolated browser fixtures")
 if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
-  foreach(fixture retry settings capacity tactics)
+  foreach(fixture connection retry settings capacity tactics)
     add_test(NAME browser_${fixture} COMMAND "${ARK_NODE_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/browser_fixture.cjs"
       "${companion_host}" "${ARK_BROWSER_TEST_DATA}" "${fixture}")

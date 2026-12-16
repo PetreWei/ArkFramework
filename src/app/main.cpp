@@ -1,4 +1,5 @@
 #include "../native_ui.h"
+#include "../launcher_status.h"
 #include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -109,15 +110,27 @@ bool open_browser(const std::string& url) {
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
     if (root != runtime_directory()) return {};
-    return [root, retryAt = ULONGLONG{}, failed = false](bool start) mutable {
+    return [root, retryAt = ULONGLONG{}, failed = false](ark::web::CompanionAction action) mutable {
         try {
             ark::runtime::Channel channel(root, false);
             if (channel.fresh()) return State::Connected;
             ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
             if (existing.valid() || GetLastError() == ERROR_ACCESS_DENIED ||
-                GetTickCount64() < retryAt) return State::Running;
+                GetTickCount64() < retryAt) {
+                using ark::launcher::Phase;
+                switch (ark::launcher::read(root).phase) {
+                case Phase::Waiting: return State::Waiting;
+                case Phase::RestartRequired: return State::RestartRequired;
+                case Phase::Loading: return State::Loading;
+                case Phase::Failed: return State::SessionFailed;
+                default: return State::Running;
+                }
+            }
             if (!ark::runtime::inspect_files(root).missing.empty()) return State::Missing;
-            if (!start) return failed ? State::Failed : State::Ready;
+            if (action == ark::web::CompanionAction::Inspect) {
+                if (failed) return State::Failed;
+                return current_session().game ? State::GameOpen : State::Ready;
+            }
             if (running_framework_pid()) {
                 notice(ark::ui::alreadyLoaded(), 0);
                 return State::Running;

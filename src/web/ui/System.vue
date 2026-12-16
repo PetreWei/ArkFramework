@@ -6,6 +6,8 @@ import type { Bridge, Snapshot, Settings } from "./main"
 
 const {state,api} = defineProps<{state:Snapshot;api:Bridge}>()
 import {t} from "./i18n"
+import {companionLabel} from "./rules"
+const emit=defineEmits<{settings:[value:Settings|undefined]}>()
 const version = document.title.split(" · ").pop()
 const data = ref<Settings>()
 const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
@@ -23,7 +25,7 @@ async function refresh() {
   } catch {
     data.value = undefined
     error.value = t("无法读取系统状态","System unavailable")
-  } finally { reading = false }
+  } finally { reading = false; emit("settings",data.value) }
 }
 onMounted(() => { void refresh(); stopPoll = visiblePoll(refresh, () => 1500) })
 onUnmounted(() => stopPoll?.())
@@ -38,15 +40,6 @@ function download() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href),1000)
 }
-const phaseLabel = computed(() => [
-  "", t("正在启动","Starting"), t("等待游戏启动","Waiting for game"),
-  t("等待游戏重新启动","Waiting for next launch"), t("正在加载","Loading"),
-  t("已连接","Connected"), t("已停止，请检查加载器","Stopped · Check launcher"),
-][data.value?.phase ?? 0])
-const launcherLabel = computed(() => phaseLabel.value || [
-  t("仅 Web","Web only"), t("可启动","Available"), t("已启动或正在启动","Starting or running"),
-  t("核心已连接","Core online"), t("缺少运行文件","Missing files"), t("启动失败","Launch failed"),
-][data.value?.launcher ?? 0])
 const names = computed(() => [t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
 function pluginLabel(index:number) {
   const plugin = data.value!.plugins[index]
@@ -91,9 +84,7 @@ function manage(index:number, action:number) {
         <dl>
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
-          <div v-if="data"><dt>{{ t("原生加载器","Native launcher") }}</dt><dd>{{ launcherLabel }}</dd></div>
-          <div><dt>{{ t("原生核心","Native core") }}</dt><dd>{{ data?.native ? "PID "+data.native : state.connected?t("旧版已连接","Legacy connected"):t("未连接","Offline") }}</dd></div>
-          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : t("未连接","Offline") }}</dd></div>
+          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
         </dl>
         <p v-if="data?.launchFailed" class="launch-error" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
@@ -102,8 +93,8 @@ function manage(index:number, action:number) {
         </p>
         <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="data?.phase===3">{{ t("当前游戏未连接。加载器会等待下次启动。","The current game is offline. The launcher is waiting for the next launch.") }}</p>
-        <p v-if="data && !data.phase && !state.connected && !data.native && [1,5].includes(data.launcher)">
-          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启动原生加载器」。", "Right-click the ArkFramework tray icon and choose Start native launcher.") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
+        <p v-if="data && !data.phase && !state.connected && !data.native && [1,5,6].includes(data.launcher)">
+          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启用游戏连接…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}

@@ -131,9 +131,30 @@ export function canReturn(status:RuntimeSnapshot|null) {
   return phase === "queued" || (!!status?.owned && (phase === "starting" || phase === "active"));
 }
 
-export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null) {
+export function companionLabel(data?:{launcher:number; native:number; phase:number}) {
+  if(!data)return t("未连接","Offline")
+  if(data.native)return t("核心已连接","Core online")
+  // LauncherState values are also used by older hosts. Prefer live session phases.
+  const phase = [0,2,7,8,9,3,5][data.phase]
+  switch(phase || data.launcher) {
+    case 0: return t("仅 Web","Web only")
+    case 1: return t("游戏未启动","Game closed")
+    case 2: return t("连接中","Connecting")
+    case 3: return t("核心已连接","Core online")
+    case 4: return t("缺少运行文件","Missing files")
+    case 10:
+    case 5: return t("游戏连接失败","Connection failed")
+    case 6: return t("游戏运行中，未连接","Game running · Offline")
+    case 7: return t("等待游戏启动","Waiting for game")
+    case 8: return t("等待游戏重新启动","Waiting for next launch")
+    case 9: return t("正在加载","Loading")
+    default: return t("未连接","Offline")
+  }
+}
+
+export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null, data?:Parameters<typeof companionLabel>[0]) {
   if(status?.suspended)return t("游戏已最小化", "Minimized")
-  if(!status?.connected)return t("等待插件连接", "Connecting to plugin")
+  if(!status?.connected)return companionLabel(data)
   return ""
 }
 

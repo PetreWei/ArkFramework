@@ -52,6 +52,18 @@ for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "sta
 }
 
 async function test() {
+  const initialLocale = run("preferences.locale");
+  run("preferences.locale='en'");
+  for (const [launcher, phase, native, expected] of [
+    [1,0,0,"Game closed"], [6,0,0,"Game running · Offline"],
+    [2,2,0,"Waiting for game"], [2,3,0,"Waiting for next launch"],
+    [2,4,0,"Loading"], [2,6,0,"Connection failed"], [10,0,0,"Connection failed"], [1,2,123,"Core online"],
+  ]) {
+    assert.equal(run(`connectionNotice({connected:false},{launcher:${launcher},phase:${phase},native:${native}})`), expected);
+  }
+  assert.equal(run("connectionNotice({connected:true,suspended:true})"), "Minimized");
+  assert.equal(run("connectionNotice({connected:true})"), "");
+  context.preferences.locale = initialLocale;
   run(`
     current = {code:"0-2", zone:"a", category:"MAIN", id:"stage"};
     stages = ["0-10", "0-1"].map(code => ({...current, code}));

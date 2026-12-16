@@ -26,18 +26,18 @@ inline constexpr Label open{{
     L"작업대 열기"
 }};
 inline constexpr Label connected{{
-    L"原生核心已连接",
-    L"原生核心已連線",
-    L"Native core connected",
-    L"コア接続済み",
-    L"코어 연결됨"
+    L"游戏已连接",
+    L"遊戲已連線",
+    L"Game connected",
+    L"ゲーム接続済み",
+    L"게임 연결됨"
 }};
 inline constexpr Label running{{
-    L"原生加载器运行中",
-    L"原生載入器執行中",
-    L"Native launcher running",
-    L"ランチャー実行中",
-    L"런처 실행 중"
+    L"正在连接游戏",
+    L"正在連線遊戲",
+    L"Connecting to game",
+    L"ゲームに接続中",
+    L"게임 연결 중"
 }};
 inline constexpr Label missing{{
     L"原生运行文件不完整",
@@ -47,11 +47,53 @@ inline constexpr Label missing{{
     L"런타임 파일 누락"
 }};
 inline constexpr Label launch{{
-    L"启动原生加载器…",
-    L"啟動原生載入器…",
-    L"Start native launcher…",
-    L"ネイティブランチャーを起動…",
-    L"네이티브 런처 시작…"
+    L"启用游戏连接…",
+    L"啟用遊戲連線…",
+    L"Enable game connection…",
+    L"ゲーム接続を有効にする…",
+    L"게임 연결 활성화…"
+}};
+inline constexpr Label gameOpen{{
+    L"游戏运行中，未连接",
+    L"遊戲執行中，未連線",
+    L"Game running · Offline",
+    L"ゲーム起動中・未接続",
+    L"게임 실행 중 · 미연결"
+}};
+inline constexpr Label gameClosed{{
+    L"游戏未启动",
+    L"遊戲未啟動",
+    L"Game closed",
+    L"ゲーム未起動",
+    L"게임 미실행"
+}};
+inline constexpr Label waitGame{{
+    L"等待游戏启动",
+    L"等待遊戲啟動",
+    L"Waiting for game",
+    L"ゲーム起動待ち",
+    L"게임 시작 대기 중"
+}};
+inline constexpr Label nextGame{{
+    L"等待游戏重新启动",
+    L"等待遊戲重新啟動",
+    L"Waiting for next launch",
+    L"ゲーム再起動待ち",
+    L"게임 재시작 대기 중"
+}};
+inline constexpr Label loadingGame{{
+    L"正在加载",
+    L"正在載入",
+    L"Loading",
+    L"読み込み中",
+    L"불러오는 중"
+}};
+inline constexpr Label failedConnection{{
+    L"游戏连接失败",
+    L"遊戲連線失敗",
+    L"Connection failed",
+    L"接続失敗",
+    L"연결 실패"
 }};
 inline constexpr Label restart{{
     L"重启 Web 服务",
@@ -61,11 +103,11 @@ inline constexpr Label restart{{
     L"웹 서비스 재시작"
 }};
 inline constexpr Label exitService{{
-    L"退出 Web 服务",
-    L"退出 Web 服務",
-    L"Exit web service",
-    L"Web サービスを終了",
-    L"웹 서비스 종료"
+    L"退出 ArkFramework",
+    L"退出 ArkFramework",
+    L"Quit ArkFramework",
+    L"ArkFramework を終了",
+    L"ArkFramework 종료"
 }};
 inline constexpr Label alreadyLoaded{{
     L"当前游戏已加载框架，请在 Web 工作台的系统页查看连接状态。",

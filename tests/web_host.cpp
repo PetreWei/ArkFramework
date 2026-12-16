@@ -54,9 +54,9 @@ int main(int argc, char** argv) {
         return ark::web::serve_single(argv[1], [](const std::string& url) {
             std::cout << url << std::endl;
             return true;
-        }, event.c_str(), [](bool start) {
+        }, event.c_str(), [](ark::web::CompanionAction action) {
             // No Web request or activation may dispatch a native launch.
-            if (start) return ark::web::LauncherState::Failed;
+            if (action != ark::web::CompanionAction::Inspect) return ark::web::LauncherState::Failed;
             return ark::web::LauncherState::Ready;
         }, [] { return std::getenv("ARK_TEST_ACCEPT_UPDATE") != nullptr; });
     }

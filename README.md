@@ -12,7 +12,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 Open `ArkFramework.exe` to browse stages, filter operators and prepare squads. See the [workbench guide](docs/browser.md) for the differences between the public and companion builds.
 
-Closing the tab leaves the service in the Windows tray. A full installation also offers the native launcher there. System shows connection details, plugin controls and searchable, exportable logs. Node.js and npm are build dependencies only.
+Closing the tab leaves ArkFramework in the Windows tray. The companion checks the current Windows session for the game without launching it or asking for elevation. Hover over the icon for connection status or click it to reopen the workbench. System shows connection details, plugin controls and searchable, exportable logs. Node.js and npm are build dependencies only.
 
 The workbench shares connections across tabs where supported and caches stage details. Companion builds store squad slots in Windows SQLite. Tabs navigate independently and detect conflicting draft saves. Battle commands pause while minimized and the last damage snapshot stays visible until the window returns. See [architecture](docs/architecture.md) and [migration](docs/browser.md#migration). The release includes an initial `SHA256SUMS` manifest.
 
@@ -118,11 +118,11 @@ cmake -Dsource=old/runtime -Dtarget=new/runtime -P cmake/migrate-runtime.cmake
 
 Migration preserves originals and verifies SHA-256 per file. Squads, settings and drafts go into `config`. Existing destination indexes in `data` take precedence. Logs, CSVs and trials go into `logs`, `exports` and `trial-history`. A conflicting user file stops migration without undoing previous copies. Old plugins, caches and pending commands stay behind.
 
-### Native launcher
+### Optional game connection
 
-Use the tray launcher or `ArkFramework.exe --loader`.
+Right-click the tray icon and choose **Enable game connection…**. This is an explicit local action. The browser can read connection status but cannot request elevation. The standalone diagnostic command remains `ArkFramework.exe --loader`.
 
-Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher.
+Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher. Close the status window to stop waiting for future launches. Quitting the workbench leaves this separate session and the game alone.
 
 Releases use `runtime` for plugins, logs and settings. Development builds use the output directory directly.
 

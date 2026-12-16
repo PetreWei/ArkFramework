@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include "host.h"
+#include <string>
 
 namespace ark::web {
 class Tray {
@@ -48,7 +49,32 @@ public:
     }
     bool installed() const { return installed_; }
 
+    void showState(LauncherState state) {
+        if (!icon_.hWnd) return;
+        ark::ui::load_language(ini_);
+        std::wstring tip = L"ArkFramework";
+        if (state != LauncherState::Unavailable) tip.append(L" · ").append(label(state));
+        if (tip == icon_.szTip) return;
+        wcscpy_s(icon_.szTip, tip.c_str());
+        if (installed_ && !Shell_NotifyIconW(NIM_MODIFY, &icon_)) installed_ = false;
+    }
+
 private:
+    static const wchar_t* label(LauncherState state) {
+        using namespace ark::ui;
+        switch (state) {
+        case LauncherState::Connected: return connected();
+        case LauncherState::Ready: return gameClosed();
+        case LauncherState::GameOpen: return gameOpen();
+        case LauncherState::Waiting: return waitGame();
+        case LauncherState::RestartRequired: return nextGame();
+        case LauncherState::Missing: return missing();
+        case LauncherState::Loading: return loadingGame();
+        case LauncherState::SessionFailed:
+        case LauncherState::Failed: return failedConnection();
+        default: return running();
+        }
+    }
     const Launcher& launcher_;
     std::filesystem::path ini_;
     NOTIFYICONDATAW icon_{};
@@ -78,15 +104,12 @@ private:
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
                     if (tray->launcher_) {
-                        auto state = tray->launcher_(false);
-                        if (state != LauncherState::Unavailable) {
-                            const bool enabled = state == LauncherState::Ready || state == LauncherState::Failed;
-                            auto label = state == LauncherState::Connected ? ark::ui::connected() :
-                                         state == LauncherState::Running ? ark::ui::running() :
-                                         state == LauncherState::Missing ? ark::ui::missing() :
-                                         ark::ui::launch();
-                            AppendMenuW(menu, MF_STRING | (enabled ? 0 : MF_GRAYED), StartNative, label);
-                        }
+                        const auto state = tray->launcher_(CompanionAction::Inspect);
+                        if (state != LauncherState::Unavailable)
+                            AppendMenuW(menu, MF_STRING | MF_GRAYED, Idle, label(state));
+                        if (state == LauncherState::Ready || state == LauncherState::GameOpen ||
+                            state == LauncherState::Failed)
+                            AppendMenuW(menu, MF_STRING, StartNative, ark::ui::launch());
                     }
                     AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);

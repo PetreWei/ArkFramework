@@ -146,8 +146,9 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     Data data(base);
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
-    auto inspect = [&] { return launcher ? launcher(false) : LauncherState::Unavailable; };
+    auto inspect = [&] { return launcher ? launcher(CompanionAction::Inspect) : LauncherState::Unavailable; };
     std::atomic<LauncherState> launcherState{inspect()};
+    if (tray) tray->showState(launcherState.load());
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false};
@@ -422,7 +423,9 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
             if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
-                launcherState = launcher(action == Tray::StartNative);
+                launcherState = launcher(action == Tray::StartNative ? CompanionAction::Enable :
+                    CompanionAction::Inspect);
+                if (tray) tray->showState(launcherState.load());
                 nextCheck = Clock::now() + 1s;
             }
             if (action == Tray::Exit || action == Tray::Restart) {

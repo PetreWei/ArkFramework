@@ -4,6 +4,12 @@ async page=>{
   page.setDefaultTimeout(10000)
   let mock={connected:true,suspended:true,ready:false}
   await page.route("**/api/v1/battle",route=>route.fulfill({json:mock}))
+  let launcher=1
+  await page.route("**/api/v1/system", async route=>{
+    if(route.request().method()!=="GET")return route.continue()
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),launcher,phase:0,native:0}})
+  })
   await page.reload()
   await page.locator("header #connectionNotice").waitFor()
   await page.locator("#lang").selectOption("en")
@@ -11,8 +17,8 @@ async page=>{
   const notice=page.locator("header #connectionNotice")
   const blocked=async text=>{
     await notice.filter({hasText:text}).waitFor()
-    if(await page.locator("#battle small").count() || await page.locator("#launch").isEnabled())
-      throw Error("Connection warning duplicated or launch enabled")
+    if(await page.locator("#battle > small").count() || await page.locator("#launch").isEnabled())
+      throw Error("Connection warning duplicated or launch enabled: "+await page.locator("#launch").getAttribute("title"))
   }
   await blocked(/^Minimized$/)
   for(const width of [1920,1280,1100,1024,960,710,390,320]){
@@ -20,7 +26,7 @@ async page=>{
     const inline=await notice.evaluate(el=>Math.abs(el.getBoundingClientRect().top-
       document.querySelector("#status").getBoundingClientRect().top)<2)
     if(!inline) throw Error("Minimized notice wrapped at "+width)
-    const overflow=await page.locator("header").evaluate(h=>h.scrollWidth>innerWidth ||
+    const overflow=await page.getByRole("banner").evaluate(h=>h.scrollWidth>innerWidth ||
       [...h.querySelectorAll("button,select,.connection")].some(el=>el.getBoundingClientRect().right>innerWidth))
     if(overflow) throw Error("Header overflow at "+width)
   }
@@ -30,9 +36,16 @@ async page=>{
   await notice.waitFor()
   mock={connected:false,suspended:false}
   await page.locator("#stageTab").click()
-  await blocked("Connecting to plugin")
+  await blocked("Game closed")
+  launcher=6
+  await blocked("Game running · Offline")
+  await page.locator("#systemTab").click()
+  await page.locator("#system dd").filter({hasText:"Game running · Offline"}).waitFor()
+  launcher=7
+  await notice.filter({hasText:"Waiting for game"}).waitFor()
+  await page.locator("#stageTab").click()
   mock={connected:true,instance:"fixture",ready:true,training:[]}
   await notice.waitFor({state:"detached"})
-  await page.locator('#battle small[title*="Add an operator"]').waitFor()
+  await page.locator('#battle > small[title*="Add an operator"]').waitFor()
   return "Header notices and launch guards passed"
 }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {monitor} from "./api"
-import { computed,ref,onMounted,onUnmounted } from "vue"
+import { computed,ref,watch,onMounted,onUnmounted } from "vue"
 import {page,toast} from "./pages"
 import Analysis from "./Analysis.vue"
 
 import StagePage from "./StagePage.vue"
 import System from "./System.vue"
-import type { Bridge, Snapshot } from "./main"
+import {visiblePoll} from "./polling"
+import type { Bridge, Snapshot, Settings } from "./main"
 
 const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
 import {t,languages} from "./i18n"
@@ -18,7 +19,25 @@ const size=new ResizeObserver(([entry])=>{
 })
 onMounted(()=>size.observe(header.value!))
 onUnmounted(()=>size.disconnect())
-const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state) : "")
+const companion=ref<Settings>()
+watch(()=>state.connection==="online" && state.details && !state.connected && state.mode!=="system", (active,_,cleanup)=>{
+  if(!active)return
+  let disposed=false
+  let busy=false
+  async function refresh(){
+    if(document.hidden || busy)return
+    busy=true
+    try {
+      const settings=await api.read()
+      if(!disposed)companion.value=settings
+    } catch { if(!disposed)companion.value=undefined }
+    finally { busy=false }
+  }
+  void refresh()
+  const stop=visiblePoll(refresh,()=>2000)
+  cleanup(()=>{disposed=true;stop()})
+},{immediate:true})
+const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state,companion.value) : "")
 const tabs = computed(() => [
   ["stage",t("作战","Operation")],
   ...(state.details ? [["live",t("实时","Live")], ["history",t("记录","History")]] : []),
@@ -73,7 +92,7 @@ const status = computed(() => ({
         ? t("无法读取本地草稿，已暂停自动保存。","Cannot read the local draft. Autosave paused.")
         : t("草稿未写入磁盘，请先备份编队。","Draft not saved to disk. Back up your squad.") }}
   </div>
-  <System v-if="state.mode==='system'" :state="state" :api="api" />
+  <System @settings="companion=$event" v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
       <StagePage v-if="page.view" :view="page.view"/>
