@@ -39,6 +39,7 @@ export const categories: Record<string,[string,string]> = {
   MAIN: ["主题曲", "Main Theme"],
   INTERMEZZI: ["插曲", "Intermezzi"],
   SIDE: ["别传", "Side Stories"],
+  VIGNETTE: ["故事集", "Vignettes"],
   DAILY: ["资源收集", "Supplies"],
   CAMPAIGN: ["剿灭作战", "Annihilation"],
   CLIMB_TOWER: ["保全派驻", "Stationary Security Service"],

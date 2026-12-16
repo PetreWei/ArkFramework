@@ -130,18 +130,20 @@ export function appendPreviews(stages:Stage[], input:unknown) {
        typeof row.category!=="string" || !Object.hasOwn(categories,row.category) ||
        typeof row.zone!=="string" || typeof row.area!=="string" || typeof row.code!=="string" ||
        typeof row.name!=="string" || typeof row.preview!=="string" || !["level","map","record"].includes(row.preview))continue
+    // Older preview indexes put Operational Intelligence in Side Stories.
+    const firstVignette=row.id.startsWith("act4d0_")
+    const category=firstVignette ? "VIGNETTE" : row.category
     const parent=typeof row.parent==="string" ? known.get(row.parent) : undefined
-    if(row.parent && (!parent || parent.category!==row.category))continue
-    // Historical missions share the rerun chapter. SW-EV predates act5d0.
+    if(row.parent && (!parent || parent.category!==category))continue
+    // Historical missions share the rerun chapter.
     const event=row.id.startsWith("act21side_") ? known.get("act21side_01") : undefined
-    const before=row.id.startsWith("act4d0_") ? known.get("act5d0_01")?.order : undefined
     const family=typeof row.family==="string" ? row.family : row.id
-    const key=JSON.stringify([row.category,row.zone,family])
+    const key=JSON.stringify([category,row.zone,family])
     if(!groups.has(key))groups.set(key,groups.size)
     const offset=(groups.get(key)!+1)/(input.length+1)
-    const position=before!==undefined ? before-1 : event?.order ?? operationOrder(row.category,sequenceSize)
+    const position=event?.order ?? operationOrder(category,firstVignette ? -1 : sequenceSize)
     const labels=(x:unknown)=>isRecord(x) && Object.values(x).every(v=>typeof v==="string") ? x as Record<string,string> : undefined
-    const entry:Stage={id:row.id,code:row.code,name:row.name,category:row.category,
+    const entry:Stage={id:row.id,code:row.code,name:row.name,category,
       area:parent?.area??event?.area??row.area,zone:parent?.zone??event?.zone??row.zone,path:"",difficulty:"",
       familyKey:parent?.familyKey??key,variant:typeof row.variant==="string"?row.variant:undefined,
       order:parent?.order??position+offset,

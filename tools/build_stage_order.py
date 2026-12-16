@@ -47,6 +47,8 @@ def generate(data):
             mode = activities.get(event, {}).get("type")
             if mode in SPECIAL:
                 category = SPECIAL[mode]
+            elif kind == "MINISTORY":
+                category = "VIGNETTE"
             elif kind == "BRANCHLINE":
                 category = "INTERMEZZI"
             else:

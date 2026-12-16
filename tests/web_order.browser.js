@@ -5,7 +5,7 @@ async page=>{
   await page.click("#selectStage")
   const options=id=>page.locator(id==="#categories"?"[data-category]":id==="#area"?"[data-zone]":"[data-stage]")
     .evaluateAll(nodes=>nodes.map(n=>n.dataset.category||n.dataset.zone||n.dataset.stage))
-  const expected="MAIN INTERMEZZI SIDE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS MUSEUM ARCHIVES OTHER"
+  const expected="MAIN INTERMEZZI SIDE VIGNETTE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS MUSEUM ARCHIVES OTHER"
   if((await options("#categories")).join(" ")!==expected)throw Error("Category order")
   const active=async id=>page.waitForFunction(value=>document.querySelector("#quest")?.value===value,id)
   await active("hard_17-04")
@@ -49,6 +49,14 @@ async page=>{
     if(preview[category][1][0]!==id)throw Error("Wrong first operation in "+category)
   await cats.selectOption("SIDE")
   const areas=await options("#area")
+  const collections=["act4d0","act6d5","act7d5","act10d5","act13d0","act15d5",
+    ...Array.from({length:15},(_,i)=>"act"+(i+7)+"mini")]
+  if(areas.some(id=>collections.includes(id)))throw Error("Vignettes still in Side Stories")
+  await cats.selectOption("VIGNETTE")
+  const vignettes=await options("#area")
+  if(vignettes.join()!==collections.join())throw Error("Vignette order "+vignettes)
+  await page.click('[data-zone="act4d0"]')
+  if(!(await options("#quest")).includes("act4d0_01"))throw Error("Missing Operational Intelligence")
   if(!areas[0].includes("Grani")||!areas[1].includes("Heart_Of_Surging_Flame"))throw Error("Rerun order")
   await cats.selectOption("CLIMB_TOWER")
   const towers=(await options("#area")).filter(id=>id.startsWith("tower_n_"))
