@@ -5,6 +5,8 @@ import {preferences,session} from "./stores"
 
 // Keep a bounded set of drafts in this tab. Drafts never enter saved squad data.
 export type Placement={x:number;y:number;turn:number}
+export const planKey=(stage:string,slot:number|"preset")=>JSON.stringify([stage,slot])
+export const restoredPlan=shallowRef<{stage:string;slot:number|"preset";units:Record<string,Placement>}>()
 const drafts=new Map<string,Record<string,Placement>>()
 export function planFor(key:string){
   const plan=drafts.get(key)??reactive<Record<string,Placement>>({})

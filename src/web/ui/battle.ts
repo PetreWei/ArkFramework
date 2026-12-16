@@ -4,6 +4,7 @@ import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {json, postBattle} from "./api"
 import {t} from "./i18n"
+import {captureRun,storeRun} from "./runContext"
 import {snapshot} from "./training"
 import {analysisPage} from "./analysis"
 import {canReturn, launchBlock, runtimePhase} from "./rules"
@@ -73,6 +74,7 @@ export async function sendBattle(action:"start"|"end") {
     if (!canReturn(session.live)) return;
   } else if (launchBlock()) return;
   if (!session.live.instance) return;
+  const context=action==="start"?captureRun():undefined
   const payload = action==="end" ? { action, instance: session.live.instance }
     : catalog.current.trainingCamp || catalog.current.presetRoster ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
     : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members.map(({trust,...build})=>build) };
@@ -91,6 +93,7 @@ export async function sendBattle(action:"start"|"end") {
     if (reply.connected) session.live = reply;
     else if (reply.error) session.live = null;
     if (reply.connected && !reply.error && action === "start") {
+      if(context&&reply.id)void storeRun(reply.id,context).catch(()=>flash(t("未保存布阵记录","Plan snapshot unavailable")))
       preferences.mode = "live";
     }
     if (reply.error) {

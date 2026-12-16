@@ -142,7 +142,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           </div>
         </section>
         <section v-else-if="active==='records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records">
-          <StageRecords :view="view"/>
+          <StageRecords :key="view.current.id" :view="view"/>
         </section>
         <p v-else-if="!view.details || view.current.preview==='map'" class="scripted">
           {{ view.details===null?t("加载中…","Loading…"):t("本地缺少关卡文件","Level file unavailable locally") }}

@@ -14,6 +14,7 @@ class DraftRoutes {
 
     std::filesystem::path fileFor(const httplib::Request& req) const {
         if (req.path == "/api/v1/draft") return directory / "web-draft.json";
+        if (req.path.starts_with("/api/v1/runs/")) return directory / ("web-run-" + req.matches[2].str() + ".json");
         return directory / ("web-plans-" + req.matches[1].str() + ".json");
     }
 public:
@@ -21,7 +22,7 @@ public:
         : directory(ark::paths::config(root, "web-draft.json").parent_path()) {}
 
     void bind(httplib::Server& server, std::string origin, std::string (*randomName)()) {
-        const std::string pattern = R"(/api/v1/(?:draft|plans/([0-9a-f]{64})))";
+        const std::string pattern = R"(/api/v1/(?:draft|plans/([0-9a-f]{64})|runs/([0-9]{1,20}-[0-9]{1,20}-[0-9]{1,20})))";
         server.Get(pattern, [this](const httplib::Request& req, httplib::Response& res) {
             const auto draft = fileFor(req);
             std::lock_guard lock(draftMutex);
@@ -55,6 +56,10 @@ public:
             }
             const auto draft = fileFor(req);
             std::lock_guard lock(draftMutex);
+            if (req.path.starts_with("/api/v1/runs/") && std::filesystem::exists(draft)) {
+                res.status = 412;
+                return;
+            }
             auto& revision = revisions[draft];
             if (req.get_header_value("If-Match") != "\"" + std::to_string(revision) + "\"") {
                 res.status = 412;

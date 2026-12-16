@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {total,rate,progress,enemyStats,plot,selection} from "../src/web/ui/metrics.ts"
+import {healing,compareRuns,breakdown,total,rate,progress,enemyStats,plot,selection} from "../src/web/ui/metrics.ts"
 
 const m={elapsed:30,rows:[{actual:3096},{actual:754}],series:[[1,100],[1,50],[5,10]]}
 assert.equal(total(m),3850)
@@ -36,3 +36,16 @@ assert.deepEqual(enemyStats({hud:measuredHud},41),{done:"11 / 11",estimate:null,
 assert.equal(enemyStats({hud:measuredHud,partial:true}).measured,undefined)
 for (const patch of [{countedLeaks:undefined},{countedKills:0},{countedKills:12,countedLeaks:-1},{enemyTotal:undefined}])
   assert.equal(enemyStats({hud:{...measuredHud,...patch}},11).measured,undefined)
+
+const left={elapsed:10,rows:[{id:"a",actual:30,types:[15,10,5,0],healing:7}],squad:{members:[{id:"a",skill:2},{id:"b"}]},plan:{a:{x:1,y:2,turn:3}}}
+const right={elapsed:5,rows:[{id:"a",actual:25,types:[25,0,0,0]}],squad:{members:[{id:"a",skill:1}]},plan:{}}
+assert.equal(healing(left),7)
+assert.equal(healing(right),undefined)
+assert.equal(total(left),30)
+assert.deepEqual(breakdown(left),[15,10,5,0])
+const diff=compareRuns(left,right)
+assert.equal(diff[0].delta,5)
+assert.equal(diff[0].dps,-2)
+assert.deepEqual(diff[0].changes,["skill"])
+assert.equal(diff[0].moved,true)
+assert.equal(diff[1].only,"A")

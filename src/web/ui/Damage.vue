@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch, ref, type ObjectDirective } from "vue"
 import {report,formats} from "./report"
-import { plot, enemyStats, rate, total, type Meter, type AnalysisView } from "./metrics"
+import { healing,breakdown,plot, enemyStats, rate, total, type Meter, type AnalysisView } from "./metrics"
 
 const {view,m}=defineProps<{view:AnalysisView;m:Meter}>()
 import {t} from "./i18n"
@@ -9,6 +9,7 @@ import {preferences} from "./stores"
 const formatter=computed(()=>new Intl.NumberFormat(preferences.locale,{maximumFractionDigits:2}))
 const num=(n?:number)=>n!=null && Number.isFinite(n) && n>=0?formatter.value.format(n):"—"
 const sum=computed(()=>total(m))
+const mix=computed(()=>breakdown(m))
 const actor=ref("")
 const axis=ref<SVGSVGElement>()
 const second=ref<number|null>(null)
@@ -18,7 +19,7 @@ const events=computed(()=>m.timeline?.filter((p,i,list)=>!i || p.slice(2).some((
 const point=computed(()=>m.timeline?.find(p=>p[0]===second.value))
 function hover(e:PointerEvent) {
   const rect=axis.value!.getBoundingClientRect()
-  second.value=Math.floor((e.clientX-rect.left)/rect.width*Math.ceil(m.elapsed))
+  second.value=Math.max(0,Math.min(Math.ceil(m.elapsed)-1,Math.floor((e.clientX-rect.left)/rect.width*Math.ceil(m.elapsed))))
 }
 
 const metrics=computed(()=>{
@@ -43,11 +44,12 @@ const metrics=computed(()=>{
       [t("漏怪 · 估算","Leaks · est."),num(estimate.leaks)]
     ] : []),
     [t("总伤害","Damage"),num(sum.value)],
-    [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))]
+    [t("全队 DPS","Team DPS"),num(rate(sum.value,m.elapsed))],
+    [t("治疗量","Healing"),num(healing(m))]
   ]
 })
 const headers=computed(()=>[t("干员","Operator"),t("伤害","Damage"),"DPS",t("物理","Physical"),
-  t("法术","Arts"),t("真实","True"),t("元素","Elemental"),t("占比","Share")])
+  t("法术","Arts"),t("真实","True"),t("元素","Elemental"),t("治疗量","Healing"),t("占比","Share")])
 const column=ref(1),descending=ref(true)
 function sort(index:number) {
   descending.value=column.value===index?!descending.value:index!==0
@@ -55,11 +57,11 @@ function sort(index:number) {
 }
 const rows=computed(()=>m.rows.map(r=>({
   id:r.id,name:view.name(r.id),
-  cells:[r.actual,rate(r.actual,m.elapsed),...Array.from({length:4},(_,i)=>r.types?.[i]??0)],
+  cells:[r.actual,rate(r.actual,m.elapsed),...Array.from({length:4},(_,i)=>r.types?.[i]??0),r.healing??-1],
   share:sum.value?100*r.actual/sum.value:0
 })).sort((a,b)=>{
   const i=column.value
-  const delta=i===0?a.name.localeCompare(b.name):i===7?a.share-b.share:a.cells[i-1]-b.cells[i-1]
+  const delta=i===0?a.name.localeCompare(b.name):i===8?a.share-b.share:a.cells[i-1]-b.cells[i-1]
   return (descending.value?-delta:delta)||a.id.localeCompare(b.id)
 }))
 const vAvatar:ObjectDirective<HTMLImageElement,string>={
@@ -69,6 +71,11 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
 <template>
   <div class="metrics">
     <div v-for="[name,value] in metrics" :key="name"><small>{{ name }}</small><b>{{ value }}</b></div>
+  </div>
+  <div class="mix" v-if="sum>0">
+    <span v-for="(amount,i) in mix" :key="i" :style="{'--color':['#faac74','#8bb6ff','#e7e9ef','#c199fa'][i]}">
+      {{ headers[i+3] }} <b>{{ num(amount) }}</b> · {{ num(100*amount/sum) }}%
+    </span>
   </div>
   <div class="plot">
     <div class="chartbar">
@@ -109,7 +116,7 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
           <td v-for="(cell,i) in row.cells" :key="i">{{ num(cell) }}</td>
           <td class="share" :style="{'--share':row.share+'%'}">{{ row.share.toFixed(2) }}%</td>
         </tr>
-        <tr v-if="!rows.length"><td colspan="8">{{ t("尚无伤害记录","No damage recorded yet") }}</td></tr>
+        <tr v-if="!rows.length"><td colspan="9">{{ t("尚无伤害记录","No damage recorded yet") }}</td></tr>
       </tbody>
     </table>
   </div>
@@ -123,4 +130,11 @@ const vAvatar:ObjectDirective<HTMLImageElement,string>={
 .battleEvents{flex:auto;min-width:0}
 .eventLog{display:grid;max-height:180px;overflow:auto;gap:2px;margin:6px 0}
 .eventLog button{text-align:left;font-variant-numeric:tabular-nums}
+</style>
+
+<style scoped>
+.mix{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0;font-size:13px}
+.mix span{padding-left:8px;border-left:3px solid var(--color);color:var(--soft)}
+.mix b{color:var(--text)}
+.breakdown{overflow:auto}
 </style>

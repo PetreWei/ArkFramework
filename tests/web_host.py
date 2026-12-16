@@ -99,6 +99,11 @@ def run(exe, root, real, offline=False):
             request(plans, 412, edit, "POST", payload)
             assert json.loads(request(plans)[0]) == json.loads(payload)
             assert json.loads(request("/api/v1/plans/" + "b" * 64)[0]) is None
+            run = "/api/v1/runs/123-456-7"
+            request(run, 401, {})
+            request(run, 204, edit, "POST", payload)
+            request(run, 412, {**edit, "If-Match": '"1"'}, "POST", payload)
+            assert json.loads(request(run)[0]) == json.loads(payload)
             assert read("draft") == json.loads(body)
             assert (root/"config/web-draft.json").read_text() == body
             assert not list(root.rglob("web-draft-*.tmp"))

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import {flash} from "./pages"
 import Plans from "./Plans.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
-import {planFor,type Placement,type Tactics} from "./tactics"
+import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
 const {stage,data,ui,info,ranges,preset,builds,names}=defineProps<{
@@ -91,7 +92,7 @@ const picked=computed({
     else roster.value.edit(id)
   }
 })
-const placements=computed(()=>planFor(JSON.stringify([stage,preset?"preset":roster.value.slotIndex])))
+const placements=computed(()=>planFor(planKey(stage,preset?"preset":roster.value.slotIndex)))
 function clearPlan(){
   for(const id of Object.keys(placements.value))delete placements.value[id]
 }
@@ -114,6 +115,17 @@ function loadPlan(units:Record<string,Placement>){
   picked.value=Object.keys(units)[0]
   turn.value=units[picked.value]?.turn??0
 }
+watch([()=>info,()=>ranges,restoredPlan,team],()=>{
+  const saved=restoredPlan.value
+  if(!saved||saved.stage!==stage||!info||!ranges)return
+  if(saved.slot!==(preset?"preset":roster.value.slotIndex))return
+  restoredPlan.value=undefined
+  if(validatePlan(saved.units)){
+    clearPlan()
+    Object.assign(placements.value,saved.units)
+    planning.value=Object.keys(saved.units).length>0
+  }else flash(t("编队或地形不匹配","Squad or terrain mismatch"))
+},{immediate:true,flush:"post"})
 function legal(x:number,y:number,id:string,units=placements.value){
   const field=data.cells[y]?.[x]
   const unit=ranges?.units[id]

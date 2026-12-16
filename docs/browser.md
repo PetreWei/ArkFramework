@@ -115,6 +115,12 @@ Local battle requires a compatible provider and plugin. From the game home scree
 
 With Damage Meter enabled, Live shows operator damage, DPS and shares. A secondary statistics window omits battle controls. History compares two timestamped records. Stage records filters by exact ID across pages of 50. Older records may lack individual curves.
 
+History shows signed differences as A minus B. The comparison lists operators on either side, including squad members with no damage. It highlights changes in training and planned positions. Partial runs remain marked. A dash in Healing means the meter supplied no usable healing measurement. Healing never contributes to damage, DPS or damage share.
+
+**Restore setup** returns to Operation with the historical stage and compatible squad settings. Preset operations keep the current custom squad intact. Review the restored setup and use Start separately. A placement snapshot records the map plan at launch, independent of actual in-battle deployments. A record without a snapshot has no historical placement information.
+
+For accepted web launches, the browser stores the plan, members and trust in a separate local file under `runtime/config/web-run-<request-id>.json`. The run file uses the local launch reply ID, is immutable, and contains no game credentials. Include these files with the original trial history when moving workspaces. The optional companion must preserve the request ID as `requestId` on each record, mark fixed formations with `preset` and supply `squad.members` (empty for fixed formations). For legacy presets the workbench can display the current catalog build. Meters that report healing include a nonnegative `healing` field per actor. Older companions without these fields retain basic damage analysis.
+
 Use `hud.countedKills` and `hud.countedLeaks` only when their sum plus remaining enemies equals the scheduler total in the same frame. Progress includes leaks. `hud.loggerKills` is diagnostic only.
 
 For fixed schedules where every enemy counts and costs one life, the workbench estimates leaks from lost lives and subtracts leaks from departed enemies. Healing, extra damage or disappearing enemies can distort estimates. Conditional, branching, timed, incomplete or contradictory data suppress estimates. `hud.estimatedKills` and `hud.estimatedLeaks` are optional. Each comparison uses its own stage ID for `hud.enemyTotal`. Without a reliable total only remaining enemies are shown.

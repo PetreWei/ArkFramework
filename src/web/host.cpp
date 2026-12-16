@@ -200,7 +200,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" ||
             req.path == "/api/v1/battle" || req.path == "/api/v1/system" ||
             req.path == "/api/v1/squads" || req.path == "/api/v1/draft" ||
-            req.path.starts_with("/api/v1/plans/")))) {
+            req.path.starts_with("/api/v1/plans/") || req.path.starts_with("/api/v1/runs/")))) {
             res.status = 405;
             return R::Handled;
         }

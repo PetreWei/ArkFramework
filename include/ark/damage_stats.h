@@ -43,6 +43,7 @@ struct ActorRow {
     double calculated = 0;
     double actual = 0;
     double elemental_buildup = 0;
+    double healing = 0;
     std::array<DamageTotals, kDamageTypeCount> types{};
 };
 
@@ -118,6 +119,12 @@ private:
     void add_damage(const ArkEventV1& event) {
         if (!event.actor_id[0] || !std::isfinite(event.calculated_damage) ||
             !std::isfinite(event.actual_damage)) {
+            return;
+        }
+        if (event.kind == ARK_DAMAGE && event.damage_type == ARK_DAMAGE_HEAL) {
+            ActorRow& actor = rows[event.actor_id];
+            actor.id = event.actor_id;
+            actor.healing += std::abs(event.actual_damage);
             return;
         }
         const int type = damage_type_index(event.damage_type);

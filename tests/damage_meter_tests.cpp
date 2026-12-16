@@ -122,7 +122,7 @@ void test_damage_types() {
     emit("A", ARK_DAMAGE_PHYSICAL, 12, 10);
     emit("B", ARK_DAMAGE_MAGICAL, 400, 150);
     emit("A", ARK_DAMAGE_ELEMENTAL, 999, 777, ARK_ELEMENTAL);
-    // Untracked damage types are dropped.
+    // Healing has its own counter. Unknown types are dropped.
     emit("A", ARK_DAMAGE_HEAL, 1000, 1000);
     emit("A", ARK_DAMAGE_NONE, 1000, 1000);
     emit("A", 99, 1000, 1000);
@@ -135,6 +135,7 @@ void test_damage_types() {
     ARK_CHECK(model.rows.size() == 2 && model.total(true) == 380 && model.total(false) == 692);
 
     const ActorRow& a = model.rows.at("A");
+    ARK_CHECK(a.healing == 1000 && model.rows.at("B").healing == 0);
     ARK_CHECK(a.actual == 230 && a.calculated == 292 && a.elemental_buildup == 999);
     ARK_CHECK(a.types[0].actual == 110 && a.types[0].calculated == 132);
     ARK_CHECK(a.types[1].actual == 60 && a.types[1].calculated == 80);

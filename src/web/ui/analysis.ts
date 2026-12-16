@@ -6,6 +6,10 @@ import {lookup} from "./rules"
 import {image} from "./images"
 import {json} from "./api"
 import {restore} from "./training"
+import {load} from "./selection"
+import {restoredPlan} from "./tactics"
+import {fixedSquad} from "./stages"
+import {connectSquad,flushSquad,roster} from "./squads"
 
 export function analysisPage() {
   const history = preferences.mode === "history";
@@ -23,10 +27,21 @@ export function analysisPage() {
     stageLabel:id=>catalog.stages.find(s=>s.id===id)?.code ?? id,
     records: (offset=0,stage="") => json((offset ? "history/"+offset : "history")+
       (stage ? "?stage="+encodeURIComponent(stage) : "")),
-    restore(squad) {
+    async restore(record) {
       try {
-        restore(squad);
-        editor.unsaved = true;
+        const stage=catalog.stages.find(s=>s.id===record.stage)
+        if(!stage||record.squad.stage!==stage.id)throw Error()
+        const fixed=fixedSquad(stage)
+        if(fixed){
+          void load(stage)
+        }else{
+          if(record.preset||!record.squad.members.length)throw Error()
+          if(!await flushSquad()&&!confirm(t("放弃未保存的编队更改？","Discard unsaved squad changes?")))return
+          restore(record.squad)
+          connectSquad()
+          roster()
+        }
+        restoredPlan.value=record.plan?{stage:stage.id,slot:fixed?"preset":editor.slotIndex,units:record.plan}:undefined
         preferences.mode = "stage";
       } catch {
         flash(t("无法载入此编队", "Cannot restore squad"));

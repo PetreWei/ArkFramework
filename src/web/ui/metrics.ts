@@ -1,6 +1,7 @@
 export interface Hit {
   id: string
   actual: number
+  healing?:number
   types: number[]
 }
 export interface Meter {
@@ -23,6 +24,10 @@ import type {Member} from "./roster"
 export type SquadInfo = {name?:string;tags?:string;notes?:string;favorite?:boolean}
 export interface RecordEntry extends Meter {
   time:number
+  preset?:boolean
+  requestId?:string
+  height?:number
+  plan?:Record<string,import("./tactics").Placement>
   squad:SquadInfo & {members:Member[]; stage:string; label:string}
 }
 export interface AnalysisView {
@@ -36,7 +41,7 @@ export interface AnalysisView {
   setHistoryStage:(id:string)=>void
   stageLabel:(id:string)=>string
   records:(offset?:number,stage?:string)=>Promise<RecordEntry[]>
-  restore:(squad:RecordEntry["squad"])=>void
+  restore:(record:RecordEntry)=>void
   name:(id:string)=>string
   module:(id:string,mod:string)=>string
   avatar:(img:HTMLImageElement,id:string)=>void
@@ -88,4 +93,27 @@ export function selection(records:RecordEntry[],primary:number|null,secondary:nu
   const has=(time:number|null)=>records.some(m=>m.time===time)
   const first=has(primary)?primary:records[0]?.time??null
   return [first,secondary!==first && has(secondary)?secondary:null] as const
+}
+
+export function healing(m:Meter){
+  if(!m.rows.length||m.rows.some(r=>r.healing==null||!Number.isFinite(r.healing)||r.healing<0))return undefined
+  return m.rows.reduce((sum,r)=>sum+r.healing!,0)
+}
+export function breakdown(m:Meter){
+  return Array.from({length:4},(_,i)=>m.rows.reduce((sum,r)=>sum+(r.types?.[i]??0),0))
+}
+export function compareRuns(a:RecordEntry,b:RecordEntry){
+  const ids=new Set([...a.squad.members,...b.squad.members,...a.rows,...b.rows].map(r=>r.id))
+  const build=(m:RecordEntry,id:string)=>m.squad.members.find(r=>r.id===id)
+  const hits=(m:RecordEntry,id:string)=>m.rows.find(r=>r.id===id)?.actual??0
+  return [...ids].map(id=>{
+    const left=build(a,id),right=build(b,id)
+    const first=hits(a,id),second=hits(b,id)
+    const changes=left&&right?(["elite","level","potential","trust","skill","skillLevel","module","moduleLevel"] as const)
+      .filter(k=>left[k]!==right[k]):[]
+    const x=a.plan?.[id],y=b.plan?.[id]
+    const moved=!!a.plan&&!!b.plan&&(x?.x!==y?.x||x?.y!==y?.y||x?.turn!==y?.turn)
+    return {id,first,second,delta:first-second,dps:rate(first,a.elapsed)-rate(second,b.elapsed),
+      changes,moved,only:left&&!right?"A":right&&!left?"B":""}
+  }).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)||x.id.localeCompare(y.id))
 }

@@ -2,8 +2,10 @@
 const chosen:{first:number|null;second:number|null}={first:null,second:null}
 </script>
 <script setup lang="ts">
-import {computed, onMounted, ref, shallowRef} from "vue"
-import {type AnalysisView,type RecordEntry,selection,total,plot} from "./metrics"
+import {computed, watch, onMounted, ref, shallowRef} from "vue"
+import {type AnalysisView,type RecordEntry,selection,total,plot,compareRuns,rate,healing} from "./metrics"
+import {coordName} from "./intel"
+import {enrichRun} from "./runContext"
 import {monitor} from "./api"
 import {flash} from "./pages"
 import Damage from "./Damage.vue"
@@ -23,21 +25,39 @@ const loading=ref(false),failed=ref(false)
 // Only explicit choices survive navigation. Otherwise default to the newest battle.
 const first=ref<number|null>(chosen.first),second=ref<number|null>(chosen.second)
 function narrowComparison() {
-  if(sameStage.value && pair.value[1] && pair.value[0]?.stage!==pair.value[1].stage) {
+  if(sameStage.value && selected.value[1] && selected.value[0]?.stage!==selected.value[1].stage) {
     chosen.second=second.value=null
   }
 }
-const pair=computed(()=>[first.value,second.value].map(id=>records.value.find(r=>r.time===id)))
+const selected=computed(()=>[first.value,second.value].map(id=>records.value.find(r=>r.time===id)))
+const pair=shallowRef<(RecordEntry|undefined)[]>([])
+watch(selected,async (values,_,cleanup)=>{
+  let stale=false
+  cleanup(()=>{stale=true})
+  const next=await Promise.all(values.map(m=>m?enrichRun(m):undefined))
+  if(!stale)pair.value=next
+},{immediate:true})
+const delta=(n:number)=>Number.isFinite(n)?n.toLocaleString(preferences.locale,{maximumFractionDigits:2,signDisplay:"always"}):"—"
+const changeLabels=computed(()=>({
+  elite:t("精英化","Elite"),level:t("等级","Level"),potential:t("潜能","Potential"),trust:t("信赖度","Trust"),
+  skill:t("技能","Skill"),skillLevel:t("技能等级","Skill rank"),module:t("模组","Module"),moduleLevel:t("模组等级","Module rank")
+}))
+function placement(m:RecordEntry,id:string){
+  const p=m.plan?.[id]
+  return p?" · "+(m.height?coordName(m.height-1-p.y,p.x):"("+p.x+", "+p.y+")")+" "+["→","↓","←","↑"][p.turn]:""
+}
 const choices=computed(()=>records.value.map(r=>{
   const locale=preferences.locale
-  return {time:r.time,stage:r.stage,search:[r.code,r.stage,...r.squad.members.map(m=>view.name(m.id))].join(" ").toLowerCase(),label:[r.code,new Date(r.time).toLocaleString(locale),
+  return {time:r.time,stage:r.stage,search:[r.code,r.stage,...r.squad.members.map(m=>view.name(m.id)),...r.rows.map(m=>view.name(m.id))].join(" ").toLowerCase(),label:[r.code,new Date(r.time).toLocaleString(locale),
     total(r).toLocaleString(locale,{maximumFractionDigits:2})].join(" · ")}
 }))
 const overlay=computed(()=>{
   const [a,b]=pair.value
   if(!a||!b)return
   const duration=Math.max(a.elapsed,b.elapsed)
-  return {a:plot(a,duration),b:plot(b,duration),duration,delta:total(a)-total(b)}
+  return {a:plot(a,duration),b:plot(b,duration),duration,delta:total(a)-total(b),rows:compareRuns(a,b),
+    dps:rate(total(a),a.elapsed)-rate(total(b),b.elapsed),seconds:a.elapsed-b.elapsed,
+    heals:(healing(a)??NaN)-(healing(b)??NaN),partial:a.partial||b.partial}
 })
 async function refresh(append=false) {
   if(loading.value)return
@@ -103,6 +123,17 @@ onMounted(()=>{if(view.history)refresh()})
           :transform="'translate(0 110) scale(1 '+Math.max(1,line.peak)/Math.max(1,overlay.a.peak,overlay.b.peak)+') translate(0 -110)'" :points="line.path"/>
       </svg>
     </div>
+    <details class="runDiff" v-if="overlay" open>
+      <summary>A − B · DPS {{ delta(overlay.dps) }} · {{ t("游戏时间","Duration") }} {{ delta(overlay.seconds) }} s · {{ t("治疗量","Healing") }} {{ delta(overlay.heals) }} {{ overlay.partial?t(" · 部分数据"," · Partial"):"" }}</summary>
+      <table>
+        <thead><tr><th>{{ t("干员","Operator") }}</th><th>A</th><th>B</th><th>Δ {{ t("伤害","Damage") }}</th><th>Δ DPS</th><th>{{ t("配置差异","Build changes") }}</th></tr></thead>
+        <tbody><tr v-for="row in overlay.rows" :key="row.id">
+          <td>{{ view.name(row.id) }}</td><td>{{ row.first.toLocaleString(preferences.locale) }}</td><td>{{ row.second.toLocaleString(preferences.locale) }}</td>
+          <td>{{ delta(row.delta) }}</td><td>{{ delta(row.dps) }}</td>
+          <td>{{ row.only?row.only+" · "+t("独有","Only"):row.changes.map(k=>changeLabels[k]).join(" · ") }} {{ row.moved?t("布阵","Plan"):"" }}</td>
+        </tr></tbody>
+      </table>
+    </details>
     <div id="compare" v-if="records.length" :class="{paired:!!pair[1]}">
       <section v-for="(m,index) in pair" :key="index">
         <b v-if="pair[1]">{{index?"B":"A"}} </b>
@@ -111,10 +142,12 @@ onMounted(()=>{if(view.history)refresh()})
           <option v-for="item in choices.filter(c=>c.time===m?.time || (c.search.includes(filter.toLowerCase()) && (!index||!sameStage||c.stage===pair[0]?.stage)))" :key="item.time" :value="item.time" :disabled="index===1&&item.time===first">{{ item.label }}</option>
         </select>
         <template v-if="m">
-          <button @click="view.restore(m.squad)">{{ t("载入编队","Load squad") }}</button>
+          <button :disabled="selected[index]?.time!==m.time" class="retry" @click="view.restore(m)">{{ t("恢复作战配置","Restore setup") }}</button>
+          <small v-if="m.preset">{{ t("预设编队","Preset squad") }}</small>
+          <small v-if="m.plan">{{ t("布阵","Plan") }} ×{{ Object.keys(m.plan).length }}</small>
           <small v-if="m.partial">{{ t(" · 部分数据"," · Partial") }}</small>
           <div class="members">
-            <span v-for="r in m.squad.members" :key="r.id">{{ view.name(r.id) }} · E{{ r.elite }} Lv.{{ r.level }} P{{ r.potential }} S{{ r.skill }}/{{ r.skillLevel }}{{ r.module?" · "+view.module(r.id,r.module)+" "+r.moduleLevel:"" }}</span>
+            <span v-for="r in m.squad.members" :key="r.id">{{ view.name(r.id) }} · E{{ r.elite }} Lv.{{ r.level }} P{{ r.potential }} S{{ r.skill }}/{{ r.skillLevel }}{{ r.module?" · "+view.module(r.id,r.module)+" "+r.moduleLevel:"" }}{{ r.trust!=null?" · "+r.trust+"%":"" }}{{ placement(m,r.id) }}</span>
           </div>
           <Damage :view="view" :m="m"/>
         </template>
@@ -123,6 +156,11 @@ onMounted(()=>{if(view.history)refresh()})
   </template>
 </template>
 <style scoped>
+.runDiff{margin:12px 0;background:#141f29;padding:12px;overflow:auto}
+.runDiff summary{cursor:pointer}
+.runDiff table{width:100%;margin-top:8px;text-align:right;font-variant-numeric:tabular-nums}
+.runDiff :is(th,td){padding:5px 8px;border-bottom:1px solid var(--line)}
+.runDiff :is(th,td):is(:first-child,:last-child){text-align:left}
 .pairedPlot b{color:#63e6cf}.pairedPlot strong{color:#ffc36c}
 #compare section select{max-width:90%}
 </style>

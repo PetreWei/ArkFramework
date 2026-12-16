@@ -22,7 +22,7 @@ onMounted(async()=>{
     <p v-else-if="!records.length">{{ t("暂无记录","No records") }}</p>
     <div class="entry" v-for="row in records" :key="row.time">
       <time>{{ new Date(row.time).toLocaleString(preferences.locale) }}</time>
-      <span>{{ row.squad.members.map(m=>nameOf(m.id)).join(" · ") }}</span>
+      <span>{{ row.preset?t("预设编队","Preset squad"):row.squad.members.map(m=>nameOf(m.id)).join(" · ") }}</span>
       <b>{{ total(row).toLocaleString(preferences.locale) }} {{ t("伤害","Damage") }}</b>
     </div>
   </div>
