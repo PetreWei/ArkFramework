@@ -55,17 +55,23 @@ async page=>{
     for(const width of [1366,768,375]){
       await page.setViewportSize({width,height:768})
       const names=await el("#matches [data-stage]").evaluateAll((buttons,code)=>buttons
-        .filter(b=>b.querySelector("b").textContent===code).map(b=>{
-          const name=b.querySelector(".stageName")
-          if(!name || name.textContent!==b.title || getComputedStyle(name).display!=="inline" ||
+        .filter(b=>b.getAttribute("aria-label").startsWith(code+" ")).map(b=>{
+          const name=b.querySelector("b")
+          if(!name || name.textContent!==b.title || b.innerText.includes(code) ||
             b.scrollWidth>b.clientWidth+1 || b.scrollHeight>b.clientHeight+1)throw Error(b.innerText)
           return name.textContent
         }),code)
       check(new Set(names).size>1,"Distinct names for "+code)
     }
     await page.setViewportSize({width:1366,height:768})
+    const first=el('#matches [data-stage][aria-label^="'+code+' "]').first()
+    const title=code+" "+await first.getAttribute("title")
+    await first.click()
+    await page.waitForFunction(title=>document.querySelector(".mapName")?.textContent===title,title)
   }
   await mode("SANDBOX")
+  await el('[data-zone="sandbox_2"]').click()
+  check(await el('[data-stage="s2_tr01"] b').innerText()==="s2_tr01","Unnamed submap")
   await checkNames("sandbox_1","RA-NO")
   await mode("ROGUELIKE")
   await checkNames("rogue_1","ISW-NO")
