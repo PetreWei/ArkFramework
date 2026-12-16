@@ -27,8 +27,7 @@ export function catalogState() {
     presetBuilds:{} as Record<string,Member[]>,
     catalogReady:false, stages:[] as Stage[], ops:[] as Operator[], training:{} as Record<string,Training>,
     current:undefined as Stage|undefined, d:null as Intel|null|false, serial:0,
-    category:"", zone:"", variant:"", restriction:"", scope:"", keywords:"",
-    starred:new Set<string>(), recentStages:[] as string[], followStage:true,
+    starred:new Set<string>(), recentStages:[] as string[],
   }
 }
 

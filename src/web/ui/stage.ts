@@ -1,6 +1,6 @@
 import {catalog, preferences, session} from "./stores"
 import * as ArkUI from "./main"
-import {kind, t, categories} from "./i18n"
+import {kind, t, categories, roles} from "./i18n"
 import {load} from "./selection"
 import {saveDraft} from "./draft"
 import {roster} from "./squads"
@@ -8,18 +8,42 @@ import {localizedIntel} from "./localize"
 import {byOperation, neighbours} from "./rules"
 import type {Stage} from "./stages"
 
-export function stagePath(s:Stage) {
-  const name = categories[s.category] ? t(...categories[s.category]) : s.category;
+// Project the navigation tree without changing provider IDs or battle metadata.
+const oneOffs=new Set(["MULTI","LOCK","DESIGN","HALFIDLE","FOOTBALL","EXHIBITION","PHOTO"])
+function terminalModes(){
+  const modes:Record<string,string>={}
+  for(const [key,label] of Object.entries(categories)){
+    if(key==="STORY")modes.ARCHIVES=t("档案","Archives")
+    else if(oneOffs.has(key))modes.OTHER=t("其他","Other")
+    else if(key!=="TRAINING")modes[key]=t(...label)
+  }
+  return modes
+}
+function terminalEntry(s:Stage,classes:Map<string,string>):Stage{
+  if(s.category==="STORY"){
+    const role=classes.get(s.operator??"") || classes.get(s.presetRoster?.[0]??"") || ""
+    const suffix=roles[role]?t(...roles[role]):t("其他","Other")
+    return {...s,category:"ARCHIVES",zone:"memory_"+role,area:t(...categories.STORY)+"-"+suffix}
+  }
+  if(s.category==="TRAINING")return {...s,category:"ARCHIVES",zone:"training_camp",area:t(...categories.TRAINING)}
+  if(oneOffs.has(s.category))return {...s,category:"OTHER",zone:s.category,area:t(...categories[s.category])}
+  const trial=s.id.match(/^act(\d+)bossrush_/)
+  if(trial)return {...s,area:(s.area || t(...categories.BOSS_RUSH))+" #"+trial[1]}
+  return s
+}
+function stagePath(s:Stage,modes:Record<string,string>) {
+  const name = modes[s.category] || s.category;
   return s.area ? name + " / " + s.area : name;
 }
 let stageCatalog: {source:Stage[]; english:boolean; catalog:Stage[]; byId:Map<string,Stage>; originals:Map<string,Stage>} | undefined;
 export function stage() {
   if (!catalog.current) return ArkUI.stage(null);
+  const modes=terminalModes()
   if (stageCatalog?.source !== catalog.stages || stageCatalog.english !== preferences.en) {
+    const classes=new Map(catalog.ops.map(o=>[o.id,o.category]))
     const entries = catalog.stages.map(s => {
-      const trial=s.id.match(/^act(\d+)bossrush_/)
-      const entry=trial ? {...s,area:(s.area || t(...categories.BOSS_RUSH))+" #"+trial[1]} : s
-      return {...entry,path:stagePath(entry),difficulty:kind(s)}
+      const entry=terminalEntry(s,classes)
+      return {...entry,path:stagePath(entry,modes),difficulty:kind(s)}
     }).sort(byOperation);
     stageCatalog = { source: catalog.stages, english: preferences.en, catalog: entries,
       byId: new Map(entries.map(s => [s.id, s])), originals: new Map(catalog.stages.map(s => [s.id,s])) };
@@ -28,11 +52,9 @@ export function stage() {
   function panel(value:boolean) { preferences.squadPanel = value; sessionStorage.panel = String(value); }
   ArkUI.stage({
     selection: catalog.serial, english: preferences.en, catalog: stageCatalog.catalog, current: stageCatalog.byId.get(catalog.current.id)!,
-    categories: Object.fromEntries(Object.entries(categories).map(([k,v]) => [k,t(...v)])),
+    categories:modes,
     adjacent: neighbours(catalog.stages, catalog.current).map(s => s && stageCatalog!.byId.get(s.id)),
-    filters: {category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage},
-    change(f) { ({category: catalog.category,zone: catalog.zone,variant: catalog.variant,restriction: catalog.restriction,scope: catalog.scope,keywords: catalog.keywords,followStage: catalog.followStage} = f); },
-    starred: catalog.starred, recent: catalog.recentStages, squad: preferences.squadPanel, details: localizedIntel(catalog.d), panel,
+    starred: catalog.starred, squad: preferences.squadPanel, details: localizedIntel(catalog.d), panel,
     history: session.info?.details ? () => {
       preferences.historyStage=catalog.current?.id ?? ""
       preferences.mode="history"

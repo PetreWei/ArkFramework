@@ -27,7 +27,7 @@ async page=>{
   await page.keyboard.press("Alt+ArrowUp")
   await active("main_00-11")
   await page.keyboard.press("Control+k")
-  await page.click("#reset")
+  await page.click('[data-zone="main_0"]')
   await page.click('[data-stage="main_00-01#f#"]')
   await active("main_00-01#f#")
   await page.keyboard.press("Alt+ArrowDown")

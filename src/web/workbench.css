@@ -825,7 +825,11 @@ button[aria-pressed="true"] {
 /* Operation workspace */
 .wrap:has(.operation),body:has(.operation) header .wrap{width:96%;max-width:1920px}
 .operation .operationBar{display:grid;grid-template-columns:1fr auto 1fr;flex:none;height:54px;gap:7px;padding:8px 12px;white-space:nowrap;overflow-x:auto}
-.operationBar h2{grid-area:1/2;font-size:16px;font-weight:700}
+.operationBar h2{grid-area:1/2;font-size:16px;font-weight:700;gap:4px}
+.operationBar sup{color:var(--soft);font:12px sans-serif;cursor:help;align-self:flex-start}
+.operationBar sup:is(:hover,:focus){color:var(--mint)}
+.helpText{display:none;position:absolute;z-index:5;top:44px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#0c141d;border:1px solid #435566;border-radius:5px;padding:9px 12px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px #0006}
+.operationBar:has(sup:is(:hover,:focus))+.helpText{display:block}
 .operationBar h2::before{content:none}
 .operationBar .quickControls{display:flex;align-items:center;gap:inherit}
 .operationBar .formationActions{grid-area:1/1;justify-self:start}

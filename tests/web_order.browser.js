@@ -5,15 +5,23 @@ async page=>{
   await page.click("#selectStage")
   const options=id=>page.locator(id==="#categories"?"[data-category]":id==="#area"?"[data-zone]":"[data-stage]")
     .evaluateAll(nodes=>nodes.map(n=>n.dataset.category||n.dataset.zone||n.dataset.stage))
-  const expected="MAIN INTERMEZZI SIDE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS STORY TRAINING MUSEUM MULTI LOCK DESIGN HALFIDLE FOOTBALL EXHIBITION PHOTO"
+  const expected="MAIN INTERMEZZI SIDE DAILY CAMPAIGN CLIMB_TOWER ROGUELIKE SANDBOX HOLO CRISIS VECTOR BOSS_RUSH COOP DUEL AUTOCHESS ARCHIVES MUSEUM OTHER"
   if((await options("#categories")).join(" ")!==expected)throw Error("Category order")
   const active=async id=>page.waitForFunction(value=>document.querySelector("#quest")?.value===value,id)
   await active("hard_17-04")
   if(await page.locator("#quest option:checked").innerText()!=="H17-4 急变预案-4")throw Error("Default label")
-  for(const id of ["categories","areas"]){
-    const labels=await page.locator("#"+id+" button").allTextContents()
-    if(labels.slice(1).some(label=>!/[（(]\d+[）)]$/.test(label)))throw Error("Missing counts")
-  }
+  const labels=await page.locator("#categories button").allTextContents()
+  if(labels.some(label=>!/[（(]\d+[）)]$/.test(label)))throw Error("Missing mode counts")
+  if(await page.locator("#areas small,#reset,#restriction,#variant,#scope").count())throw Error("Legacy filters or counts")
+  await cats.selectOption("ARCHIVES")
+  await active("ch_7")
+  const memory=await options("#area")
+  if(memory.join()!=="memory_PIONEER,memory_WARRIOR,memory_TANK,memory_SNIPER,memory_CASTER,memory_MEDIC,memory_SUPPORT,memory_SPECIAL,training_camp")throw Error("Archives "+memory)
+  await cats.selectOption("OTHER")
+  const other=await options("#area")
+  if(other.join()!=="MULTI,LOCK,DESIGN,HALFIDLE,FOOTBALL,EXHIBITION,PHOTO")throw Error("Other "+other)
+  await cats.selectOption("MAIN")
+  await active("hard_17-04")
   await page.click('[data-zone="main_1"]')
   await page.click('[data-stage="main_01-12"]')
   await active("main_01-12")
@@ -27,8 +35,9 @@ async page=>{
   const preview={}
   for(const key of ["MAIN","SIDE","INTERMEZZI","CLIMB_TOWER","BOSS_RUSH","CAMPAIGN","VECTOR"]){
     await cats.selectOption(key)
-    const ids=await options("#quest")
     const zones=await options("#area")
+    await page.click('[data-zone="'+zones[0]+'"]')
+    const ids=await options("#quest")
     preview[key]=[zones.slice(0,4),ids.slice(0,3),ids.at(-1)]
   }
   const first={MAIN:"main_00-01",SIDE:"a001_01",INTERMEZZI:"act9d0_01",
@@ -51,9 +60,8 @@ async page=>{
     await page.selectOption("#lang",locale)
     await page.waitForFunction(value=>document.documentElement.lang===value,locale)
     await active("act1bossrush_04")
-    await page.click("#selectStage")
+    if(!await page.isVisible("#stageCatalog"))throw Error("Terminal closed on language change")
     if((await options("#categories")).join(" ")!==expected || await counts()!==baseline)throw Error("Locale order or counts")
-    await page.keyboard.press("Escape")
   }
   return "Operation selection passed"
 }

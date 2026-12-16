@@ -136,7 +136,7 @@ async page=>{
   await el("#selectSquad").click()
   await layout([".lineup","#operators",".stage"])
   await page.keyboard.press("Control+k")
-  check(await el("#search").inputValue()==="1-7","Stage filter lost")
+  check(await el('[data-zone="main_1"][aria-current=true]').count()===1,"Stage filter lost")
   await page.keyboard.press("Escape")
   await el("#squadSlot").click()
   await el('#squadChoices [data-slot="0"]').click()

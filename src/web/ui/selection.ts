@@ -1,5 +1,4 @@
 import {catalog, session} from "./stores"
-import {kind} from "./i18n"
 import {trainingGrounds} from "./trainingGrounds"
 import {stageCache} from "./stageCache"
 import {api} from "./api"
@@ -12,13 +11,6 @@ const previewDetails = stageCache(async id => (await api("previews/" + encodeURI
 
 export async function load(e:Stage, initial = false) {
   catalog.current = e;
-  catalog.followStage = true;
-  catalog.category = e.category==="GUIDE" ? "" : e.category || "";
-  catalog.zone = e.zone || "";
-  catalog.keywords = "";
-  if (catalog.variant && kind(e) !== catalog.variant) catalog.variant = "";
-  if (catalog.restriction && e.preset !== (catalog.restriction === "preset")) catalog.restriction = "";
-  if (catalog.scope === "star" && !catalog.starred.has(e.id)) catalog.scope = "";
   sessionStorage.stage = e.id;
   if (!initial) saveDraft();
   const v = ++catalog.serial;

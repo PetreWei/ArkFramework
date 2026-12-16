@@ -37,15 +37,6 @@ export function latestOperation(stages:Stage[]) {
   return stages.find(s=>operationKey(s)===key && !/(#f#|#s#?|_ex)$|^tough_|bossrush_(tm|ex|fin)/.test(s.id)) ?? last
 }
 
-export interface Filters {
-  category: string
-  zone: string
-  variant: string
-  restriction: string
-  scope: string
-  keywords: string
-  followStage: boolean
-}
 export interface StageView {
   selection: number
   english: boolean
@@ -53,12 +44,9 @@ export interface StageView {
   categories: Record<string,string>
   current: Stage
   adjacent: (Stage|undefined)[]
-  filters: Filters
   starred: Set<string>
-  recent: string[]
   squad: boolean
   details: null | false | Intel
-  change: (filters: Filters) => void
   select: (id: string) => void
   history?: ()=>void
   mark: (id: string) => void
@@ -66,22 +54,18 @@ export interface StageView {
 }
 
 const order = new Intl.Collator("en", {numeric:true})
-export function searchStages(view: StageView, f: Filters) {
-  const query = f.keywords.trim().toLowerCase()
+export const fixedSquad=(stage:Stage)=>!!(stage.preset || stage.trainingCamp || stage.presetRoster)
+export function searchStages(stages:Stage[], keywords:string) {
+  const query = keywords.trim().toLowerCase()
   const tokens = query.split(/[\s/／]+/).filter(Boolean)
   const normal = (s:Stage)=>(!s.preview || !s.variant || s.variant==="NORMAL") && !["突袭","磨难","六星","Challenge","Six-star","Adverse"].includes(s.variant||s.difficulty)
   const rank = (s:Stage) => {
-    if (!query) return f.scope === "recent" ? view.recent.indexOf(s.id) : 0
+    if (!query) return 0
     const code = s.code.toLowerCase()
     if (code === query || s.id.toLowerCase() === query) return 0
     return code.startsWith(query) ? 1 : 2
   }
-  return view.catalog.filter(s =>
-    (!f.category || f.category === s.category) &&
-    (!f.zone || s.zone === f.zone) &&
-    (!f.variant || s.difficulty === f.variant) &&
-    (!f.restriction || s.preset === (f.restriction === "preset")) &&
-    (!f.scope || (f.scope === "star" ? view.starred.has(s.id) : view.recent.includes(s.id))) &&
+  return stages.filter(s =>
     tokens.every(word => [s.code,s.name,s.id,s.path,s.difficulty].some(x => x?.toLowerCase().includes(word)))
   ).sort((a,b) => rank(a) - rank(b) || (a.order??Infinity)-(b.order??Infinity) || order.compare(a.code,b.code) ||
     Number(normal(b)) - Number(normal(a)))

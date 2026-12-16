@@ -4,7 +4,7 @@ import {checkpoints,tiles,viewport,type Intel} from "./intel"
 import type {Tactics} from "./tactics"
 import {t} from "./roster"
 
-const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
+const {data,ui}=defineProps<{name:string;data:Intel;ui:Tactics}>()
 const field=ref<HTMLElement>(),svg=ref<SVGSVGElement>()
 const width=computed(()=>(data.cells[0]?.length||0)*50)
 const height=computed(()=>data.cells.length*50)
@@ -70,6 +70,7 @@ defineExpose({reveal(){
 <template>
   <div class="canvas" ref="canvas">
     <div class="floating">
+      <strong v-if="name" class="mapName">{{ name }}</strong>
       <div class="controls">
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
         <button id="route" :class="{on:path.length&&ui.route}" :aria-pressed="!!path.length&&ui.route"
@@ -111,13 +112,20 @@ defineExpose({reveal(){
   </div>
 </template>
 <style scoped>
-.canvas{flex:1;min-height:0;position:relative;background:var(--bg)}
+.canvas{container-type:inline-size;flex:1;min-height:0;position:relative;background:var(--bg)}
 #field{height:100%;padding:54px 0 60px}
 .floating,.legend{position:absolute;inset:10px 10px auto;z-index:1;pointer-events:none}
 .controls button,.legend{background:#121b24e6;border:1px solid var(--line);border-radius:5px}
 .controls button{pointer-events:auto;padding:5px 8px;font-size:13px}
 .controls button:hover{border-color:var(--mint)}
 #minus{margin-left:auto}
+.mapName{display:block;position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 344px);background:#101922dc;padding:5px 9px;border-radius:4px;font-size:14px;line-height:20px;text-align:center;overflow-wrap:anywhere}
+@container (max-width:560px){
+  .mapName{position:static;transform:none;max-width:100%;margin:0 auto 4px}
+  #field{padding-top:90px}
+  .controls{gap:3px}
+  .controls button{min-width:26px;padding-inline:4px}
+}
 .legend{inset:auto 10px 10px;padding:6px 10px;gap:9px;min-height:34px}
 #coord{margin-left:auto}
 @media(max-width:860px){.legend{font-size:10px}.controls button{padding-inline:4px}}

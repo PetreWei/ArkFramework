@@ -1,75 +1,118 @@
 <script setup lang="ts">
 import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
-import {operationKey,searchStages,type StageView,type Stage} from "./stages"
-import {t} from "./i18n"
+import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stages"
+import {roles,t} from "./i18n"
 import BattleControls from "./BattleControls.vue"
 const {view,expanded}=defineProps<{view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()
-const browser=ref<HTMLElement>(), input=ref<HTMLInputElement>()
-const f=reactive({...view.filters,category:view.current.category,zone:view.current.zone||"",scope:"",keywords:"",restriction:"",variant:""})
+const browser=ref<HTMLElement>()
+const f=reactive({category:view.current.category,zone:view.current.zone||"",keywords:"",custom:true,preset:true,bookmarked:false})
 const marked=reactive(new Set(view.starred))
 const code=(s:Stage)=>s.category==="DUEL"?s.code+" "+s.id.slice(-1).toUpperCase():s.code
-const families=computed(()=>{
+function representatives(stages:Stage[]){
   const entries=new Map<string,Stage>()
-  for(const s of view.catalog){
+  for(const s of stages){
     const key=operationKey(s), old=entries.get(key)
     if(!old || s.id===view.current.id || (old.id!==view.current.id && s.difficulty===view.current.difficulty))entries.set(key,s)
   }
   return [...entries.values()]
-})
-const chapter=computed(()=>families.value.filter(s=>s.category===view.current.category && s.zone===view.current.zone))
+}
+const stageHelp=computed(()=>t("点击关卡编号切换关卡，按 Alt + ↑ / ↓ 跨章节切换。","Use the stage menu to switch within a chapter. Alt + ↑ / ↓ moves across chapters."))
+const terminalHelp=computed(()=>t("选择模式或章节会打开最后一关。按 Ctrl + K 搜索所有关卡。","Choose a mode or chapter to open its last stage. Press Ctrl + K to search all stages."))
+const chapter=computed(()=>representatives(view.catalog.filter(s=>s.category===view.current.category && s.zone===view.current.zone)))
+const eligible=computed(()=>view.catalog.filter(s=>(fixedSquad(s)?f.preset:f.custom) && (!f.bookmarked || marked.has(s.id))))
+const families=computed(()=>representatives(eligible.value))
 const counts=computed(()=>{
   const map=new Map<string,number>()
   for(const s of families.value)map.set(s.category,(map.get(s.category)||0)+1)
   return map
 })
+const archiveOrder=[...Object.keys(roles).map(role=>"memory_"+role),"memory_","training_camp"]
 const areas=computed(()=>{
-  const zones=new Map<string,{name:string;count:number}>()
+  const zones=new Map<string,string>()
   for(const s of families.value){
-    if(f.category!==s.category || !s.zone)continue
-    const zone=zones.get(s.zone)??{name:s.area||s.path,count:0}
-    zone.count++
-    zones.set(s.zone,zone)
+    if(f.category===s.category && s.zone && !zones.has(s.zone))zones.set(s.zone,s.area||s.path)
   }
-  return [...zones]
+  const entries=[...zones]
+  if(f.category==="ARCHIVES")entries.sort(([a],[b])=>archiveOrder.indexOf(a)-archiveOrder.indexOf(b))
+  return entries
 })
-const variants=computed(()=>[...new Set(view.catalog.map(s=>s.difficulty))])
-const visited=ref(false),limit=ref(80)
-const rows=computed(()=>searchStages({...view,starred:marked},f))
+const visited=ref(expanded),limit=ref(80)
+const rows=computed(()=>{
+  if(f.keywords.trim())return searchStages(eligible.value,f.keywords)
+  return eligible.value.filter(s=>(!f.category || s.category===f.category) && (!f.zone || s.zone===f.zone))
+})
+const hint=computed(()=>{
+  const count=new Set(rows.value.map(operationKey)).size
+  return t("搜索 {n} 个关卡",count===1?"Search {n} stage":"Search {n} stages").replace("{n}",String(count))
+})
 const visible=computed(()=>rows.value.slice(0,limit.value))
 const results=ref<HTMLElement>()
 function resetList(){
   limit.value=80
   if(results.value)results.value.scrollTop=0
 }
-function browse(category:string,zone=""){
-  Object.assign(f,{category,zone,scope:"",keywords:"",variant:"",restriction:""})
-  if(category && !zone)f.zone=areas.value[0]?.[0]||""
-  resetList()
+async function reveal(){
+  const index=rows.value.findIndex(s=>s.id===view.current.id)
+  limit.value=Math.max(80,index+1)
+  await nextTick()
+  for(const button of Array.from(browser.value?.querySelectorAll<HTMLElement>('[aria-current=true]')??[])){
+    const list=button.closest<HTMLElement>("#categories,#areas,#matches")
+    if(!list)continue
+    const bounds=list.getBoundingClientRect(), rect=button.getBoundingClientRect()
+    if(rect.top<bounds.top || rect.bottom>bounds.bottom)list.scrollTop+=rect.top-bounds.top-8
+  }
 }
-function globalSearch(){
-  f.category=f.zone=""
+function follow(s:Stage,include=true){
+  f.category=s.category
+  f.zone=s.zone||""
+  f.keywords=""
+  if(include){
+    if(fixedSquad(s))f.preset=true
+    else f.custom=true
+    if(!marked.has(s.id))f.bookmarked=false
+  }
+  if(expanded)reveal()
+}
+function choose(id:string){
+  if(id===view.current.id)follow(view.current)
+  else if(id)view.select(id)
+}
+function browse(category:string,zone=""){
+  f.keywords=""
+  f.category=category
+  f.zone=zone || areas.value.at(-1)?.[0] || ""
   resetList()
+  const last=rows.value.at(-1)
+  if(last){
+    const key=operationKey(last)
+    const family=rows.value.filter(s=>operationKey(s)===key)
+    choose((family.find(s=>s.difficulty===t("普通","Normal")) ?? family[0]).id)
+  }
+}
+function filterChanged(){
+  resetList()
+  if(!f.keywords && !rows.value.length && f.category && counts.value.get(f.category))browse(f.category)
+}
+function bookmarks(){
+  f.bookmarked=!f.bookmarked
+  if(f.bookmarked){
+    f.category=f.zone=""
+    resetList()
+  }else if(!f.keywords)follow(view.current,false)
 }
 function mark(id:string){
   if(marked.has(id))marked.delete(id)
   else marked.add(id)
   view.mark(id)
 }
-function choose(id:string){
-  if(id && id!==view.current.id)view.select(id)
-}
-watch(()=>expanded,async value=>{
-  if(!value || visited.value)return
-  visited.value=true
-  browse(view.current.category,view.current.zone)
-  limit.value=Math.max(80,rows.value.findIndex(s=>s.id===view.current.id)+1)
-  await nextTick()
-  browser.value?.querySelectorAll('[aria-current=true]').forEach(el=>el.scrollIntoView({block:"nearest"}))
+watch(()=>expanded,value=>{
+  if(value){
+    visited.value=true
+    if(!f.keywords)reveal()
+  }
 })
-watch(()=>view.current.id,()=>{
-  if(!expanded && !f.keywords && !f.scope)browse(view.current.category,view.current.zone)
-})
+watch(()=>view.current.id,()=>follow(view.current))
 function shortcut(e:KeyboardEvent){
   if(e.isComposing || document.querySelector("dialog[open]"))return
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();emit("expand",true)}
@@ -85,45 +128,35 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
   <section ref="browser" id="stageCatalog" v-show="expanded" aria-labelledby="browseTitle">
     <template v-if="visited">
       <div class="head operationBar">
-        <h2 id="browseTitle">{{ t("选择关卡","Select stage") }}</h2>
-        <input id="search" ref="input" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
-          :placeholder="t('关卡编号、名称或 ID','Stage code, name or ID')" @input="globalSearch" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
+        <h2 id="browseTitle">{{ t("终端","Terminal") }}<sup tabindex="0" :aria-label="terminalHelp">ⓘ</sup></h2>
+        <button id="closeTerminal" @click="emit('expand',false)">{{ t("关闭","Close") }} ›</button>
       </div>
+      <div class="helpText" role="tooltip">{{ terminalHelp }}</div>
       <div class="filters">
-        <select id="variant" v-model="f.variant" :aria-label="t('难度','Difficulty')" @change="resetList">
-          <option value="">{{ t("全部难度","All difficulties") }}</option>
-          <option v-for="v in variants" :key="v">{{ v }}</option>
-        </select>
-        <select id="restriction" v-model="f.restriction" :aria-label="t('编队限制','Squad rules')" @change="resetList">
-          <option value="">{{ t("编队限制","Squad rules") }}</option>
-          <option value="free">{{ t("自由编队","Custom") }}</option>
-          <option value="preset">{{ t("预设编队","Preset") }}</option>
-        </select>
-        <select id="scope" v-model="f.scope" :aria-label="t('所有关卡','All stages')" @change="globalSearch">
-          <option value="">{{ t("所有关卡","All stages") }}</option>
-          <option value="star">{{ t("收藏","Starred") }}</option>
-          <option value="recent">{{ t("最近选择","Recent") }}</option>
-        </select>
-        <button id="reset" @click="browse(view.current.category,view.current.zone)">{{ t("重置","Reset") }}</button>
+        <input id="search" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
+          :placeholder="hint" :title="hint" @input="resetList" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
+        <button id="custom" :aria-pressed="f.custom" @click="f.custom=!f.custom;filterChanged()">{{ t("自由编队","Custom") }}</button>
+        <button id="preset" :aria-pressed="f.preset" @click="f.preset=!f.preset;filterChanged()">{{ t("预设编队","Preset") }}</button>
+        <button id="bookmarked" :aria-pressed="f.bookmarked" @click="bookmarks">{{ t("已收藏","Bookmarked") }}</button>
       </div>
       <div class="browser">
         <div id="categories">
-          <button v-for="(name,id) in view.categories" :data-category="id" :key="id" :disabled="!counts.get(id)" :aria-current="f.category===id" @click="browse(id)">{{ name }} <small>({{ counts.get(id)||0 }})</small></button>
+          <button v-for="(name,id) in view.categories" :data-category="id" :key="id" :disabled="!counts.get(id)" :aria-current="!f.keywords && f.category===id" @click="browse(id)">{{ name }} <small>({{ counts.get(id)||0 }})</small></button>
         </div>
-        <div id="areas" v-if="areas.length">
-          <button v-for="[id,area] in areas" :data-zone="id" :key="id" :aria-current="f.zone===id" @click="browse(f.category,id)">{{ area.name }} <small>({{ area.count }})</small></button>
+        <div id="areas" v-if="areas.length && !f.keywords">
+          <button v-for="[id,area] in areas" :data-zone="id" :key="id" :aria-current="!f.keywords && f.zone===id" @click="browse(f.category,id)">{{ area }}</button>
         </div>
         <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
           <div class="result" v-for="s in visible" :key="s.id">
-            <button :data-stage="s.id" :aria-current="s.id===view.current.id" @click="choose(s.id)">
-              <b>{{ code(s) }}</b> {{ s.name }} <small>{{ s.difficulty }}</small>
-              <small v-if="!f.zone">{{ s.path }}</small>
+            <button :data-stage="s.id" :title="s.name" :aria-label="[code(s),s.name,s.difficulty].join(' ')" :aria-current="s.id===view.current.id" @click="choose(s.id)">
+              <b>{{ code(s) }}</b><small v-if="s.difficulty!==t('普通','Normal') || s.category==='BOSS_RUSH'">{{ s.difficulty }}</small>
+              <span v-if="!f.zone || f.keywords">{{ s.name }} <small>{{ s.path }}</small></span>
             </button>
             <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
               <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" :fill="marked.has(s.id)?'currentColor':'none'"><path d="M5 3H15V17L10 13L5 17Z"/></svg>
             </button>
           </div>
-          <button v-if="!rows.length" @click="browse(view.current.category,view.current.zone)">{{ t("没有匹配项 · 重置筛选","No matches · Reset filters") }}</button>
+          <p v-if="!rows.length" role="status">{{ t("没有匹配的关卡","No matching stages") }}</p>
           <button v-if="limit<rows.length" @click="limit+=80">＋ {{ rows.length-limit }}</button>
         </div>
       </div>
@@ -133,42 +166,54 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
   <div class="head operationBar">
     <div class="quickControls">
       <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!expanded)">
-        <span aria-hidden="true">{{ expanded?'›':'‹' }}</span> {{ expanded?t("关闭","Close"):t("选择","Select") }}
+        <span aria-hidden="true">‹</span> {{ t("选择","Select") }}
       </button>
       <label class="quickStage" :title="view.current.difficulty">
-        {{ code(view.current) }}<small v-if="view.current.difficulty!==t('普通','Normal')">{{ view.current.difficulty }}</small> ▾
+        {{ code(view.current) }} ▾
         <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
           <option v-for="s in chapter" :key="s.id" :value="s.id">{{ code(s) }} {{ s.name }}</option>
         </select>
       </label>
     </div>
-    <h2>{{ t("关卡","Stage") }}</h2>
+    <h2>{{ t("关卡","Stage") }}<sup tabindex="0" :aria-label="stageHelp">ⓘ</sup></h2>
     <BattleControls/>
   </div>
+  <div class="helpText" role="tooltip">{{ stageHelp }}</div>
   <slot/>
   </section>
 </template>
 <style scoped>
-.stage,#stageCatalog{display:flex;flex-direction:column;min-height:0;min-width:0}
+.stage,#stageCatalog{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0}
 .stage{grid-area:stage}
 #stageCatalog{grid-area:catalog}
 .quickStage{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;background:#202a35;border:1px solid #354653;border-radius:5px;color:var(--mint);font-weight:600}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-#search{grid-area:1/1;width:100%;min-width:0;height:34px;font-size:13px;padding-inline:8px}
-.filters{display:flex;gap:8px;padding:10px 14px;overflow:auto;flex:none}
-.filters select{min-width:100px}
+#closeTerminal{grid-column:3;justify-self:end}
+#search{flex:1;min-width:80px;padding-inline:8px}
+.filters{display:flex;align-items:center;gap:8px;padding:10px 14px;overflow:auto;flex:none}
+.filters>*{font-size:13px;height:34px}
+.filters button{padding:0 9px;white-space:nowrap}
+.filters button[aria-pressed=true]{background:#193238;color:var(--mint);border-color:var(--mint)}
+#stageCatalog{container-type:inline-size}
+@container (max-width:475px){
+  .filters{padding-inline:6px;gap:4px}
+  .filters button{font-size:12px;padding-inline:4px}
+}
+#matches p{padding:8px;color:var(--soft)}
 .browser{display:flex;min-height:0;flex:1;border-top:1px solid var(--line)}
-.browser>div{overflow:auto;width:24%;padding:6px;border-right:1px solid var(--line)}
-#areas{width:30%}
+.browser>div{overflow:auto;width:28%;padding:6px;border-right:1px solid var(--line)}
+#areas{width:36%}
 #matches{flex:1;background:var(--bg)}
 .browser button{background:none;display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;padding:10px 12px}
 .browser button:hover{background:#253340}
 .browser button[aria-current=true]{background:#193238;color:var(--mint);box-shadow:inset 3px 0 var(--mint)}
 .result{display:flex;border-bottom:1px solid var(--line)}
 .result button+button{width:38px;flex:none}
-.result b{display:inline-block;min-width:75px;color:var(--mint)}
-.result small{margin-left:8px}
+.result b{color:var(--mint)}
+.result span{display:block;margin-top:3px}
+.result button:first-child{min-width:0;padding-inline:8px}
+.result small{margin-left:6px}
 @media(max-width:960px){.quickStage{padding-inline:5px;font-size:13px}}
 @media(max-width:670px){.browser{flex-direction:column}.browser>div,#areas{width:100%;height:22%}.head{flex-wrap:nowrap}}
 </style>

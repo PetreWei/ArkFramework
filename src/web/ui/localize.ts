@@ -41,7 +41,6 @@ export async function localize(code:string,persist=false) {
   en=code==="en"?local:english
   preferences.locale=code
   preferences.en=code==="en"
-  catalog.variant=""
   filters.branch=filters.factions=filters.query=""
   filters.page=0
   const id=catalog.current?.id

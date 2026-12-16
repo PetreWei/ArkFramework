@@ -277,11 +277,6 @@ function readFile() {
 #clear:enabled:hover{color:var(--mint);border-color:currentColor}
 .library{container-type:inline-size;grid-area:operators;padding:0 14px 14px;min-width:0}
 .lineup,.library{position:relative}
-.operationBar h2{gap:4px}
-.operationBar sup{color:var(--soft);font:12px sans-serif;cursor:help;align-self:flex-start}
-.operationBar sup:is(:hover,:focus){color:var(--mint)}
-.helpText{display:none;position:absolute;z-index:5;top:44px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#0c141d;border:1px solid #435566;border-radius:5px;padding:9px 12px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px #0006}
-.operationBar:has(sup:is(:hover,:focus))+.helpText{display:block}
 #closeOperators{justify-self:start}
 .library.receiving{border-color:var(--mint)}
 .library .searchBar{padding-inline:0;gap:8px;flex-wrap:nowrap}

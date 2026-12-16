@@ -12,7 +12,7 @@ import { computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue"
 
 
 import StagePicker from "./StagePicker.vue"
-import type { StageView } from "./stages"
+import { fixedSquad, type StageView } from "./stages"
 const {view} = defineProps<{view:StageView}>()
 import {t} from "./i18n"
 const panes = ["enemies", "timeline","details","records"] as const
@@ -39,7 +39,7 @@ function navigate(e:KeyboardEvent) {
 }
 const fixed=computed(()=>catalog.presetBuilds[view.current.id])
 const ids=computed(()=>view.current.trainingCamp ? fixed.value?.map(m=>m.id) : view.current.presetRoster)
-const locked=computed(()=>view.current.preset || view.current.trainingCamp || !!ids.value)
+const locked=computed(()=>fixedSquad(view.current))
 // A different data revision must never assign a build to the wrong slot.
 const builds=computed(()=>fixed.value?.length===ids.value?.length &&
   fixed.value?.every((m,i)=>m.id===ids.value?.[i]) ? fixed.value : undefined)
@@ -70,6 +70,11 @@ function escape(event:KeyboardEvent){
 watch(locked,value=>{if(value && drawer.value==="squad")show("")})
 onMounted(()=>window.addEventListener("keydown",escape))
 onUnmounted(()=>window.removeEventListener("keydown",escape))
+const mapName=computed(()=>{
+  const {name,code,difficulty}=view.current
+  const label=name && name!=="—" ? name : code
+  return difficulty===t("普通","Normal") ? label : label+" · "+difficulty
+})
 const intel=ref<HTMLElement>()
 const map=ref<InstanceType<typeof TacticalMap>>()
 </script>
@@ -92,8 +97,8 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :data="view.details" :ui="ui"/>
-      <p v-else class="scripted" role="status">{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
+      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :name="mapName" :data="view.details" :ui="ui"/>
+      <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>
   <aside :key="view.selection" ref="intel" class="intelPanel">
