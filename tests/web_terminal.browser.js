@@ -112,9 +112,14 @@ async page=>{
   await el("#areas button").first().click()
   await el('[data-stage="camp_01"]').click()
   await active("camp_01")
-  for(const selector of ['[data-stage="camp_01"]',"#quest option:checked",".mapName"]){
+  for(const selector of ['[data-stage="camp_01"]',"#quest option:checked"]){
     await page.waitForFunction(s=>document.querySelector(s)?.textContent.trim()==="Chernobog",selector)
   }
+  await page.waitForFunction(()=>document.querySelector(".mapName")?.textContent==="Ursus Chernobog")
+  await el("#search").fill("0-1")
+  await el("#search").press("Enter")
+  await active("main_00-01")
+  await page.waitForFunction(()=>document.querySelector(".mapName")?.textContent==="0-1 Collapse")
   check(!await pressed("custom") && !await pressed("preset") && !await pressed("bookmarked"),"Filter defaults")
   await mode("ARCHIVES")
   await active("ch_7")

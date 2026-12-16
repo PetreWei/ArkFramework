@@ -72,7 +72,10 @@ onMounted(()=>window.addEventListener("keydown",escape))
 onUnmounted(()=>window.removeEventListener("keydown",escape))
 const mapName=computed(()=>{
   const {name,code,difficulty}=view.current
-  const label=name && name!=="—" ? name : code
+  const prefix=code?.trim()==="—" ? "" : code?.trim()
+  const title=name?.trim()==="—" ? "" : name?.trim()
+  const label=prefix && title && title!==prefix && !title.startsWith(prefix+" ")
+    ? prefix+" "+title : title || prefix || "—"
   return difficulty===t("普通","Normal") ? label : label+" · "+difficulty
 })
 const intel=ref<HTMLElement>()
@@ -113,7 +116,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
         <section v-if="active==='details'" id="panel-details" role="tabpanel" aria-labelledby="tab-details">
           <div class="details">
             <small>{{ view.current.path }}</small>
-            <h2>{{ view.current.category==="CAMPAIGN" ? mapName : view.current.code+" "+view.current.name }}</h2>
+            <h2>{{ view.current.category==="CAMPAIGN" ? view.current.name : view.current.code+" "+view.current.name }}</h2>
             <p>{{ view.current.difficulty }} · {{ view.current.id }}</p>
             <p v-if="view.current.preview">{{ t("仅供预览","Preview only") }}</p>
             <p v-if="locked">{{ t("预设编队","Preset squad") }}</p>
