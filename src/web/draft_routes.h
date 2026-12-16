@@ -3,20 +3,30 @@
 #include <httplib.h>
 #include <fstream>
 #include <mutex>
+#include <map>
 
 namespace ark::web {
 // One revision per server session. Stale tabs cannot overwrite a newer draft.
 class DraftRoutes {
     std::mutex draftMutex;
-    unsigned long long revision = 0;
-    const std::filesystem::path draft;
+    std::map<std::filesystem::path, unsigned long long> revisions;
+    const std::filesystem::path directory;
+
+    std::filesystem::path fileFor(const httplib::Request& req) const {
+        if (req.path == "/api/v1/draft") return directory / "web-draft.json";
+        return directory / ("web-plans-" + req.matches[1].str() + ".json");
+    }
 public:
     explicit DraftRoutes(const std::filesystem::path& root)
-        : draft(ark::paths::config(root, "web-draft.json")) {}
+        : directory(ark::paths::config(root, "web-draft.json").parent_path()) {}
 
     void bind(httplib::Server& server, std::string origin, std::string (*randomName)()) {
-        server.Get("/api/v1/draft", [this](const httplib::Request&, httplib::Response& res) {
+        const std::string pattern = R"(/api/v1/(?:draft|plans/([0-9a-f]{64})))";
+        server.Get(pattern, [this](const httplib::Request& req, httplib::Response& res) {
+            const auto draft = fileFor(req);
             std::lock_guard lock(draftMutex);
+            const auto it = revisions.find(draft);
+            const auto revision = it == revisions.end() ? 0 : it->second;
             res.set_header("Cache-Control", "no-store");
             res.set_header("ETag", "\"" + std::to_string(revision) + "\"");
             std::error_code error;
@@ -32,7 +42,7 @@ public:
             if (!file.read(body.data(), static_cast<std::streamsize>(size))) { res.status = 500; return; }
             res.set_content(body, "application/json; charset=utf-8");
         });
-        server.Post("/api/v1/draft", [this, origin, randomName](const httplib::Request& req, httplib::Response& res) {
+        server.Post(pattern, [this, origin, randomName](const httplib::Request& req, httplib::Response& res) {
             if (req.get_header_value("Origin") != origin ||
                 req.get_header_value("Content-Type") != "application/json") {
                 res.status = 403;
@@ -43,7 +53,9 @@ public:
                 res.status = 400;
                 return;
             }
+            const auto draft = fileFor(req);
             std::lock_guard lock(draftMutex);
+            auto& revision = revisions[draft];
             if (req.get_header_value("If-Match") != "\"" + std::to_string(revision) + "\"") {
                 res.status = 412;
                 return;

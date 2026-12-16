@@ -4,7 +4,7 @@ import {json} from "./api"
 import {preferences,session} from "./stores"
 
 // Keep a bounded set of drafts in this tab. Drafts never enter saved squad data.
-type Placement={x:number;y:number;turn:number}
+export type Placement={x:number;y:number;turn:number}
 const drafts=new Map<string,Record<string,Placement>>()
 export function planFor(key:string){
   const plan=drafts.get(key)??reactive<Record<string,Placement>>({})
@@ -17,15 +17,16 @@ export function planFor(key:string){
 // Keep map state when switching tabs or UI language. Reset on a new stage selection.
 let current=-1
 const ui=reactive({
-  filter:-1, group:"*", selected:0,ordinal:0, labels:true, route:true, locked:"",
+  filter:-1, group:"*", selected:0,ordinal:0,clock:-1, labels:true, route:true, locked:"",
   pan:viewport(0,0,1,0,0)
 })
-watch(()=>ui.selected,()=>{ui.ordinal=0},{flush:"sync"})
+watch(()=>ui.selected,()=>{ui.ordinal=0;ui.clock=-1},{flush:"sync"})
+watch(()=>[ui.filter,ui.group],()=>{ui.clock=-1},{flush:"sync"})
 export type Tactics=typeof ui
 export function tactics(selection:number) {
   if(current!==selection) {
     current=selection
-    Object.assign(ui,{filter:-1,group:"*",selected:0,ordinal:0,route:true,locked:"",pan:viewport(0,0,1,0,0)})
+    Object.assign(ui,{filter:-1,group:"*",selected:0,ordinal:0,clock:-1,route:true,locked:"",pan:viewport(0,0,1,0,0)})
   }
   return ui
 }

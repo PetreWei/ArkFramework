@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import Plans from "./Plans.vue"
 import RoutePreview from "./RoutePreview.vue"
-import {computed,ref,watch} from "vue"
-import {fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
-import {planFor,type Tactics} from "./tactics"
+import {computed,onUnmounted,ref,watch} from "vue"
+import {playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {planFor,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
 const {stage,data,ui,info,ranges,preset,builds,names}=defineProps<{
@@ -20,6 +21,49 @@ const trace=computed(()=>{
   return traceRoute(info.walk,r)
 })
 const rate=ref(1),playing=ref(false)
+const groups=computed(()=>fragments(data.events,ui.filter))
+const groupIndex=computed(()=>groups.value.findIndex(g=>g.indexes.includes(ui.selected)))
+const currentGroup=computed(()=>groups.value[groupIndex.value])
+function stepFragment(direction:number){
+  const next=groups.value[groupIndex.value+direction]
+  if(!next)return
+  pause()
+  if(ui.group!=="*")ui.group=next.key
+  ui.selected=next.indexes[0]
+  ui.clock=0
+}
+const sequence=computed(()=>info&&currentGroup.value?playback(data,info,currentGroup.value.indexes):undefined)
+const running=ref(false)
+const moving=computed(()=>ui.clock<0?[]:sequence.value?.tracks.flatMap(item=>{
+  const point=positionAt(item.track,ui.clock)
+  return point?[{...item,point}]:[]
+})||[])
+const activeRoutes=computed(()=>new Map(moving.value.map(item=>[item.route,item.lines])))
+let frame=0,last=0
+function pause(){
+  cancelAnimationFrame(frame)
+  running.value=false
+}
+function tick(now:number){
+  if(!running.value||!sequence.value||ui.clock<0)return pause()
+  if(now-last<32){frame=requestAnimationFrame(tick);return}
+  ui.clock=Math.min(sequence.value.duration,ui.clock+(now-last)*rate.value/1000)
+  last=now
+  if(ui.clock>=sequence.value.duration)return pause()
+  frame=requestAnimationFrame(tick)
+}
+function toggle(){
+  if(running.value)return pause()
+  if(ui.clock>=(sequence.value?.duration??0))ui.clock=0
+  running.value=true
+  last=performance.now()
+  frame=requestAnimationFrame(tick)
+}
+watch(()=>ui.clock>=0,enabled=>{
+  pause()
+  if(enabled){playing.value=false;shelf.value=false}
+})
+onUnmounted(pause)
 const routes=computed(()=>{
   const result=new Map<number,number>()
   for(const group of fragments(data.events,ui.filter)){
@@ -57,13 +101,26 @@ watch([team,placements],([ids,plan])=>{
   for(const id of Object.keys(plan))if(!ids.includes(id))delete plan[id]
 },{immediate:true,deep:true})
 watch([picked,placements],([id,plan])=>{turn.value=plan[id]?.turn??0},{immediate:true})
-function legal(x:number,y:number,id:string){
+const shelf=ref(false)
+watch([placements,planning],()=>{shelf.value=false})
+function validatePlan(units:Record<string,Placement>){
+  const cap=info?.stats.characterLimit
+  if(!info||!ranges||(cap && cap>0 && Object.keys(units).length>cap))return false
+  return Object.entries(units).every(([id,p])=>team.value.includes(id)&&legal(p.x,p.y,id,units))
+}
+function loadPlan(units:Record<string,Placement>){
+  clearPlan()
+  Object.assign(placements.value,units)
+  picked.value=Object.keys(units)[0]
+  turn.value=units[picked.value]?.turn??0
+}
+function legal(x:number,y:number,id:string,units=placements.value){
   const field=data.cells[y]?.[x]
   const unit=ranges?.units[id]
   if(!field||!unit||info?.excluded.includes(id)||field.terrain==="NONE")return false
   if(field.terrain!=="ALL"&&field.terrain!==unit.position&&unit.position!=="ALL")return false
   if(info?.blocked.some(([a,b])=>a===x&&b===data.cells.length-1-y))return false
-  return !Object.entries(placements.value).some(([k,p])=>k!==id&&x===p.x&&y===p.y)
+  return !Object.entries(units).some(([k,p])=>k!==id&&x===p.x&&y===p.y)
 }
 function place(label:string,id=picked.value){
   const c=grid.value.find(c=>c.label===label)
@@ -201,17 +258,19 @@ function finish(e:PointerEvent) {
 }
 defineExpose({reveal(){
   const el=field.value
-  if(el&&el.getBoundingClientRect().bottom<150)el.scrollIntoView({block:"center"})
+  if(!el)return
+  const rect=el.getBoundingClientRect()
+  if(rect.top<0||rect.bottom>window.innerHeight)el.scrollIntoView({block:"center"})
 }})
 </script>
 <template>
-  <div class="canvas" ref="canvas">
+  <div class="canvas" :class="{replaying:ui.clock>=0}" ref="canvas">
     <div class="floating">
       <strong v-if="name" class="mapName">{{ name }}</strong>
       <div class="controls">
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
-        <button id="route" :class="{on:path.length&&ui.route}" :aria-pressed="!!path.length&&ui.route"
-          :disabled="!path.length" @click="ui.route=!ui.route">{{ t("路线","Route") }}</button>
+        <button id="route" :class="{on:(path.length||ui.clock>=0)&&ui.route}" :aria-pressed="!!(path.length||ui.clock>=0)&&ui.route"
+          :disabled="ui.clock<0&&!path.length" @click="ui.route=!ui.route">{{ t("路线","Route") }}</button>
         <button id="minus" :disabled="ui.pan.zoom<=1" :aria-label="t('缩小','Zoom out')" @click="scale(-.25)">−</button>
         <button id="fit" :title="t('重置缩放','Reset zoom')" @click="fit">{{ Math.round(ui.pan.zoom*100) }}%</button>
         <button id="plus" :disabled="ui.pan.zoom>=4" :aria-label="t('放大','Zoom in')" @click="scale(.25)">+</button>
@@ -239,9 +298,14 @@ defineExpose({reveal(){
             <text v-if="ui.labels&&!c.entry&&!c.goal" class="cellLabel" x="4" y="13">{{ c.label }}</text>
             <rect width="48" height="48" :fill="planning&&legal(c.x,c.y,picked)?'#5deeb830':'transparent'"/>
           </g>
-          <g v-if="ui.route&&path.length" pointer-events="none">
+          <g v-if="ui.route&&ui.clock>=0" pointer-events="none">
+            <g v-for="[route,lines] in activeRoutes" :key="route" :data-playing-route="route">
+              <polyline v-for="(line,i) in lines" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+            </g>
+          </g>
+          <g v-else-if="ui.route&&path.length" pointer-events="none">
             <polyline v-for="(line,i) in trace?.lines??[path]" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
-            <RoutePreview v-if="trace&&!trace.incomplete" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"/>
+            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"/>
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
             <g v-for="(wait,i) in trace?.waits" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
@@ -257,12 +321,40 @@ defineExpose({reveal(){
             </g>
           </g>
         </g>
+        <g :transform="transform" v-if="ui.clock>=0" pointer-events="none">
+            <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :data-route="item.route"
+              :transform="'translate('+item.point.join(' ')+')'">
+              <circle r="11" fill="#291f18" :stroke="item.index===ui.selected?'#ffda81':'#ffa47e'" stroke-width="2"/>
+              <text y="4" fill="white" text-anchor="middle" font-size="11">{{ item.enemy+1 }}</text>
+            </g>
+          </g>
       </svg>
       <p v-else>{{ t("无地图数据","No map data") }}</p>
     </div>
+    <div v-if="ui.clock>=0&&sequence&&spawn" class="playback">
+      <div>
+        <button id="prevFragment" :aria-label="t('上一片段','Previous fragment')" :disabled="groupIndex<=0" @click="stepFragment(-1)">‹</button>
+        <b>{{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }}</b>
+        <button id="nextFragment" :aria-label="t('下一片段','Next fragment')" :disabled="groupIndex+1>=groups.length" @click="stepFragment(1)">›</button>
+        <span>{{ t("估算","Estimate") }} · {{ ui.clock.toFixed(1) }} / {{ sequence.duration }}s</span>
+        <small v-if="sequence.skipped">{{ t("未模拟","Skipped") }} ×{{ sequence.skipped }}</small>
+        <button :aria-label="t('关闭','Close')" @click="ui.clock=-1">×</button>
+      </div>
+      <div>
+        <button id="playFragment" :disabled="!sequence.duration" :aria-label="t('播放暂停','Play or pause')" @click="toggle">{{ running?'Ⅱ':'▶' }}</button>
+        <input id="seekFragment" type="range" min="0" :max="sequence.duration" step="0.05" v-model.number="ui.clock" @input="pause" :aria-label="t('片段时间','Fragment time')">
+        <button @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
+      </div>
+      <div class="enemyKey">
+        <small v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id">{{ id+1 }} · {{ data.enemies[id]?.name }}</small>
+      </div>
+    </div>
+    <Plans v-if="shelf&&planning" :stage="stage" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
     <div class="legend">
       <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
+      <button v-if="info&&spawn" id="fragment" :aria-pressed="ui.clock>=0" @click="shelf=false;ui.clock=ui.clock<0?0:-1">{{ t("回放","Playback") }}</button>
       <template v-if="planning">
+        <button id="plans" :aria-expanded="shelf" @click="ui.clock=-1;shelf=!shelf">{{ t("方案","Plans") }}</button>
         <select v-model="picked" :aria-label="t('干员','Operator')"><option v-for="id in team" :key="id" :value="id">{{ nameOf(id) }}</option></select>
         <button id="rotate" :title="t('旋转','Rotate')" @click="rotate">{{ ['→','↓','←','↑'][turn] }} ↻</button>
         <button v-if="skillRange" id="skillRange" :aria-pressed="skillMode" :title="t('技能范围','Skill range')" @click="skillMode=!skillMode">S{{ member?.skill }}</button>
@@ -270,12 +362,15 @@ defineExpose({reveal(){
         <button @click="clearPlan">{{ t("清空","Clear") }}</button>
         <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
       </template>
+      <template v-else-if="ui.clock>=0&&spawn">
+        <span class="spawnReadout">{{ t("场上敌人","On map") }} · {{ moving.length }}</span>
+      </template>
       <template v-else-if="spawn">
         <select v-if="routes.length" id="routePick" :aria-label="t('路线','Route')" :value="routes.find(([r])=>r===spawn.route)?.[1]??-1" @change="selectRoute">
           <option disabled value="-1">—</option>
           <option v-for="[r,i] in routes" :key="r" :value="i">{{ t('路线','Route') }} {{ r+1 }}</option>
         </select>
-        <template v-if="ui.route&&trace&&!trace.incomplete&&trace.lines.length">
+        <template v-if="ui.clock<0&&ui.route&&trace&&!trace.incomplete&&trace.lines.length">
           <button id="previewRoute" :aria-pressed="playing" :title="t('路线示意','Route preview')" @click="playing=!playing">{{ playing?"Ⅱ":"▶" }}</button>
           <button id="routeSpeed" @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
         </template>
@@ -291,7 +386,15 @@ defineExpose({reveal(){
   </div>
 </template>
 <style scoped>
+.playback{position:absolute;bottom:66px;left:10px;right:10px;background:#101922ed;border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px;z-index:2}
+.playback>div{display:flex;align-items:center;gap:10px}
+.playback input{flex:1;min-width:0;height:20px;accent-color:#62efdb}
+.playback button:last-child{margin-left:auto}
+.playback button{padding:3px 7px;font-size:12px}
+.playback small{color:#ffcb88}
+.enemyKey{overflow:auto;white-space:nowrap}
 .canvas{container-type:inline-size;flex:1;min-height:0;position:relative;background:var(--bg)}
+.replaying #field{padding-bottom:160px}
 #field{height:100%;padding:54px 0 60px}
 .floating,.legend{position:absolute;inset:10px 10px auto;z-index:1;pointer-events:none}
 .controls button,.legend{background:#121b24e6;border:1px solid var(--line);border-radius:5px}

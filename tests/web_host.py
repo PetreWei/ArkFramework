@@ -91,6 +91,14 @@ def run(exe, root, real, offline=False):
             _, saved = request(draft, 204, edit, "POST", body)
             assert saved["ETag"] != head["ETag"]
             request(draft, 412, edit, "POST", body.replace("main", "stale"))
+            plans = "/api/v1/plans/" + "a" * 64
+            request(plans, 401, {})
+            request(plans + "b", 404)
+            payload = '{"version":1,"stage":"main","layouts":[]}'
+            request(plans, 204, edit, "POST", payload)
+            request(plans, 412, edit, "POST", payload)
+            assert json.loads(request(plans)[0]) == json.loads(payload)
+            assert json.loads(request("/api/v1/plans/" + "b" * 64)[0]) is None
             assert read("draft") == json.loads(body)
             assert (root/"config/web-draft.json").read_text() == body
             assert not list(root.rglob("web-draft-*.tmp"))

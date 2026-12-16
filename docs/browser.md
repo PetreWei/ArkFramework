@@ -213,3 +213,30 @@ during read-only preset inspection. This tab remembers up to 32 recent plans
 by stage and squad slot until refresh. Map arrows stay within the selected
 timeline fragment and enemy filter. Planning does not issue commands or model skill effects, changing terrain,
 or dynamic deployment costs. Stage stats describe the base level options.
+
+### Named plans
+
+Open **Plan → Plans**, enter a name and save the current placements. Select
+a name to load it, or reuse the name to overwrite it after confirmation.
+Saved layouts are available to any compatible squad on that stage. They
+store operator IDs, coordinates and facing only. Importing a JSON layout
+applies it to the working draft after validation. Save it explicitly to
+keep it. A missing operator, conflicting tile or different stage prevents
+the entire import.
+
+The local host keeps each stage's plans in a separate file under
+`runtime/config/web-plans-<stage hash>.json` with a 16 KiB limit per stage.
+Stale tabs must reopen Plans to read the latest revision before writing.
+
+### Fragment playback
+
+Select a timeline row and choose **Playback**. Play, pause, seek, or change
+speed on the map. Numbered markers match the enemy key. The clock starts
+at the fragment boundary. Use the arrows to step between fragments, including
+across waves. Each fragment starts paused with a fresh clock.
+
+Movement estimates use static path lengths, enemy movement speeds, fixed
+waits and fragment-relative waits. The skipped count includes conditional
+and branch spawns, unresolved routes and unknown speeds. Markers do not
+carry over from earlier fragments. Combat, blocking and speed changes are
+outside this preview. Playback and plan changes never issue game commands.

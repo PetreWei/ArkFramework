@@ -81,7 +81,7 @@ export function spawnOffset(event:Spawn,ordinal:number){
   return Math.round((event.delay+k*event.interval)*1000)/1000
 }
 
-export type RouteInfo={mode:string;start:Point;end:Point;steps:[string,Point|number][];diagonal:boolean}
+export type RouteInfo={mode:string;start:Point;end:Point;steps:[string|number,Point|number][];diagonal:boolean}
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
   heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
@@ -125,7 +125,7 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
 
 export function traceRoute(rows:string[],r:RouteInfo){
   const pixel=([x,y]:Point):Point=>[x*50+24,(rows.length-1-y)*50+24]
-  const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number}[]=[]
+  const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number}[]=[]
   let last:Point|undefined=r.start, incomplete=false
   nodes.push(pixel(last))
   function move(to:Point){
@@ -141,8 +141,8 @@ export function traceRoute(rows:string[],r:RouteInfo){
     if(kind==="DISAPPEAR")last=undefined
     else if(kind==="APPEAR_AT_POS"&&Array.isArray(value)){last=undefined;move(value)}
     else if(kind==="MOVE"&&Array.isArray(value))move(value)
-    else if(kind.startsWith("WAIT")&&last&&typeof value==="number")
-      waits.push({point:pixel(last),kind,time:value})
+    else if(typeof kind==="string"&&kind.startsWith("WAIT")&&last&&typeof value==="number")
+      waits.push({point:pixel(last),kind,time:value,before:lines.length})
     else incomplete=true
   }
   if(last)move(r.end)
@@ -168,4 +168,57 @@ export function routePosition(path:ReturnType<typeof routeSegments>,distance:num
   const s=path.segments.find(s=>s.end>offset)!
   const k=1-(s.end-offset)/s.length
   return [s.a+s.dx*k,s.b+s.dy*k]
+}
+
+type Motion={from:Point;to:Point;start:number;end:number}
+export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,start:number){
+  if(trace.incomplete||!Number.isFinite(speed)||speed<=0)return []
+  const result:Motion[]=[]
+  let time=start
+  for(let i=0;i<=trace.lines.length;i++){
+    for(const wait of trace.waits){
+      if(wait.before!==i)continue
+      if(wait.kind!=="WAIT_FOR_SECONDS"&&wait.kind!=="WAIT_CURRENT_FRAGMENT_TIME")return []
+      const end=wait.kind==="WAIT_FOR_SECONDS"?time+wait.time:Math.max(time,wait.time)
+      if(end>time)result.push({from:wait.point,to:wait.point,start:time,end})
+      time=end
+    }
+    const line=trace.lines[i]
+    if(!line)break
+    for(let j=1;j<line.length;j++){
+      const from=line[j-1],to=line[j]
+      const end=time+Math.hypot(to[0]-from[0],to[1]-from[1])/(50*speed)
+      if(end>time)result.push({from,to,start:time,end})
+      time=end
+    }
+  }
+  return result
+}
+
+export function positionAt(track:Motion[],time:number):Point|undefined{
+  const s=track.find(s=>time>=s.start&&time<s.end)
+  if(!s)return
+  const k=(time-s.start)/(s.end-s.start)
+  return [s.from[0]+k*(s.to[0]-s.from[0]),s.from[1]+k*(s.to[1]-s.from[1])]
+}
+
+export function playback(data:Intel,info:TacticalData,indexes:number[]){
+  const paths=new Map<number,ReturnType<typeof traceRoute>>()
+  let duration=0,skipped=0
+  const tracks=[]
+  for(const index of indexes){
+    const e=data.events[index]
+    const route=info.routes[e.route]
+    if(e.branch||e.conditional||!route){skipped+=e.count;continue}
+    if(!paths.has(e.route))paths.set(e.route,traceRoute(info.walk,route))
+    const trace=paths.get(e.route)!
+    for(let k=0;k<e.count;k++){
+      const time=spawnOffset(e,k)
+      const track=trajectory(trace,Number(data.enemies[e.enemy]?.speed),time)
+      if(!track.length){skipped++;continue}
+      duration=Math.max(duration,track[track.length-1].end)
+      tracks.push({index,k,time,track,enemy:e.enemy,route:e.route,lines:trace.lines})
+    }
+  }
+  return {tracks,duration:Math.ceil(duration),skipped}
 }

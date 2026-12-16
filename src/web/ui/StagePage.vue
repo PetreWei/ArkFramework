@@ -160,7 +160,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
             <span>{{ t("常规出兵","Main spawns") }} <b>{{ view.details.total }}</b></span>
             <span v-if="view.details.branchCount">{{ t("分支出兵","Branch spawns") }} <b>{{ view.details.branchCount }}</b></span>
           </div>
-          <Timeline :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
+          <Timeline :can-play="!!info" :data="view.details" :ui="ui" @reveal="map?.reveal()"/>
           </template>
         </section>
         </template>

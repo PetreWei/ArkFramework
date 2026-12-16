@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -59,3 +59,15 @@ const special=tiles([[cell("tile_lava"),cell("tile_road")]],{
 })
 assert.ok(special[0].hazard && special[1].blocked && special[1].wall)
 assert.equal(special[1].device,"device")
+
+const timed=trajectory(warp,1,2)
+assert.equal(positionAt(timed,1),undefined)
+assert.deepEqual(positionAt(timed,5),[24,74])
+assert.deepEqual(positionAt(timed,6.5),[124,99])
+assert.equal(positionAt(timed,7),undefined)
+assert.ok(traceRoute(terrain,{...walk,steps:[[8,0]]}).incomplete)
+const seq=playback({events:[base,{...base,conditional:true},{...base,branch:"x"}],enemies:[{speed:"2"}]},
+  {routes:[walk],walk:terrain},[0,1,2])
+assert.equal(seq.skipped,6)
+assert.equal(seq.tracks.length,3)
+assert.equal(seq.duration,10)

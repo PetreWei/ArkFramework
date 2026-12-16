@@ -4,12 +4,13 @@ import {spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
 const vEnemy={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,true)}}
-const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
+const {data,ui,canPlay}=defineProps<{canPlay:boolean;data:Intel;ui:Tactics}>()
 const emit=defineEmits<{reveal:[]}>()
 const events=ref<HTMLElement>(),limit=ref(10)
 const active=computed(()=>data.events[ui.selected])
 const groups=computed(()=>fragments(data.events,ui.filter))
 const visible=computed(()=>groups.value.filter(g=>ui.group==="*"||ui.group===g.key))
+const currentKey=computed(()=>groups.value.find(g=>g.indexes.includes(ui.selected))?.key)
 const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
   ...group, rows:group.indexes.map(index=>{
     const spawn=data.events[index]
@@ -52,6 +53,7 @@ function more(){
   if(el && limit.value<visible.value.length && el.scrollTop+el.clientHeight>=el.scrollHeight-100)limit.value+=10
 }
 function select(index:number) {
+  ui.clock=-1
   ui.selected=index
   ui.route=true
   emit("reveal")
@@ -65,14 +67,15 @@ function select(index:number) {
       <button v-if="ui.filter>=0" id="clearEnemy" @click="clearFilter" :title="t('全部敌人','All enemies')">
         {{ data.enemies[ui.filter]?.name }} ×
       </button>
+      <button v-if="active&&canPlay" id="timelinePlay" @click="ui.clock=0;emit('reveal')">{{ t("回放","Playback") }}</button>
       <select id="groups" :aria-label="t('出兵片段','Spawn fragment')" :value="ui.group" @change="chooseGroup">
         <option value="*">{{ t("全部片段","All fragments") }}</option>
         <option v-for="g in groups" :key="g.key" :value="g.key">{{ label(g.first) }}</option>
       </select>
     </div>
-    <label v-if="active && active.count>1" class="spawnCursor">
+    <label v-if="ui.clock<0 && active && active.count>1" class="spawnCursor">
       <span>{{ data.enemies[active.enemy]?.name }} · {{ ui.ordinal+1 }}/{{ active.count }}</span>
-      <input type="range" min="0" :max="active.count-1" v-model.number="ui.ordinal">
+      <input type="range" min="0" :max="active.count-1" v-model.number="ui.ordinal" @input="ui.clock=-1">
       <output :class="{conditional:active.conditional||active.branch}">
         +{{ spawnOffset(active,ui.ordinal) }}s {{ active.conditional||active.branch?t("条件","Cond."):"" }}
       </output>
@@ -90,6 +93,7 @@ function select(index:number) {
           :data-event="index" :title="data.enemies[spawn.enemy]?.name+' · '+t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
           <span class="spawnIcon"><img v-if="data.enemies[spawn.enemy]" :key="spawn.enemy" v-enemy="data.enemies[spawn.enemy].id" :alt="data.enemies[spawn.enemy].name">×{{ spawn.count }}</span>
           <span class="track" aria-hidden="true"><em :style="{left:left+'%',width:width+'%'}"></em>
+            <b v-if="ui.clock>=0&&g.key===currentKey&&ui.clock<=g.duration" class="timeLine" :style="{left:100*ui.clock/g.duration+'%'}"></b>
             <i v-for="(position,k) in dots" :key="k" :style="{left:position+'%'}"></i>
           </span>
           <small>+{{ spawn.delay }}s　{{ spawn.conditional||spawn.branch?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}</small>
@@ -100,6 +104,7 @@ function select(index:number) {
   </section>
 </template>
 <style>
+.timeLine{position:absolute;top:-9px;bottom:-9px;width:2px;background:#62efdb;z-index:1;pointer-events:none}
 .spawnCursor{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;font-variant-numeric:tabular-nums}
 .spawnCursor input{flex:1;min-width:60px;accent-color:#56e2d2}
 .spawnCursor output{white-space:nowrap}
