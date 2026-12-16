@@ -186,13 +186,6 @@ inline constexpr Label windowError{{
     L"状態ウィンドウを開けません。Windows エラー ",
     L"상태 창을 열 수 없습니다. Windows 오류 "
 }};
-inline constexpr Label migrationError{{
-    L"运行目录迁移未完成。原文件已保留，请检查目录冲突。",
-    L"執行目錄遷移未完成。原檔案已保留，請檢查目錄衝突。",
-    L"Migration incomplete. Original files preserved. Check for directory conflicts.",
-    L"移行が完了しませんでした。元のファイルは保持されています。競合を確認してください。",
-    L"이전 실패. 원본 파일은 보존되었습니다. 폴더 충돌을 확인하세요."
-}};
 inline constexpr Label switchPrompt{{
     L"工作台程序已更换。切换到本次启动的版本？\n\n切换会断开旧页面，游戏不会重启。已写入磁盘的草稿可恢复，请先备份重要编队。",
     L"工作臺程式已更換。切換到本次啟動的版本？\n\n切換會斷開舊頁面，遊戲不會重啟。已寫入磁碟的草稿可恢復，請先備份重要編隊。",

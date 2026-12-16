@@ -1,30 +1,36 @@
-"""Test a real Windows directory junction inside an isolated checkout."""
+"""Verify runtime selection through the packaged executable without starting services."""
 from pathlib import Path
-import _winapi
+import shutil
 import subprocess
 import sys
 import tempfile
 
+
 with tempfile.TemporaryDirectory() as folder:
     base = Path(folder)
-    old = base / "package/ArkFramework-Web/runtime"
-    tools = base / ".tools"
-    (old / "config").mkdir(parents=True)
-    tools.mkdir()
-    root = base / "runtime"
-    _winapi.CreateJunction(str(old),str(root))
-    def run():
-        return subprocess.run([sys.argv[1],base],timeout=10).returncode
-    for name in ("ArkFramework.dll","ArkBootstrap.dll","web-editor-request.json","web-draft.json","native-battle.log"):
-        (old/name).write_text(name)
-    assert run()==1 and root.samefile(old)
-    (tools/"consolidate-runtime").touch()
-    (old/"config/web-draft.json").write_text("conflict")
-    assert run()==1 and root.samefile(old)
-    (old/"config/web-draft.json").unlink()
-    assert run()==0 and not root.samefile(old)
-    assert (root/"config/web-draft.json").read_text()=="web-draft.json"
-    assert (root/"logs/native-battle.log").read_text()=="native-battle.log"
-    assert (tools/"runtime-8.2-link").samefile(old)
-    assert not (root/"web-editor-request.json").exists()
-    assert run()==1
+    exe = base / "ArkFramework.exe"
+    shutil.copyfile(sys.argv[1], exe)
+
+    def check(expected):
+        result = subprocess.run([exe, "--check"], cwd=base, timeout=10)
+        assert result.returncode == expected, (result.returncode, expected)
+
+    def populate(root):
+        (root / "plugins").mkdir(parents=True, exist_ok=True)
+        for name in ("ArkFramework.dll", "ArkBootstrap.dll"):
+            (root / name).touch()
+
+    # A stale developer workspace must never satisfy a missing runtime.
+    legacy = base / ".tools/live-workspace"
+    populate(legacy)
+    check(2)
+    populate(base)
+    check(0)
+
+    # An installed runtime takes precedence even when it is incomplete.
+    runtime = base / "runtime"
+    runtime.mkdir()
+    check(2)
+    populate(runtime)
+    (base / "ArkFramework.dll").unlink()
+    check(0)

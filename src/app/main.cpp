@@ -16,7 +16,6 @@
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
 #include "host.h"
-#include "runtime_layout.h"
 #include "../runtime_files.h"
 
 namespace {
@@ -61,19 +60,9 @@ Session current_session() {
 
 fs::path runtime_directory() {
     const auto base = loader_directory();
-#ifdef ARK_LOCAL_RUNTIME
-    return base / L".tools" / L"live-workspace";
-#else
     // Installed builds keep the runtime separate. Developer builds are flat.
-    if (fs::is_directory(base / L"runtime")) {
-        return base / L"runtime";
-    }
-    if (!fs::is_regular_file(base / L"ArkFramework.dll") &&
-        fs::is_directory(base / L".tools" / L"live-workspace")) {
-        return base / L".tools" / L"live-workspace";
-    }
-    return base;
-#endif
+    const auto runtime = base / L"runtime";
+    return fs::is_directory(runtime) ? runtime : base;
 }
 
 int notice(const std::wstring& text, int code) {
@@ -206,27 +195,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     try {
         if (!check) ark::ui::load_language(ark::paths::config(runtime_directory(),"workspace.ini"));
         if (!args || !*args || !wcscmp(args, L"--web")) {
-            const auto base = loader_directory();
-            if (fs::is_regular_file(base / ".tools/consolidate-runtime")) {
-                ScopedHandle guard(CreateMutexW(nullptr, FALSE, L"Local\\ArkFramework.Layout"));
-                if (!guard.valid() || GetLastError() == ERROR_ALREADY_EXISTS) return 6;
-                ScopedHandle owner(OpenEventW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Web.Activate"));
-                const bool offline = !owner.valid() && GetLastError() == ERROR_FILE_NOT_FOUND;
-                ScopedHandle loader(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
-                if (offline && !loader.valid() && GetLastError()==ERROR_FILE_NOT_FOUND) {
-                    const auto current = current_session();
-                    if (!current.game && !current.legacy_loader && !ark::layout::consolidate(base))
-                        return notice(ark::ui::migrationError(), 6);
-                }
-            }
-            auto root = runtime_directory();
-            if (!fs::is_directory(root / "data") && !fs::is_regular_file(ark::paths::resources(root))) {
-                auto dev = loader_directory().parent_path().parent_path().parent_path();
-                if (fs::is_regular_file(dev / L"CMakeLists.txt") &&
-                    fs::is_regular_file(dev / L".tools/live-workspace/resource-index.tsv")) {
-                    root = dev / L".tools/live-workspace";
-                }
-            }
+            const auto root = runtime_directory();
             auto result = ark::web::serve_single(root, open_browser,
                 L"Local\\ArkFramework.Web.Activate", native_launcher(root), [] {
                     return MessageBoxW(nullptr,
