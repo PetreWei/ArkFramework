@@ -6,7 +6,7 @@ import BattleControls from "./BattleControls.vue"
 const {view,expanded,first}=defineProps<{first:boolean;view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()
 const browser=ref<HTMLElement>()
-const f=reactive({category:view.current.category,zone:view.current.zone||"",keywords:"",custom:true,preset:true,bookmarked:false})
+const f=reactive({category:view.current.category,zone:view.current.zone||"",keywords:"",bookmarked:false})
 const marked=reactive(new Set(view.starred))
 const shortModes:Record<string,string>={
   SIDE:"S.S.", CLIMB_TOWER:"S.S.S.", ROGUELIKE:"I.S.", SANDBOX:"R.A.", HOLO:"H.C.M.",
@@ -29,7 +29,10 @@ const stageLabel=(s:Stage)=>code(s)===s.name ? s.name : [code(s),s.name].filter(
 const stageHelp=computed(()=>t("点击关卡编号切换关卡，按 Alt + ↑ / ↓ 跨章节切换。","Use the stage menu to switch within a chapter. Alt + ↑ / ↓ moves across chapters."))
 const terminalHelp=computed(()=>t("选择模式或章节会打开最后一关。按 Ctrl + K 搜索所有关卡。","Choose a mode or chapter to open its last stage. Press Ctrl + K to search all stages."))
 const chapter=computed(()=>representatives(view.catalog.filter(s=>s.category===view.current.category && s.zone===view.current.zone)))
-const eligible=computed(()=>view.catalog.filter(s=>(fixedSquad(s)?f.preset:f.custom) && (!f.bookmarked || marked.has(s.id))))
+type SquadFilter="custom"|"preset"
+const squadFilter=ref<SquadFilter>()
+const matchesSquad=(s:Stage)=>!squadFilter.value || fixedSquad(s)===(squadFilter.value==="preset")
+const eligible=computed(()=>view.catalog.filter(s=>matchesSquad(s) && (!f.bookmarked || marked.has(s.id))))
 const families=computed(()=>representatives(eligible.value))
 const counts=computed(()=>{
   const map=new Map<string,number>()
@@ -93,8 +96,7 @@ function follow(s:Stage,include=true){
   f.zone=s.zone||""
   f.keywords=""
   if(include){
-    if(fixedSquad(s))f.preset=true
-    else f.custom=true
+    if(!matchesSquad(s))squadFilter.value=undefined
     if(!marked.has(s.id))f.bookmarked=false
   }
   if(expanded)reveal()
@@ -116,7 +118,8 @@ function browse(category:string,zone=""){
     choose((family.find(s=>s.difficulty===t("普通","Normal") || (s.category==="CLIMB_TOWER" && difficultyKey(s)==="normal")) ?? family[0]).id)
   }
 }
-function filterChanged(){
+function toggleSquad(filter:SquadFilter){
+  squadFilter.value=squadFilter.value===filter ? undefined : filter
   difficulty.value=undefined
   resetList()
   if(!f.keywords && !rows.value.length && f.category && counts.value.get(f.category))browse(f.category)
@@ -163,8 +166,8 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
       <div class="filters">
         <input id="search" type="search" v-model="f.keywords" :aria-label="t('搜索关卡','Search stages')"
           :placeholder="hint" :title="hint" @input="difficulty=undefined;resetList()" @keydown.enter="!$event.isComposing && rows[0] && choose(rows[0].id)">
-        <button id="custom" :aria-pressed="f.custom" @click="f.custom=!f.custom;filterChanged()">{{ t("自由编队","Custom") }}</button>
-        <button id="preset" :aria-pressed="f.preset" @click="f.preset=!f.preset;filterChanged()">{{ t("预设编队","Preset") }}</button>
+        <button id="custom" :aria-pressed="squadFilter==='custom'" @click="toggleSquad('custom')">{{ t("自由编队","Custom") }}</button>
+        <button id="preset" :aria-pressed="squadFilter==='preset'" @click="toggleSquad('preset')">{{ t("预设编队","Preset") }}</button>
         <button id="bookmarked" :aria-pressed="f.bookmarked" @click="bookmarks">{{ t("已收藏","Bookmarked") }}</button>
       </div>
       <div class="browser">
