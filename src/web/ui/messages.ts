@@ -1,5 +1,7 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "下一帧":["下一幀","1フレーム進む","한 프레임 진행"],
+  "逻辑帧":["邏輯幀","論理フレーム","논리 프레임"],
   "参数方案":["參數方案","設定プリセット","설정 프리셋"],
   "另存为":["另存為","別名保存","다른 이름으로 저장"],
   "重试":["重試","再挑戦","재시도"],

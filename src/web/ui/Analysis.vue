@@ -8,6 +8,7 @@ import {coordName} from "./intel"
 import {enrichRun} from "./runContext"
 import {monitor} from "./api"
 import {flash} from "./pages"
+import LiveField from "./LiveField.vue"
 import Damage from "./Damage.vue"
 import BattleControls from "./BattleControls.vue"
 const {view}=defineProps<{view:AnalysisView}>()
@@ -105,6 +106,7 @@ onMounted(()=>{if(view.history)refresh()})
       <button v-if="!monitor" @click="detach">{{ t("独立统计窗口","Open monitor") }}</button>
       <BattleControls v-if="!monitor"/>
     </div>
+    <LiveField v-if="!monitor"/>
     <section id="analysis">
       <p v-if="!view.connected">{{ t("插件未连接","Plugin offline") }}</p>
       <p v-else-if="view.meter?.available===false">{{ t("伤害统计未连接","Meter unavailable") }}</p>

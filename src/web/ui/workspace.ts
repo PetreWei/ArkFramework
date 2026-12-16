@@ -5,6 +5,7 @@ import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 
 export interface RuntimeSnapshot {
+  field?:{token:number;frame:number;speed:number;units:{id:string;x:number;y:number;hp:number;enemy:boolean}[]}
   id?:string
   customSquad?:boolean
   enemyRules?:boolean
