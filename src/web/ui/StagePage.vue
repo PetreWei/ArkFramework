@@ -67,7 +67,7 @@ function escape(event:KeyboardEvent){
   event.preventDefault()
   show("")
 }
-watch(locked,value=>{if(value && drawer.value==="squad")show("")})
+watch(locked,value=>{if(value && drawer.value==="squad")show("stage")})
 onMounted(()=>window.addEventListener("keydown",escape))
 onUnmounted(()=>window.removeEventListener("keydown",escape))
 const mapName=computed(()=>{
@@ -79,8 +79,8 @@ const intel=ref<HTMLElement>()
 const map=ref<InstanceType<typeof TacticalMap>>()
 </script>
 <template>
-  <div ref="workspace" class="operation" :data-drawer="drawer">
-    <Roster v-if="!locked" :expanded="drawer==='squad'" @expand="show($event?'squad':'')"/>
+  <div ref="workspace" class="operation" :class="{presetLayout:locked}" :data-drawer="drawer">
+    <Roster v-if="!locked" :expanded="!!drawer" :first="drawer==='squad'" @expand="show($event?'squad':'')"/>
     <Roster v-else-if="ids?.length && view.current.category!=='DUEL'" :key="view.current.id" :preset="ids" :builds="builds"/>
     <section v-else id="panel-squad" class="lineup">
       <div class="head operationBar"><h2>{{ t("编队","Squad") }}</h2>
@@ -96,7 +96,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           </p>
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
-    <StagePicker :view="view" :expanded="drawer==='stage'" @expand="show($event?'stage':'')">
+    <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
       <TacticalMap v-if="view.details" :key="view.selection" ref="map" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
@@ -151,9 +151,10 @@ const map=ref<InstanceType<typeof TacticalMap>>()
   </aside>
 </template>
 <style scoped>
-.operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"squad stage";grid-template-rows:max(340px,calc(100dvh - var(--top,69px) - 24px));grid-auto-rows:clamp(390px,60dvh,760px);gap:14px;padding:12px 0;overflow-anchor:none}
-.operation[data-drawer=squad]{grid-template-areas:"squad operators" "stage stage"}
-.operation[data-drawer=stage]{grid-template-areas:"catalog stage" "squad squad"}
+.operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"squad stage";--row-height:max(340px,calc(100dvh - var(--top,69px) - 24px));grid-template-rows:var(--row-height);grid-auto-rows:var(--row-height);gap:14px;padding:12px 0;overflow-anchor:none}
+.operation[data-drawer=squad]{grid-template-areas:"squad operators" "catalog stage"}
+.operation[data-drawer=stage]{grid-template-areas:"catalog stage" "squad operators"}
+.operation.presetLayout[data-drawer=stage]{grid-template-areas:"catalog stage" "squad squad"}
 .lineup{display:flex;flex-direction:column;grid-area:squad}
 .intelPanel{height:clamp(340px,74dvh,850px);margin-bottom:16px}
 .details{padding:20px;overflow:auto}

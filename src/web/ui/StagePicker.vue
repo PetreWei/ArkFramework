@@ -3,7 +3,7 @@ import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
 import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stages"
 import {roles,t} from "./i18n"
 import BattleControls from "./BattleControls.vue"
-const {view,expanded}=defineProps<{view:StageView;expanded:boolean}>()
+const {view,expanded,first}=defineProps<{first:boolean;view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()
 const browser=ref<HTMLElement>()
 const f=reactive({category:view.current.category,zone:view.current.zone||"",keywords:"",custom:true,preset:true,bookmarked:false})
@@ -165,7 +165,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
   <section class="stage">
   <div class="head operationBar">
     <div class="quickControls">
-      <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!expanded)">
+      <button id="selectStage" aria-controls="stageCatalog" :aria-expanded="expanded" :title="t('选择关卡','Select stage')+' · Ctrl K'" @click="emit('expand',!first)">
         <span aria-hidden="true">‹</span> {{ t("选择","Select") }}
       </button>
       <label class="quickStage" :title="view.current.difficulty">

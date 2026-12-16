@@ -9,7 +9,7 @@ import Training from "./Training.vue"
 import {preferences} from "./stores"
 import type {Member} from "./roster"
 const emit=defineEmits<{expand:[boolean]}>()
-const {preset,builds,expanded=false}=defineProps<{expanded?:boolean;preset?:string[];builds?:Member[]}>()
+const {preset,builds,expanded=false,first=false}=defineProps<{first?:boolean;expanded?:boolean;preset?:string[];builds?:Member[]}>()
 const selected=ref(0)
 const sortOptions=[
   ["release","实装时间","Release time","↓"],["oldest","实装时间","Release time","↑"],
@@ -75,7 +75,7 @@ watch(f,()=>{if(cards.value)cards.value.scrollTop=0})
 const searchHint=computed(()=>t("搜索 {n} 名干员",matches.value.length===1?"Search {n} operator":"Search {n} operators").replace("{n}",String(matches.value.length)))
 const squadHelp=computed(()=>t("点击 + 添加，双击干员或点击 − 移除。拖动调整顺序。","Click + to add. Double-click a member or click − to remove. Drag to reorder."))
 const operatorHelp=computed(()=>t("双击干员或点击 + 添加，点击 − 移除。也可在两个面板之间拖动。","Double-click an operator or click + to add. Click − to remove. You can also drag between panels."))
-const visited=ref(false)
+const visited=ref(expanded)
 watch(()=>expanded,value=>{
   if(value)visited.value=true
   else empty.value=-1
@@ -160,7 +160,7 @@ function readFile() {
       </div>
       <div class="quickControls">
         <SquadPicker v-if="r.presets.length" :manage="expanded"/>
-        <button id="selectSquad" aria-controls="operators" :aria-expanded="expanded" :title="t('选择干员','Select operators')" @click="emit('expand',!expanded)">
+        <button id="selectSquad" aria-controls="operators" :aria-expanded="expanded" :title="t('选择干员','Select operators')" @click="emit('expand',!first)">
           {{ t("选择","Select") }} <span aria-hidden="true">›</span>
         </button>
       </div>
@@ -343,8 +343,8 @@ function readFile() {
 .library>*{flex-shrink:0}
 #cards{flex:1 1 auto;min-height:140px;overflow:auto;align-content:start;padding-right:4px;scrollbar-gutter:stable}
 @media(min-width:1070px){
-  [data-drawer=stage] .formation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
-  [data-drawer=stage] .formation #slots{height:100%}
+  .presetLayout[data-drawer=stage] .formation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+  .presetLayout[data-drawer=stage] .formation #slots{height:100%}
 }
 .teamBar{margin-inline:-14px}
 .teamBar .quickControls{justify-self:end}

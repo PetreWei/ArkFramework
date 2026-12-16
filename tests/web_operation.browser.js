@@ -58,7 +58,7 @@ async page=>{
   const checkHeaders=()=>page.evaluate(()=>{
     const headers=[...document.querySelectorAll(".operationBar")].filter(bar=>bar.clientWidth)
     const expanded=document.querySelector(".operation").dataset.drawer
-    if(headers.length!==(expanded?3:2))throw Error("Missing panel header")
+    if(headers.length!==(expanded?4:2))throw Error("Missing panel header")
     for(const bar of headers){
       if(bar.scrollWidth>bar.clientWidth+1)throw Error("Overflowing header "+bar.innerText)
       const title=bar.querySelector("h2")
@@ -94,14 +94,16 @@ async page=>{
       }
     }
     await page.setViewportSize({width:1366,height:768})
-    const [a,b,c,d]=await page.evaluate(list=>list.map(s=>{
+    const [a,b,c,d,intel]=await page.evaluate(list=>list.map(s=>{
       const {x,y,right,bottom}=document.querySelector(s).getBoundingClientRect()
       return {x,y,right,bottom}
     }),selectors.concat(".intelPanel"))
-    check(a.y===b.y && a.right<b.x && c.y>=page.viewportSize().height && c.bottom<d.y &&
-      c.x===a.x && c.right===b.right, JSON.stringify({a,b,c,d}))
+    check(a.y===b.y && a.right<b.x && c.y>=page.viewportSize().height && c.bottom<intel.y &&
+      c.x===a.x && c.right===a.right && d.x===b.x && d.right===b.right && c.y===d.y &&
+      a.bottom===b.bottom && c.bottom===d.bottom && a.bottom-a.y>page.viewportSize().height*.8 &&
+      Math.abs((a.bottom-a.y)-(c.bottom-c.y))<1, JSON.stringify({a,b,c,d,intel}))
   }
-  await layout([".lineup","#operators",".stage"])
+  await layout([".lineup","#operators","#stageCatalog",".stage"])
   await el("#query").fill("Bagpipe")
   check((await el("#query").getAttribute("placeholder")).includes("1 operator"),"Missing search count")
   await el("#closeOperators").click()
@@ -132,9 +134,9 @@ async page=>{
   await el("#search").fill("1-7")
   await el("#search").press("Enter")
   await page.waitForFunction(()=>document.querySelector("#quest")?.value==="main_01-07")
-  await layout(["#stageCatalog",".stage",".lineup"])
+  await layout(["#stageCatalog",".stage",".lineup","#operators"])
   await el("#selectSquad").click()
-  await layout([".lineup","#operators",".stage"])
+  await layout([".lineup","#operators","#stageCatalog",".stage"])
   await page.keyboard.press("Control+k")
   check(await el('[data-zone="main_1"][aria-current=true]').count()===1,"Stage filter lost")
   await page.keyboard.press("Escape")

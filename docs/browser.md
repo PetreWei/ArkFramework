@@ -31,7 +31,7 @@ Trust is derived from the level's favor points using the local favor table. The 
 
 ## Operation
 
-Squad sits on the left and Stage on the right. Select opens the matching catalog alongside the lineup or map. The other panel moves below them, above intelligence. Keep browsing to compare results, or use Close or Escape to return to the split view. Narrow windows scroll horizontally between panels.
+Squad sits on the left and Stage on the right. Select opens the matching catalog alongside the lineup or map. The other pair opens below at the same near-viewport height, above intelligence. Select on the lower row brings it to the top. Fixed squads use the full lower row for the lineup and read-only details. Keep browsing to compare results, or use Close or Escape to return to the split view. Narrow windows scroll horizontally between panels.
 
 1. The stage code opens a quick switcher for the current chapter. Select opens Terminal. Choosing a mode opens its last available chapter and operation. Choosing a chapter opens its last operation. Difficulty variants remain selectable in the operation list. Archives groups Paradox Simulation by class and includes Training Grounds. Other groups one-off events. Alt+Up/Down navigates across chapters.
 2. Press Ctrl+K or Command+K for global search by code, name or ID. Enter opens the strongest match and selects its mode and chapter. The search hint counts operations once across difficulty variants. Custom and Preset are independent filters, both enabled initially. Bookmarked shows saved operations across modes. Changing language preserves the open panel.
