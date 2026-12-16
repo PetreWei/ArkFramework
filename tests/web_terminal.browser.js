@@ -91,6 +91,11 @@ async page=>{
   check(await el('[data-stage="s2_tr01"] b').innerText()==="s2_tr01","Unnamed submap")
   await checkNames("sandbox_1","RA-NO")
   await mode("ROGUELIKE")
+  const theme=el('[data-zone="rogue_6"]')
+  check(await theme.innerText()==="The Black Flow of the Drowning Seekers","I.S. 7 title")
+  await language("zh-CN","stage")
+  check(await theme.innerText()==="沉沦者的黑流树海","I.S. 7 CN title")
+  await language("en","stage")
   await checkNames("rogue_1","ISW-NO")
   await el('[data-zone="rogue_4"]').click()
   check((await filters.allTextContents()).join()==="Normal,Challenge","I.S. filter labels")
@@ -112,6 +117,13 @@ async page=>{
   }
   await language("en","stage")
   await mode("CLIMB_TOWER")
+  const missions=el("#areas [data-zone]")
+  for(const locale of ["en","ja","ko","zh-TW","zh-CN","en"]){
+    await language(locale,"stage")
+    const titles=await missions.allTextContents()
+    check(titles.length===24 && new Set(titles).size===24 && titles.every(t=>t && !t.includes("tower_")),"S.S.S. titles "+locale+" "+titles)
+    if(locale==="en")check(titles[3]==="Iron Carrot Mine" && titles.at(-1)==="Zhoanov Industrial Park","S.S.S. first and latest missions")
+  }
   await el('[data-zone="tower_n_05"]').click()
   check((await filters.allTextContents()).join()==="Standard,Emergency","Supply modes")
   await el('[data-difficulty="emergencySupply"]').click()

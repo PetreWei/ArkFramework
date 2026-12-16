@@ -46,6 +46,16 @@ def build(root, cn, icons, aliases, skill_ids):
             areas[zone] = row["code"]
     areas.update(names(table(root, "activity_table")["basicInfo"]))
     areas.update(names(table(root, "retro_table")["retroActList"]))
+    # Retired S.S.S. missions survive in completion medals after leaving the tower table.
+    for medal in table(root, "medal_table")["medalList"]:
+        params = medal.get("unlockParam")
+        if medal.get("template") != "PassTower" or not params:
+            continue
+        match = re.search(r"[【\[]([^】\]]+)[】\]]", medal.get("getMethod") or "")
+        if match and not areas.get(params[0]):
+            areas[params[0]] = match[1].strip()
+    areas.update({key: value.strip() for key, value in names(table(root, "climb_tower_table")["towers"]).items()})
+    areas.update(names(table(root, "roguelike_topic_table")["topics"]))
     for number in range(15, 18):
         activity = f"act{number-13}mainss"
         if activity in areas:
@@ -115,6 +125,13 @@ def main():
         # https://arknights.wiki.gg/wiki/Operation/Annihilation
         # Korean Annihilation rotation list on Namu Wiki.
         if locale == "en":
+            # Terra Wiki supplements for regions ahead of the English data export.
+            # https://arknights.wiki.gg/wiki/Stationary_Security_Service/Missions
+            # https://arknights.wiki.gg/wiki/The_Black_Flow_of_the_Drowning_Seekers
+            for zone, title in (("tower_n_21", "Zhoanov Industrial Park"),
+                                ("rogue_6", "The Black Flow of the Drowning Seekers")):
+                if not data["areas"].get(zone):
+                    data["areas"][zone] = title
             data["stages"].setdefault("camp_r_33", "Capella Orationis Tacitae")
             data["stages"].setdefault("camp_r_34", "The Greystone Amphitheater")
         if locale == "ko":
