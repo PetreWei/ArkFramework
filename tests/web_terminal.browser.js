@@ -106,8 +106,15 @@ async page=>{
     await page.waitForFunction(title=>document.querySelector(".mapName")?.textContent===title,title)
   }
   await mode("SANDBOX")
+  for(const [zone,title] of [["act1sandbox","Fire Within the Sand"],["sandbox_1","Tales Within the Sand"],["sandbox_2","Relaunch Anchor"]]){
+    check(await el('[data-zone="'+zone+'"]').innerText()===title,"R.A. title "+zone)
+  }
+  await el('[data-zone="act1sandbox"]').click()
+  check(await el('[data-stage="sandbox_0_01"] b').innerText()==="Masters of the Forest","Archived zone")
   await el('[data-zone="sandbox_2"]').click()
-  check(await el('[data-stage="s2_tr01"] b').innerText()==="s2_tr01","Unnamed submap")
+  check(await el('[data-stage="s2_tr01"] b').innerText()==="Starting Point · 1","Named submap")
+  check((await el('[data-stage="s2_tr02"]').getAttribute("aria-label")).startsWith("RA-1 Starting Point · 2 "),"Second layout")
+  check(await el('[data-stage="s2_06"] b').innerText()==="Random layout 06","Shared submap")
   await checkNames("sandbox_1","RA-NO")
   await mode("ROGUELIKE")
   const theme=el('[data-zone="rogue_6"]')

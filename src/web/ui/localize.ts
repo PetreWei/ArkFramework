@@ -53,12 +53,15 @@ export async function localize(code:string,persist=false) {
   catalog.stages=source.stages.map(s=>{
     const owner=s.operator && operators.get(s.operator)
     const area=s.zone?label("areas",s.zone,s.area||""):s.area
-    const mission=s.zone && (s.category==="CLIMB_TOWER" || s.category==="ROGUELIKE")
+    const mission=s.zone && (s.category==="CLIMB_TOWER" || s.category==="ROGUELIKE" || s.category==="SANDBOX")
       ? selected.areas?.[s.zone] || en.areas?.[s.zone] : undefined
+    const sandbox=s.category==="SANDBOX"
+    const layoutName=sandbox && (selected.stages?.[s.id] || en.stages?.[s.id])
+    const layoutCode=sandbox && (selected.codes?.[s.id] || en.codes?.[s.id])
     const localizedArea=mission || translated(s.areas,area||"")
     const season=s.zone?.match(/^act([12])autochess$/)
-    return {...s,code:owner || label("codes",s.id,s.code,s.id),
-      name:s.preview && !s.name ? "" : translated(s.names,label("stages",s.id,s.name,s.code===s.id?"":s.id)),
+    return {...s,code:owner || layoutCode || label("codes",s.id,s.code,s.id),
+      name:layoutName || (s.preview && !s.name ? "" : translated(s.names,label("stages",s.id,s.name,s.code===s.id?"":s.id))),
       area:s.category==="STORY"?t(...categories.STORY):season?localizedArea+" #"+season[1]:localizedArea}
   })
   if(source.stages.length) {

@@ -82,6 +82,54 @@ def build(root, cn, icons, aliases, skill_ids):
     }
 
 
+def reclamation(root, locale, data, source):
+    areas, stages = data["areas"], data["stages"]
+    if areas.get("act1sandbox"):
+        areas["act1sandbox"] = re.split(r"\s+-\s+|[:：]", areas["act1sandbox"], maxsplit=1)[-1].strip()
+    # Current regional exports reverted the retired event to Chinese. Restore names from
+    # Kengxxiao/ArknightsGameData_YoStar@0d714c5426d7f3d947607122eab688fa72d5f4eb, sandbox_table.
+    archive = json.loads(Path(__file__).with_name("sandbox_archive.json").read_text("utf8"))
+    first = table(root, "sandbox_table")["sandboxActTables"]["act1sandbox"]["stageDatas"]
+    for key, title in names(first).items():
+        if locale in archive and re.search(r"[\u3400-\u9fff]", title):
+            title = archive[locale].get(key)
+        if title and locale != "zh-TW":
+            stages[key] = title
+
+    sandbox = table(root, "sandbox_perm_table")
+    areas.update(names(sandbox["basicInfo"], "topicName"))
+    details = sandbox["detail"]
+    stages.update(names(details["SANDBOX_V2"]["sandbox_1"]["stageData"]))
+    anchor = details.get("SANDBOX_V3", {}).get("sandbox_2")
+    if not anchor:
+        anchor = table(source, "sandbox_perm_table")["detail"]["SANDBOX_V3"]["sandbox_2"]
+        # Working translations pending the regional stage table. Keys follow the parent IDs.
+        titles = dict(enumerate([
+            "Starting Point", "Full Load", "Unity", "Helping Hand", "Protection", "Beginning",
+            "Differences", "Attempt", "Habit", "Celebration", "Depletion", "Concern",
+            "Turning Point", "Renewal", "Reunion", "Sprint", "Reinforcements", "Reward",
+            "The Final Result",
+        ], 1))
+        titles.update(enumerate(["Testing the Waters", "Contest", "Passion", "Undying",
+                                 "Sharp Edge", "Resound"], 24))
+        parents = {f"sandbox_2_{number:02}": name for number, name in titles.items()} if locale == "en" else {}
+    else:
+        parents = names(anchor["stageData"])
+    # PRTS Relaunch Anchor — one operation can have several playable layouts.
+    for key, row in anchor["storyStageData"].items():
+        if key not in parents:
+            continue
+        for index, layout in enumerate(sorted(filter(None, row["subStageIdList"])), 1):
+            stages[layout] = f"{parents[key]} · {index}"
+            data["codes"][layout] = anchor["stageData"][key]["code"]
+    # Shared random layouts have no unique parent. Keep their stable layout numbers.
+    label = {"zh-CN": "随机区块", "zh-TW": "隨機區塊", "ja": "ランダム区画", "ko": "무작위 구역"}.get(locale, "Random layout")
+    fixed = {key for row in anchor["storyStageData"].values() for key in row["subStageIdList"]}
+    for pool in anchor["randomMapPool"].values():
+        for layout in sorted(pool["elements"].keys() - fixed):
+            stages.setdefault(layout, f"{label} {layout.rsplit('_', 1)[-1]}")
+
+
 def complete_traditional(tw, cn):
     """Use Taiwan spellings for missing names without changing IDs or asset paths."""
     convert = OpenCC("s2tw").convert
@@ -122,6 +170,7 @@ def main():
         aliases = names(characters, "appellation") if locale == "en" else {}
         aliases.update(SUPPLEMENT.get(locale, {}))
         data = build(args.source / region / "gamedata/excel", filters, icons, aliases, skill_ids)
+        reclamation(args.source / region / "gamedata/excel", locale, data, args.source / "cn/gamedata/excel")
         data["branchIds"] = branch_ids
         if locale == "zh-CN":
             simplified = data
