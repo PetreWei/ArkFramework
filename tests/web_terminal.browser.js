@@ -52,7 +52,7 @@ async page=>{
   }
   await mode("CLIMB_TOWER")
   await el('[data-zone="tower_n_05"]').click()
-  check((await filters.allTextContents()).join()==="Standard Supply,Emergency Supply","Supply modes")
+  check((await filters.allTextContents()).join()==="Standard,Emergency","Supply modes")
   await el('[data-difficulty="emergencySupply"]').click()
   check((await ids()).length===6 && (await ids()).every(id=>id.endsWith("_ex")),"Emergency floors")
   await language("zh-CN","stage")

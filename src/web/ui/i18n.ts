@@ -32,7 +32,7 @@ export function difficultyKey(e:Stage) {
 
 export function kind(e:Stage) {
   if(e.category==="CLIMB_TOWER" && !e.id.startsWith("lt_tr_")){
-    return difficultyKey(e)==="emergencySupply" ? t("应急补给","Emergency Supply") : t("标准补给","Standard Supply")
+    return difficultyKey(e)==="emergencySupply" ? t("应急补给","Emergency") : t("标准补给","Standard")
   }
   if(e.preview && /^R[0-9]+$/.test(e.variant||""))return e.variant!
   if(e.variant==="easy")return t("剧情体验","Story")
