@@ -21,12 +21,19 @@ export const roles: Record<string,[string,string]> = {
 };
 
 export function difficultyKey(e:Stage) {
+  if(e.category==="ROGUELIKE")return e.variant==="emergency" ? "challenge" : "normal"
+  if(e.category==="BOSS_RUSH"){
+    if(e.id.includes("_tm"))return "orientation"
+    if(e.id.includes("_ex"))return "spectacular"
+    if(e.id.includes("_fin"))return "ultimate"
+    return "normal"
+  }
   if(e.category==="CLIMB_TOWER")return e.id.endsWith("_ex") ? "emergencySupply" : "normal"
   if(e.category==="MAIN" && (/^hard_/.test(e.id) || /^H\d+-/.test(e.code)))return "extreme"
   if(e.variant==="突袭" || e.id.endsWith("#f#"))return "challenge"
   if(e.variant==="六星" || /#s#?$/.test(e.id))return e.category==="MAIN" ? "hazard" : "sixStar"
   if(e.variant==="磨难" || e.id.startsWith("tough_"))return "adverse"
-  if(e.variant==="easy" || e.variant==="emergency" || /^R[0-9]+$/.test(e.variant||"") || e.category==="BOSS_RUSH")return "special"
+  if(e.variant==="easy" || e.variant==="emergency" || /^R[0-9]+$/.test(e.variant||""))return "special"
   return "normal"
 }
 
@@ -36,13 +43,11 @@ export function kind(e:Stage) {
   }
   if(e.preview && /^R[0-9]+$/.test(e.variant||""))return e.variant!
   if(e.variant==="easy")return t("剧情体验","Story")
-  if(e.variant==="emergency")return t("紧急作战","Emergency")
-  if(e.category==="BOSS_RUSH") {
-    if(e.id.includes("_tm"))return t("定向试炼","Orientation")
-    if(e.id.includes("_ex"))return t("恢宏试炼","Spectacular")
-    if(e.id.includes("_fin"))return t("最终试炼","Ultimate")
-  }
+  if(e.variant==="emergency" && e.category!=="ROGUELIKE")return t("紧急作战","Emergency")
   switch(difficultyKey(e)){
+    case "orientation":return t("定向","Orientation")
+    case "spectacular":return t("恢弘","Spectacular")
+    case "ultimate":return t("最终","Ultimate")
     case "challenge":return t("突袭","Challenge")
     case "extreme":return t("绝境","Extreme")
     case "hazard":return t("险地","Adverse")

@@ -50,6 +50,26 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  await mode("ROGUELIKE")
+  await el('[data-zone="rogue_4"]').click()
+  check((await filters.allTextContents()).join()==="Normal,Challenge","I.S. filter labels")
+  await el('[data-difficulty="challenge"]').click()
+  const emergency=await ids()
+  check(emergency.length===49 && emergency.includes("ro4_e_1_1"),"I.S. emergency stages")
+  await el('[data-difficulty="normal"]').click()
+  const regular=await ids()
+  check(regular.includes("ro4_n_1_1") && !regular.some(id=>emergency.includes(id)),"I.S. normal stages")
+  await mode("BOSS_RUSH")
+  await el('[data-zone="act1bossrush"]').click()
+  check((await filters.allTextContents()).join()==="Normal,Orientation,Spectacular,Ultimate","T.N. labels")
+  await language("zh-CN","stage")
+  check((await filters.allTextContents()).join()==="普通,定向,恢弘,最终","T.N. localized labels")
+  for(const [key,prefix] of Object.entries({normal:"",orientation:"tm",spectacular:"ex",ultimate:"fin"})){
+    await el('[data-difficulty="'+key+'"]').click()
+    const stages=await ids()
+    check(stages.length===(prefix==="fin"?1:4) && stages.includes("act1bossrush_"+prefix+"04"),"T.N. "+key)
+  }
+  await language("en","stage")
   await mode("CLIMB_TOWER")
   await el('[data-zone="tower_n_05"]').click()
   check((await filters.allTextContents()).join()==="Standard,Emergency","Supply modes")
