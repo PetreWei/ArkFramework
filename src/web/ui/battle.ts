@@ -9,6 +9,11 @@ import {snapshot} from "./training"
 import {analysisPage} from "./analysis"
 import {canReturn, launchBlock, runtimePhase} from "./rules"
 
+type Start=Extract<Parameters<typeof postBattle>[0],{action:"start"}>
+let last:{payload:Start;context:ReturnType<typeof captureRun>}|undefined
+function mayRetry(){
+  return !!last && last.payload.instance===session.live?.instance && last.payload.stage===session.live?.stage
+}
 export function battleBar() {
   if (preferences.mode === "system") return;
   if (!session.info?.details || preferences.mode === "history" || !session.ready) return;
@@ -34,7 +39,7 @@ export function battleBar() {
     }[phase];
   ArkUI.updateControls({
     mode: preferences.mode, english: preferences.en, online: !!online, canEnd: !!canEnd, reason, state,
-    sending: session.sending || session.uncertain || !!session.live?.suspended, send: sendBattle,
+    sending: session.sending || session.uncertain || !!session.live?.suspended, send: sendBattle, canRetry:canEnd&&mayRetry(), retry:()=>sendBattle("end",true),
   });
   if (preferences.mode === "live") analysisPage();
 }
@@ -68,12 +73,14 @@ export function acknowledge() {
   session.uncertain = false;
   sessionStorage.removeItem("unconfirmed");
 }
-export async function sendBattle(action:"start"|"end") {
+export async function sendBattle(action:"start"|"end",retry=false) {
   if (session.uncertain || session.sending || !session.live?.connected || session.live.suspended || !catalog.current) return;
   if (action === "end") {
     if (!canReturn(session.live)) return;
   } else if (launchBlock()) return;
   if (!session.live.instance) return;
+  const previous=retry&&action==="end"&&mayRetry()?last:undefined
+  if(retry&&!previous)return
   const context=action==="start"?captureRun():undefined
   const payload = action==="end" ? { action, instance: session.live.instance }
     : catalog.current.trainingCamp || (catalog.current.presetRoster&&!session.overrides[catalog.current.id]?.customSquad) ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
@@ -88,17 +95,36 @@ export async function sendBattle(action:"start"|"end") {
   try {
     // Reloading mid-request loses the response, so mark the tab before sending.
     sessionStorage.unconfirmed = "1";
-    const reply = await postBattle(payload);
+    let reply = await postBattle(payload);
+    if(previous&&reply.connected&&!reply.error&&!reply.suspended){
+      sessionStorage.removeItem("unconfirmed")
+      const until=Date.now()+30000
+      while(Date.now()<until){
+        await new Promise(resolve=>setTimeout(resolve,350))
+        try{reply=await json("battle")}catch{session.live=null;break}
+        if(!reply.connected||reply.error||reply.suspended||reply.instance!==previous.payload.instance||reply.notice==="launch-failed")break
+        session.live=reply
+        if(reply.ready&&!reply.owned&&!reply.queued&&reply.phase===0){
+          sessionStorage.unconfirmed="1"
+          action="start"
+          reply=await postBattle(previous.payload)
+          break
+        }
+      }
+      if(action==="end"){flash(t("请求未执行","Request rejected"));return}
+    }
     if (reply.error === "unconfirmed" || (!reply.connected && !reply.error && !reply.suspended)) throw Error();
     sessionStorage.removeItem("unconfirmed");
     if (reply.suspended) {
-      session.live = { ...session.live, suspended: true, ready: false };
+      session.live = { ...session.live, connected:reply.connected, suspended: true, ready: false };
       return;
     }
     if (reply.connected) session.live = reply;
     else if (reply.error) session.live = null;
     if (reply.connected && !reply.error && action === "start") {
-      if(context&&reply.id)void storeRun(reply.id,context).catch(()=>flash(t("未保存布阵记录","Plan snapshot unavailable")))
+      if(payload.action==="start")last={payload,context:context??""}
+      const run=previous?.context??context
+      if(run&&reply.id)void storeRun(reply.id,run).catch(()=>flash(t("未保存布阵记录","Plan snapshot unavailable")))
       preferences.mode = "live";
     }
     if (reply.error) {

@@ -10,6 +10,7 @@ import {connectionNotice} from "./rules"
   <div v-if="c" id="battle" :title="c.mode==='live'?'':c.state">
     <b v-if="c.mode==='live'&&c.online&&!session.live?.suspended">{{ c.state }}</b>
     <TrialSettings v-if="catalog.current && !catalog.current.preview && !c.canEnd && c.mode!=='live' && (catalog.current.presetRoster?.length || capability(catalog.current,session.live)!=='unsupported')" :key="catalog.current.id" :stage="catalog.current.id"/>
+    <button v-if="c.canRetry" id="retry" :disabled="c.sending" :title="t('重试','Retry')" @click="c.retry()">↻</button>
     <button v-if="c.canEnd" class="return" id="end" :disabled="c.sending" @click="c.send('end')">{{ t("结束并返回","End & return") }}</button>
     <span v-else-if="catalog.current && capability(catalog.current,session.live)==='unsupported'" class="previewLabel">{{ t("暂不支持","Unsupported") }}</span>
     <span v-else-if="catalog.current?.preview" class="previewLabel">{{ t("仅供预览","Preview only") }}</span>

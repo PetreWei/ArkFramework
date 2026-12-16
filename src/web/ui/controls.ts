@@ -5,6 +5,8 @@ interface Controls {
   state:string
   reason:string
   online:boolean
+  canRetry:boolean
+  retry:()=>void
   canEnd:boolean
   sending:boolean
   send:(action:"end"|"start")=>void

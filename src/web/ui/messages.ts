@@ -1,5 +1,8 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "参数方案":["參數方案","設定プリセット","설정 프리셋"],
+  "另存为":["另存為","別名保存","다른 이름으로 저장"],
+  "重试":["重試","再挑戦","재시도"],
   "编队人数上限":["編隊人數上限","編成人数上限","편성 인원 제한"],
   "禁用职业":["禁用職業","編成禁止職種","편성 금지 직군"],
   "敌方属性倍率":["敵方屬性倍率","敵能力倍率","적 능력치 배율"],

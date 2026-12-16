@@ -2,6 +2,7 @@
 import {computed,inject,ref,type Ref,watch} from "vue"
 import {catalog,session} from "./stores"
 import {t,roles} from "./i18n"
+import {api,apiBase,headers} from "./api"
 import ClassBadge from "./ClassBadge.vue"
 import {battleBar} from "./battle"
 import {squadRestriction} from "./rules"
@@ -59,7 +60,57 @@ watch(()=>defaults?.value,base=>{
     if(merged.initialCost<=merged.maxCost)session.overrides={...session.overrides,[stage]:saved}
   }catch{sessionStorage.removeItem(key)}
 },{immediate:true})
+type Preset={name:string;values:Record<string,number>}
+const presets=ref<Preset[]>([])
+const chosen=ref("")
+const busy=ref(false)
+const error=ref("")
+let revision="",path=""
+async function storage(next?:Preset[]){
+  if(busy.value)return
+  busy.value=true
+  error.value=""
+  try{
+    if(!path){
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("ark:trial-presets:v1"))
+      path="plans/"+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")
+    }
+    if(next){
+      const body=JSON.stringify({version:1,presets:next})
+      if(new Blob([body]).size>16384){error.value=t("方案空间已满","Plan storage full");return}
+      const response=await fetch(apiBase+path,{method:"POST",headers:{...headers,"If-Match":revision,"Content-Type":"application/json"},body,signal:AbortSignal.timeout(8000)})
+      if(response.status===412){revision="";error.value=t("方案已更改，请重新打开","Plans changed. Reopen to refresh.");return}
+      if(!response.ok)throw Error()
+      revision=response.headers.get("ETag")||""
+      presets.value=next
+    }else{
+      const response=await api(path)
+      const doc=await response.json()
+      if(doc!==null&&(doc.version!==1||!Array.isArray(doc.presets)))throw Error()
+      presets.value=doc?.presets||[]
+      revision=response.headers.get("ETag")||""
+    }
+    chosen.value=""
+  }catch{error.value=next?t("保存失败","Save failed"):t("读取失败","Read failed")}
+  finally{busy.value=false}
+}
+function remember(){
+  if(!modal.value?.querySelector("form")?.reportValidity()||conflict.value)return
+  const name=prompt(t("参数方案","Settings preset"),chosen.value)?.trim().slice(0,48)
+  if(!name)return
+  const next=presets.value.filter(p=>p.name!==name)
+  if(next.length!==presets.value.length&&!confirm(t("覆盖方案？","Overwrite preset?")))return
+  void storage([...next,{name,values:changes(draft.value)}])
+}
+function applyPreset(){
+  const item=presets.value.find(p=>p.name===chosen.value)
+  if(item)draft.value={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults?.value,...changes(item.values)}
+}
+function forget(){
+  if(chosen.value&&confirm(t("删除方案？","Delete preset?")))void storage(presets.value.filter(p=>p.name!==chosen.value))
+}
 function show(){
+  if(!busy.value){revision="";void storage()}
   draft.value={teamLimit:32,banned:0,max_hp:100,atk:100,def:100,...defaults?.value,...session.overrides[stage]}
   modal.value?.showModal()
 }
@@ -77,6 +128,15 @@ function save(){
   <dialog ref="modal" aria-labelledby="settingsTitle" class="trialDialog">
     <form v-if="defaults" @submit.prevent="save">
       <header><h2 id="settingsTitle">{{ t("作战参数","Battle settings") }}</h2><button type="button" :aria-label="t('关闭','Close')" @click="modal?.close()">×</button></header>
+      <div class="presets">
+        <select v-model="chosen" :disabled="busy" :aria-label="t('参数方案','Settings preset')" @change="applyPreset">
+          <option disabled value="">{{ t("参数方案","Settings preset") }}</option>
+          <option v-for="p in presets" :key="p.name">{{ p.name }}</option>
+        </select>
+        <button type="button" :disabled="busy||!revision||conflict" @click="remember">{{ t("另存为","Save as") }}</button>
+        <button type="button" :disabled="busy||!revision||!chosen" @click="forget">{{ t("删除","Delete") }}</button>
+      </div>
+      <p v-if="error" role="alert">{{error}}</p>
       <label v-for="f in fields" :key="f.id" :class="{modified:draft[f.id]!==defaults[f.id]}">
         {{ f.label }}
         <input v-model.number="draft[f.id]" type="number" :name="f.id" required :min="draft[f.id]===defaults[f.id]?Math.min(f.min,defaults[f.id]):f.min" :max="draft[f.id]===defaults[f.id]?Math.max(f.max,defaults[f.id]):f.max" :step="f.id==='costIncreaseTime'?'any':1"/>
@@ -117,6 +177,8 @@ function save(){
   </dialog>
 </template>
 <style scoped>
+.presets{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:12px}
+.presets select{min-width:0}
 fieldset{border:1px solid var(--line);padding:10px;min-width:0;margin:12px 0}
 .scales,.factors{display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}
 .factors{grid-template-columns:repeat(3,minmax(0,1fr))}
