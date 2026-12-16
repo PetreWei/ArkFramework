@@ -104,7 +104,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap v-if="view.details" :key="view.selection" ref="map" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
+      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :names="abilities" v-model:inspection="inspection" :stage="view.current.id" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>
@@ -149,7 +149,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
         </p>
         <template v-else>
         <section id="panel-enemies" v-show="active==='enemies'" role="tabpanel" aria-labelledby="tab-enemies">
-          <Enemies :data="view.details" :ui="ui" :abilities="abilities" @timeline="selectPane('timeline')"/>
+          <Enemies :details="info?.enemies" :data="view.details" :ui="ui" :abilities="abilities" @timeline="selectPane('timeline')"/>
         </section>
         <section id="panel-timeline" v-show="active==='timeline'" role="tabpanel" aria-labelledby="tab-timeline">
           <DuelRounds v-if="view.current.duel" :key="view.current.id" :rules="view.current.duel" :enemies="view.details.enemies"/>

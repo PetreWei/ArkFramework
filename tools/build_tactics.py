@@ -26,19 +26,46 @@ def route_data(route):
                 end=point(route["endPosition"]), steps=steps, diagonal=route.get("allowDiagonalMove", False))
 
 
-def extract(level, hard):
+def enemy_details(ref, database):
+    layers = [r["enemyData"] for r in database.get(ref["id"], [])
+              if r["level"] <= ref.get("level", 0)] if ref.get("useDb", True) else []
+    base, changes = {}, {}
+    fields = ("massLevel", "baseAttackTime", "attackSpeed", "blockVolume", "maxHp", "atk",
+              "def", "magicResistance", "moveSpeed", "lifePointReduce", "rangeRadius")
+    for layer in [*layers, ref.get("overwrittenData") or {}]:
+        for key, item in {**layer, **(layer.get("attributes") or {})}.items():
+            if key not in fields and not key.endswith("Immune"):
+                continue
+            if isinstance(item, dict) and item.get("m_defined") and item.get("m_value") is not None:
+                value = item["m_value"]
+                if layer is ref.get("overwrittenData") and key in base and base[key] != value:
+                    changes[key] = [base[key], value]
+                base[key] = value
+    return dict(values={k:v for k,v in base.items() if k in fields},
+                immune=[k for k,v in base.items() if k.endswith("Immune") and v], changes=changes)
+
+
+def extract(level, hard, database):
     grid = level["mapData"]
     options = level.get("options") or {}
     stats = {key: options[key] for key in ("initialCost", "maxCost", "maxLifePoint", "characterLimit", "costIncreaseTime")
              if isinstance(options.get(key), (float, int))}
     fixed = (level.get("hardPredefines") if hard else None) or level.get("predefines") or {}
     blocked = [point(pos) for pos in level.get("tilesDisallowToLocate") or [] if "col" in pos]
+    devices = {}
     for group in ("characterInsts", "tokenInsts"):
-        blocked.extend(point(unit["position"]) for unit in fixed.get(group) or []
-                       if unit.get("position") and not unit.get("hidden"))
+        for unit in fixed.get(group) or []:
+            if unit.get("position") and not unit.get("hidden"):
+                x, y = point(unit["position"])
+                devices[f"{x},{y}"] = (unit.get("inst") or {}).get("characterKey")
+                blocked.append([x, y])
     walk = ["".join("1" if grid["tiles"][i].get("passableMask") == "ALL" else "0" for i in row)
             for row in grid["map"]]
-    return dict(stats=stats, blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
+    heights = ["".join("1" if grid["tiles"][i]["heightType"] == "HIGHLAND" else "0" for i in row)
+               for row in grid["map"]]
+    enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
+    return dict(heights=heights, devices=devices, enemies=enemies, stats=stats,
+                blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
                 routes=[route_data(r) for r in level.get("routes") or []])
 
 
@@ -47,15 +74,20 @@ def generate(data, locales, previews, out):
     chars = read(data / "excel/character_table.json")
     chars.update(read(data / "excel/char_patch_table.json")["patchChars"])
     ranges = read(data / "excel/range_table.json")
-    units = {k:dict(position=v["position"], phases=[p.get("rangeId") for p in v["phases"]])
+    database = {e["Key"]: sorted(e["Value"], key=lambda r: r["level"])
+                for e in read(data / "levels/enemydata/enemy_database.json")["enemies"]}
+    skills = read(data / "excel/skill_table.json")
+    units = {k:dict(position=v["position"],
+                    skills=[[rank.get("rangeId") for rank in skills.get(s["skillId"], {}).get("levels", [])]
+                            for s in v.get("skills") or []], phases=[p.get("rangeId") for p in v["phases"]])
              for k,v in chars.items() if k.startswith("char_")}
     write(out / "metadata.json", dict(units=units, ranges={
         k:[[p["col"],p["row"]] for p in v["grids"]] for k,v in ranges.items()}))
     notes = {}
     for lang, region in [("zh-CN","cn"),("zh-TW","tw"),("en","en"),("ja","jp"),("ko","kr")]:
         excel = data / "excel" if region == "cn" else locales / region / "gamedata/excel"
+        descriptions = {k:v["name"] for k,v in read(excel / "character_table.json").items() if k.startswith("trap_")}
         enemies = read(excel / "enemy_handbook_table.json")["enemyData"]
-        descriptions = {}
         for key, enemy in enemies.items():
             parts = [clean(item.get("text")) for item in enemy.get("abilityList") or []]
             text = "\n".join(dict.fromkeys(filter(None, parts))) or clean(enemy.get("ability"))
@@ -79,7 +111,7 @@ def generate(data, locales, previews, out):
         level = read(files[path])
         if not level.get("mapData"):
             continue
-        doc = extract(level, key.endswith("#f#"))
+        doc = extract(level, key.endswith("#f#"), database)
         doc.update(id=key, notes=notes.get(key, {}))
         write(out / ("stage-" + key + ".json"), doc)
         count += 1

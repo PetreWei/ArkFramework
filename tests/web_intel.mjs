@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -47,3 +47,15 @@ const warp=traceRoute(terrain,{...walk,steps:[
 ]})
 assert.equal(warp.waits[0].time,4)
 assert.deepEqual(warp.lines,[[[124,124],[124,74]]])
+
+const disconnected=routeSegments([[[0,0],[0,0],[0,50]],[[200,0],[250,0]]])
+assert.equal(disconnected.distance,100)
+assert.deepEqual(routePosition(disconnected,25),[0,25])
+assert.deepEqual(routePosition(disconnected,50),[200,0])
+assert.deepEqual(routePosition(disconnected,175),[225,0])
+assert.equal(routePosition(routeSegments([]),1),undefined)
+const special=tiles([[cell("tile_lava"),cell("tile_road")]],{
+  heights:["01"],devices:{"1,0":"device"},blocked:[[1,0]]
+})
+assert.ok(special[0].hazard && special[1].blocked && special[1].wall)
+assert.equal(special[1].device,"device")

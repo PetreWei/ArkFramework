@@ -21,17 +21,21 @@ export function coordName(row:number,col:number) {
     label=String.fromCharCode(65+(n-1)%26)+label
   return label+(col+1)
 }
-export function tiles(cells:Cell[][]) {
+export function tiles(cells:Cell[][],info?:TacticalData) {
   return cells.flatMap((row,y)=>row.map((c,x)=>{
     const entry=c.key.startsWith("tile_start")||c.key==="tile_flystart"
     const goal=c.key==="tile_end"
-    const wall=c.key==="tile_wall"||c.terrain==="RANGED"
-    const fill=entry?"#833a38":goal?"#20558b":c.key==="tile_hole"?"#090f17":wall?"#647582":"#344450"
-    const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const bottom=cells.length-1-y
+    const device=info?.devices?.[x+","+bottom]
+    const blocked=info?.blocked.some(([a,b])=>a===x&&b===bottom)
+    const hazard=/^tile_(hole|lava|volcano|burn|corrosion|poison|infection|icemist|deepwater|water|blackhole)/.test(c.key)
+    const wall=info?.heights?info.heights[y]?.[x]==="1":c.key==="tile_wall"||c.terrain==="RANGED"
+    const fill=entry?"#833a38":goal?"#20558b":c.key==="tile_forbidden"?"#1b2731":c.key==="tile_hole"?"#090f17":hazard?"#673e32":wall?"#647582":"#344450"
+    const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const label=coordName(bottom,x)
     const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")+" · "+c.terrain
-    return {x,y,label,entry,goal,wall,fill,stroke,description,hatch:entry||goal||(!wall&&c.key!=="tile_road")}
+    return {x,y,label,entry,goal,wall,fill,stroke,description,device,blocked,hazard,
+      hatch:entry||goal||blocked||c.terrain==="NONE"}
   }))
 }
 export function checkpoints(intel:Intel,index:number):Point[] {
@@ -80,9 +84,15 @@ export function spawnOffset(event:Spawn,ordinal:number){
 export type RouteInfo={mode:string;start:Point;end:Point;steps:[string,Point|number][];diagonal:boolean}
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
+  heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
   stats:Record<string,number>;notes:Record<string,string>
 }
-export type RangeTable={units:Record<string,{position:string;phases:string[]}>;ranges:Record<string,Point[]>}
+export interface EnemyDetails {
+  values:Record<string,number>
+  immune:string[]
+  changes:Record<string,[number|boolean,number|boolean]>
+}
+export type RangeTable={units:Record<string,{position:string;phases:string[];skills?:(string|null)[][]}>;ranges:Record<string,Point[]>}
 
 export function attackArea(points:Point[],x:number,y:number,turn:number):Point[]{
   return points.map(([col,row])=>{
@@ -137,4 +147,25 @@ export function traceRoute(rows:string[],r:RouteInfo){
   }
   if(last)move(r.end)
   return {lines,nodes,waits,incomplete}
+}
+
+// Each segment is independent so a teleport never becomes a visible crossing.
+export function routeSegments(lines:Point[][]){
+  let distance=0
+  const segments=lines.flatMap(line=>line.slice(1).flatMap(([x,y],i)=>{
+    const [a,b]=line[i],dx=x-a,dy=y-b
+    const length=Math.hypot(dx,dy)
+    if(!length)return []
+    distance+=length
+    return [{a,b,dx,dy,length,end:distance}]
+  }))
+  return {segments,distance}
+}
+
+export function routePosition(path:ReturnType<typeof routeSegments>,distance:number):Point|undefined{
+  if(!path.distance)return
+  const offset=distance%path.distance
+  const s=path.segments.find(s=>s.end>offset)!
+  const k=1-(s.end-offset)/s.length
+  return [s.a+s.dx*k,s.b+s.dy*k]
 }

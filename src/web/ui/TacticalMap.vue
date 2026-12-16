@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import RoutePreview from "./RoutePreview.vue"
 import {computed,ref,watch} from "vue"
 import {fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
-const {stage,data,ui,info,ranges,preset,builds}=defineProps<{
-  stage:string;name:string;data:Intel;ui:Tactics;info?:TacticalData;ranges?:RangeTable;preset?:string[];builds?:Member[]
+const {stage,data,ui,info,ranges,preset,builds,names}=defineProps<{
+  stage:string;names:Record<string,string>;name:string;data:Intel;ui:Tactics;info?:TacticalData;ranges?:RangeTable;preset?:string[];builds?:Member[]
 }>()
 const field=ref<HTMLElement>(),svg=ref<SVGSVGElement>()
 const width=computed(()=>(data.cells[0]?.length||0)*50)
 const height=computed(()=>data.cells.length*50)
-const grid=computed(()=>tiles(data.cells))
+const grid=computed(()=>tiles(data.cells,info))
 const path=computed(()=>checkpoints(data,ui.selected))
 const spawn=computed(()=>data.events[ui.selected])
 const trace=computed(()=>{
@@ -18,6 +19,22 @@ const trace=computed(()=>{
   if(!info||!r||!path.value.length||info.walk.length!==data.cells.length)return
   return traceRoute(info.walk,r)
 })
+const rate=ref(1),playing=ref(false)
+const routes=computed(()=>{
+  const result=new Map<number,number>()
+  for(const group of fragments(data.events,ui.filter)){
+    if(ui.group!=="*"&&group.key!==ui.group)continue
+    for(const i of group.indexes){
+      const e=data.events[i]
+      if(!e.branch&&data.routes[e.route]?.length&&!result.has(e.route))result.set(e.route,i)
+    }
+  }
+  return [...result].sort(([a],[b])=>a-b)
+})
+function selectRoute(event:Event){
+  ui.selected=Number((event.target as HTMLSelectElement).value)
+  ui.route=true
+}
 const hover=ref("")
 const planning=ref(false),turn=ref(0)
 const inspection=defineModel<number>("inspection",{default:0})
@@ -65,10 +82,18 @@ function rotate(){
   const p=placements.value[picked.value]
   if(p)p.turn=turn.value
 }
+const skillMode=ref(false)
+const member=computed(()=>preset?builds?.[inspection.value]:roster.value.builds[picked.value])
+const skillRange=computed(()=>{
+  const m=member.value
+  if(!m||!ranges)return
+  const key=ranges.units[m.id]?.skills?.[m.skill-1]?.[m.skillLevel-1]
+  return key&&ranges.ranges[key]?.length?key:undefined
+})
+watch([picked,skillRange],()=>{skillMode.value=false})
 const coverage=computed(()=>{
   const id=picked.value,unit=ranges?.units[id]
-  const elite=preset?builds?.find(m=>m.id===id)?.elite:roster.value.builds[id]?.elite
-  const key=unit?.phases[elite??0]
+  const key=skillMode.value&&skillRange.value||unit?.phases[member.value?.elite??0]
   const tile=grid.value.find(c=>c.label===hover.value)
   const anchor=tile&&legal(tile.x,tile.y,id)?tile:placements.value[id]
   if(!anchor||!key||!ranges)return []
@@ -86,7 +111,14 @@ function jump(delta:number){
   ui.route=true
 }
 
-const detail=computed(()=>grid.value.find(c=>c.label===(ui.locked||hover.value))?.description)
+function describe(c:typeof grid.value[number]){
+  const extra=c.device?names[c.device]||c.device:c.blocked?t("不可部署","Restricted"):""
+  return [c.description,extra].filter(Boolean).join(" · ")
+}
+const detail=computed(()=>{
+  const cell=grid.value.find(c=>c.label===(ui.locked||hover.value))
+  return cell&&describe(cell)
+})
 const transform=computed(()=>{
   const {x,y,zoom}=ui.pan
   return "translate("+(x+width.value*(1-zoom)/2)+" "+(y+height.value*(1-zoom)/2)+") scale("+zoom+")"
@@ -110,13 +142,32 @@ function scale(delta:number,event?:WheelEvent) {
   ui.pan=viewport(width.value,height.value,next,move(x,anchor?anchor.x-width.value/2:0),
     move(y,anchor?anchor.y-height.value/2:0))
 }
-let drag:{id:number;startX:number;startY:number;x:number;y:number;tile:string;moved:boolean}|undefined
+let drag:{id:number;startX:number;startY:number;x:number;y:number;tile:string;moved:boolean;unit?:string}|undefined
 function tile(e:PointerEvent|DragEvent) {
   return (e.target as Element).closest(".tile")?.getAttribute("data-label")||""
 }
+function occupant(label:string){
+  const cell=grid.value.find(c=>c.label===label)
+  return cell&&Object.keys(placements.value).find(id=>{
+    const p=placements.value[id]
+    return p.x===cell.x&&p.y===cell.y
+  })
+}
+function underPointer(e:PointerEvent){
+  return document.elementFromPoint(e.clientX,e.clientY)?.closest("#grid .tile")?.getAttribute("data-label")||""
+}
+function face(e:MouseEvent){
+  if(!planning.value)return
+  const id=occupant((e.target as Element).closest(".tile")?.getAttribute("data-label")||"")
+  if(!id)return
+  e.preventDefault()
+  picked.value=id
+  turn.value=placements.value[id].turn
+  rotate()
+}
 function down(e:PointerEvent) {
   if(e.button!==0||!e.isPrimary)return
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:ui.pan.x,y:ui.pan.y,tile:tile(e),moved:false}
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:ui.pan.x,y:ui.pan.y,tile:tile(e),unit:planning.value?occupant(tile(e)):undefined,moved:false}
   field.value?.setPointerCapture(e.pointerId)
 }
 function move(e:PointerEvent) {
@@ -125,12 +176,22 @@ function move(e:PointerEvent) {
   const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY
   if(!drag.moved&&Math.hypot(dx,dy)<5)return
   drag.moved=true
+  if(drag.unit){
+    if(picked.value!==drag.unit)picked.value=drag.unit
+    hover.value=underPointer(e)
+    return
+  }
   hover.value=""
   const ratio=svg.value?.getScreenCTM()?.a||1
   ui.pan=viewport(width.value,height.value,ui.pan.zoom,drag.x+dx/ratio,drag.y+dy/ratio)
 }
 function finish(e:PointerEvent) {
   if(drag?.id!==e.pointerId)return
+  if(drag.moved&&drag.unit){
+    const target=underPointer(e)
+    if(e.type==="pointerup"&&!occupant(target))place(target,drag.unit)
+    hover.value=""
+  }
   if(e.type==="pointerup"&&!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5){
     if(planning.value)place(drag.tile)
     else ui.locked=ui.locked===drag.tile?"":drag.tile
@@ -150,7 +211,7 @@ defineExpose({reveal(){
       <div class="controls">
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
         <button id="route" :class="{on:path.length&&ui.route}" :aria-pressed="!!path.length&&ui.route"
-          :disabled="!path.length" @click="ui.route=!ui.route">{{ t("路线","Route") }} {{ path.length?data.events[ui.selected].route+1:"—" }}</button>
+          :disabled="!path.length" @click="ui.route=!ui.route">{{ t("路线","Route") }}</button>
         <button id="minus" :disabled="ui.pan.zoom<=1" :aria-label="t('缩小','Zoom out')" @click="scale(-.25)">−</button>
         <button id="fit" :title="t('重置缩放','Reset zoom')" @click="fit">{{ Math.round(ui.pan.zoom*100) }}%</button>
         <button id="plus" :disabled="ui.pan.zoom>=4" :aria-label="t('放大','Zoom in')" @click="scale(.25)">+</button>
@@ -158,23 +219,29 @@ defineExpose({reveal(){
       </div>
     </div>
     <div id="field" ref="field" @dragover.prevent="hover=tile($event)" @drop.prevent="drop" @wheel.ctrl.prevent="scale($event.deltaY>0?-.25:.25,$event)"
-      @pointerdown="down" @pointermove="move" @pointerleave="hover=''" @pointerup="finish"
+      @contextmenu="face" @pointerdown="down" @pointermove="move" @pointerleave="hover=''" @pointerup="finish"
       @pointercancel="finish" @lostpointercapture="finish">
       <svg v-if="grid.length" ref="svg" :viewBox="'-16 -16 '+(width+32)+' '+(height+32)" :aria-label="t('关卡地图','Stage map')">
         <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#ffffff28" stroke-width="2"/></pattern></defs>
         <g id="grid" :transform="transform">
           <g v-for="c in grid" :key="c.label" class="tile" :class="{sel:ui.locked===c.label}" :data-label="c.label"
              :data-x="c.x" :data-y="c.y" :transform="'translate('+c.x*50+' '+c.y*50+')'">
+            <title>{{ describe(c) }}</title>
             <rect width="48" height="48" rx="2" :fill="c.fill" :stroke="c.stroke"/>
             <template v-if="c.wall"><path d="M0 41h48v7H0" fill="#3b4a58"/><path d="M4 4h40" stroke="#adbac3"/></template>
             <rect v-if="c.hatch" width="48" height="48" fill="url(#hatch)"/>
             <path v-if="c.entry||c.goal" :d="c.entry?'M16 15l10 9-10 9m10-18 10 9-10 9':'M14 14h20v13l-10 8-10-8Z'"
               fill="none" :stroke="c.stroke" stroke-width="3"/>
+            <path v-if="c.device" class="device" d="M24 12L37 25L24 38L11 25Z M24 18V32M17 25H31"
+              fill="#17383e" stroke="#77f6ea" stroke-width="2"/>
+            <path v-else-if="c.hazard" d="M24 13L37 36H11Z M24 20V28M24 30V33" fill="#512d24" stroke="#ffb07c" stroke-width="2"/>
+            <path v-else-if="c.blocked" d="M15 16L33 34M15 34L33 16" stroke="#ffb07c" stroke-width="3"/>
             <text v-if="ui.labels&&!c.entry&&!c.goal" class="cellLabel" x="4" y="13">{{ c.label }}</text>
             <rect width="48" height="48" :fill="planning&&legal(c.x,c.y,picked)?'#5deeb830':'transparent'"/>
           </g>
           <g v-if="ui.route&&path.length" pointer-events="none">
             <polyline v-for="(line,i) in trace?.lines??[path]" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
+            <RoutePreview v-if="trace&&!trace.incomplete" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"/>
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
             <g v-for="(wait,i) in trace?.waits" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
@@ -198,11 +265,20 @@ defineExpose({reveal(){
       <template v-if="planning">
         <select v-model="picked" :aria-label="t('干员','Operator')"><option v-for="id in team" :key="id" :value="id">{{ nameOf(id) }}</option></select>
         <button id="rotate" :title="t('旋转','Rotate')" @click="rotate">{{ ['→','↓','←','↑'][turn] }} ↻</button>
+        <button v-if="skillRange" id="skillRange" :aria-pressed="skillMode" :title="t('技能范围','Skill range')" @click="skillMode=!skillMode">S{{ member?.skill }}</button>
         <button :disabled="!placements[picked]" @click="delete placements[picked]">{{ t("移除","Remove") }}</button>
         <button @click="clearPlan">{{ t("清空","Clear") }}</button>
         <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
       </template>
       <template v-else-if="spawn">
+        <select v-if="routes.length" id="routePick" :aria-label="t('路线','Route')" :value="routes.find(([r])=>r===spawn.route)?.[1]??-1" @change="selectRoute">
+          <option disabled value="-1">—</option>
+          <option v-for="[r,i] in routes" :key="r" :value="i">{{ t('路线','Route') }} {{ r+1 }}</option>
+        </select>
+        <template v-if="ui.route&&trace&&!trace.incomplete&&trace.lines.length">
+          <button id="previewRoute" :aria-pressed="playing" :title="t('路线示意','Route preview')" @click="playing=!playing">{{ playing?"Ⅱ":"▶" }}</button>
+          <button id="routeSpeed" @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
+        </template>
         <button :aria-label="t('上次出兵','Previous spawn')" @click="jump(-1)">‹</button>
         <span class="spawnReadout">{{ data.enemies[spawn.enemy]?.name }} ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
         <button :aria-label="t('下次出兵','Next spawn')" @click="jump(1)">›</button>
@@ -210,7 +286,7 @@ defineExpose({reveal(){
       <template v-else>
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
       </template>
-      <span id="coord">{{ planning?t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
+      <span id="coord">{{ planning?skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
     </div>
   </div>
 </template>

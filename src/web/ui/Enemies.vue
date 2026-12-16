@@ -1,13 +1,36 @@
 <script setup lang="ts">
-import type {ObjectDirective} from "vue"
-import type {Intel} from "./intel"
+import {computed,type ObjectDirective} from "vue"
+import type {Intel,EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
-const {data,ui}=defineProps<{data:Intel;ui:Tactics;abilities:Record<string,string>}>()
+const {data,ui,details}=defineProps<{details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
 const emit=defineEmits<{timeline:[]}>()
 const vEnemy:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) {roster.value.image(el,value,true)}
 }
+const extra=computed(()=>details?.[data.enemies[ui.filter]?.id])
+const labels=computed<Record<string,string>>(()=>({
+  massLevel:t("重量","Weight"),
+  baseAttackTime:t("基础攻击间隔","Base interval"),
+  attackSpeed:t("攻击速度","ASPD"),
+  blockVolume:t("阻挡需求","Block required"),
+  rangeRadius:t("攻击半径","Radius"),
+  lifePointReduce:t("目标损失","Life loss"),
+  stunImmune:t("晕眩","Stun"),
+  sleepImmune:t("沉睡","Sleep"),
+  silenceImmune:t("沉默","Silence"),
+  levitateImmune:t("浮空","Levitate"),
+  frozenImmune:t("冻结","Freeze"),
+  disarmedCombatImmune:t("缴械","Disarm"),
+  fearedImmune:t("恐惧","Fear"),
+  palsyImmune:t("麻痹","Paralysis"),
+  attractImmune:t("吸引","Attract"),
+  teleportImmune:t("传送","Teleport"),
+  groundBoundImmune:t("地缚","Ground bind"),
+  maxHp:t("生命","HP"),atk:t("攻击","ATK"),def:t("防御","DEF"),
+  magicResistance:t("法抗","RES"),moveSpeed:t("移速","Speed")
+}))
+const stats=["massLevel","baseAttackTime","attackSpeed","rangeRadius","blockVolume","lifePointReduce"]
 function choose(index:number) {
   ui.filter=ui.filter===index?-1:index
   ui.group="*"
@@ -21,6 +44,17 @@ function choose(index:number) {
       <div><strong>{{ data.enemies[ui.filter].name }}</strong> · {{ data.enemies[ui.filter].rank }}
         · Lv.{{ data.enemies[ui.filter].level }} · {{ t("法抗","RES") }} {{ data.enemies[ui.filter].resist }}
         · {{ t("移速","Speed") }} {{ data.enemies[ui.filter].speed }}
+        <template v-if="extra">
+          <div class="enemyStats">
+            <template v-for="key in stats" :key="key">
+              <span v-if="extra.values[key]!=null&&extra.values[key]>=0">{{ labels[key] }} <b>{{ extra.values[key] }}{{ key==='baseAttackTime'?'s':'' }}</b></span>
+            </template>
+          </div>
+          <div v-if="extra.immune.length">{{ t("免疫","Immunities") }} · {{ extra.immune.map(k=>labels[k]||k).join(" / ") }}</div>
+          <div v-if="Object.keys(extra.changes).length" class="enemyChanges">{{ t("关卡修正","Stage changes") }} ·
+            <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ from }} → {{ to }} </span>
+          </div>
+        </template>
         <p v-if="abilities[data.enemies[ui.filter].id]">{{ abilities[data.enemies[ui.filter].id] }}</p>
       </div>
       <button @click="emit('timeline')">{{ t("时间轴","Timeline") }} →</button>
@@ -44,7 +78,10 @@ function choose(index:number) {
   </div>
 </template>
 <style>
-.enemyInfo{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:#1a2b35}
+.enemyStats{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--soft);margin-block:6px}
+.enemyStats b{color:white}
+.enemyChanges{color:#ffd071}
+.enemyInfo{max-height:45%;overflow:auto;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 16px;background:#1a2b35}
 .enemyInfo p{white-space:pre-line;color:var(--soft);max-height:9em;overflow:auto;line-height:1.5;margin:.5em 0 0}
 .enemyInfo button{white-space:nowrap}
 #enemies .line.on {background-color:#63e6cf0d}

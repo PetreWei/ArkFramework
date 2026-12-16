@@ -194,10 +194,21 @@ Select an enemy and open Timeline to filter spawn groups. The slider selects
 one spawn within a group. Times are relative to its fragment. Amber marks
 conditional events. Route waits use + for elapsed seconds, W for wave time
 and F for fragment time. Walking paths estimate movement across static terrain.
-Disconnected segments and disappearances interrupt the line.
+Disconnected segments and disappearances interrupt the line. Choose a
+route in the lower map controls and press Play to preview the direction of travel.
+The marker moves at one tile per second at 1×. It illustrates geometry only,
+skipping waits and ignoring actual enemy speeds and combat effects.
+
+Hatching marks restricted tiles. A cyan diamond marks a fixed unit or device,
+and a triangle marks recognized hazards. Hover a tile for details. Enemy
+inspection lists known immunities and changes from the level-specific database
+entry to the stage override. Dynamic effects and difficulty rules may alter
+actual values.
 
 Choose Plan on the map, select a squad member and click a valid tile. Rotate
-to inspect their base attack range. Squad and map selection follow each other, including
+to inspect their base attack range. Drag a placed operator to move them,
+or right-click their tile to rotate. The S1/S2/S3 toggle appears when the
+selected skill rank has an explicit range in the local tables. Squad and map selection follow each other, including
 during read-only preset inspection. This tab remembers up to 32 recent plans
 by stage and squad slot until refresh. Map arrows stay within the selected
 timeline fragment and enemy filter. Planning does not issue commands or model skill effects, changing terrain,
