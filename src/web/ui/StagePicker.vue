@@ -55,7 +55,7 @@ const scope=computed(()=>{
 const difficulties=computed(()=>{
   if(!f.zone || f.keywords.trim())return []
   const labels=new Map(scope.value.map(s=>[difficultyKey(s),s.difficulty]))
-  const keys=(["normal","challenge","adverse","hazard","sixStar","extreme"] as const).filter(k=>labels.has(k))
+  const keys=(["normal","emergencySupply","challenge","adverse","hazard","sixStar","extreme"] as const).filter(k=>labels.has(k))
   return keys.length>1 ? keys.map(key=>({key,label:labels.get(key)})) : []
 })
 const rows=computed(()=>difficulty.value ? scope.value.filter(s=>difficultyKey(s)===difficulty.value) : scope.value)
@@ -113,7 +113,7 @@ function browse(category:string,zone=""){
   if(last){
     const key=operationKey(last)
     const family=rows.value.filter(s=>operationKey(s)===key)
-    choose((family.find(s=>s.difficulty===t("普通","Normal")) ?? family[0]).id)
+    choose((family.find(s=>s.difficulty===t("普通","Normal") || (s.category==="CLIMB_TOWER" && difficultyKey(s)==="normal")) ?? family[0]).id)
   }
 }
 function filterChanged(){
@@ -182,7 +182,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
           <div id="matches" ref="results" @scroll="results && results.scrollTop+results.clientHeight>=results.scrollHeight-60 && (limit+=80)">
             <div class="result" v-for="s in visible" :key="s.id">
               <button :data-stage="s.id" :title="s.name" :aria-label="stageLabel(s)+' '+s.difficulty" :aria-current="s.id===view.current.id" @click="choose(s.id)">
-                <b>{{ code(s) }}</b><small v-if="s.difficulty!==t('普通','Normal') || s.category==='BOSS_RUSH'">{{ s.difficulty }}</small>
+                <b>{{ code(s) }}</b><small v-if="difficultyKey(s)!=='normal'">{{ s.difficulty }}</small>
                 <span v-if="!f.zone || f.keywords">{{ code(s)===s.name ? "" : s.name }} <small>{{ s.path }}</small></span>
               </button>
               <button :aria-pressed="marked.has(s.id)" :aria-label="t('收藏当前关卡','Bookmark stage')+' '+code(s)" @click="mark(s.id)">
@@ -243,6 +243,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 #matches{flex:1;overflow:auto;padding:6px}
 .difficultyBar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--line)}
 .browser .difficultyBar button{flex:1;width:auto;white-space:nowrap;text-align:center;padding:6px 5px;font-size:13px;border:1px solid var(--line);border-radius:4px}
+.browser .difficultyBar:has([data-difficulty=emergencySupply]) button{flex-basis:45%;white-space:normal;overflow-wrap:normal}
 .browser .difficultyBar button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#193238}
 .browser button{background:none;display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;padding:10px 12px}
 .browser button:hover{background:#253340}

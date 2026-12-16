@@ -21,15 +21,19 @@ export const roles: Record<string,[string,string]> = {
 };
 
 export function difficultyKey(e:Stage) {
+  if(e.category==="CLIMB_TOWER")return e.id.endsWith("_ex") ? "emergencySupply" : "normal"
   if(e.category==="MAIN" && (/^hard_/.test(e.id) || /^H\d+-/.test(e.code)))return "extreme"
   if(e.variant==="突袭" || e.id.endsWith("#f#"))return "challenge"
   if(e.variant==="六星" || /#s#?$/.test(e.id))return e.category==="MAIN" ? "hazard" : "sixStar"
-  if(e.variant==="磨难" || e.id.startsWith("tough_") || (e.category==="CLIMB_TOWER" && e.id.endsWith("_ex")))return "adverse"
+  if(e.variant==="磨难" || e.id.startsWith("tough_"))return "adverse"
   if(e.variant==="easy" || e.variant==="emergency" || /^R[0-9]+$/.test(e.variant||"") || e.category==="BOSS_RUSH")return "special"
   return "normal"
 }
 
 export function kind(e:Stage) {
+  if(e.category==="CLIMB_TOWER" && !e.id.startsWith("lt_tr_")){
+    return difficultyKey(e)==="emergencySupply" ? t("应急补给","Emergency Supply") : t("标准补给","Standard Supply")
+  }
   if(e.preview && /^R[0-9]+$/.test(e.variant||""))return e.variant!
   if(e.variant==="easy")return t("剧情体验","Story")
   if(e.variant==="emergency")return t("紧急作战","Emergency")

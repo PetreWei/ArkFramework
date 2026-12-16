@@ -50,6 +50,16 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  await mode("CLIMB_TOWER")
+  await el('[data-zone="tower_n_05"]').click()
+  check((await filters.allTextContents()).join()==="Standard Supply,Emergency Supply","Supply modes")
+  await el('[data-difficulty="emergencySupply"]').click()
+  check((await ids()).length===6 && (await ids()).every(id=>id.endsWith("_ex")),"Emergency floors")
+  await language("zh-CN","stage")
+  check((await filters.allTextContents()).join()==="标准补给,应急补给","Localized supply modes")
+  await el('[data-difficulty="normal"]').click()
+  check((await ids()).length===6 && (await ids()).every(id=>!id.endsWith("_ex")),"Standard floors")
+  await language("en","stage")
   await mode("APRIL")
   check(!await filters.count(),"Unnecessary difficulty filters")
   await active("act7fun_06")
