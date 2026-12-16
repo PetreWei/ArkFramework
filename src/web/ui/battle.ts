@@ -102,6 +102,8 @@ export async function sendBattle(action:"start"|"end",retry=false) {
       while(Date.now()<until){
         await new Promise(resolve=>setTimeout(resolve,350))
         try{reply=await json("battle")}catch{session.live=null;break}
+        // Concurrent tabs may hold the status lock during scene transitions.
+        if(reply.error==="busy")continue
         if(!reply.connected||reply.error||reply.suspended||reply.instance!==previous.payload.instance||reply.notice==="launch-failed")break
         session.live=reply
         if(reply.ready&&!reply.owned&&!reply.queued&&reply.phase===0){

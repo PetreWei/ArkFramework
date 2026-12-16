@@ -1,6 +1,7 @@
 // Isolated web fixture only. Every battle request is intercepted.
 async page=>{
   const calls=[]
+  let busy=true
   const state={connected:true,instance:"fixture",ready:true,phase:0,presetFormations:true,trialOptions:true,training:[]}
   await page.route("**/api/v1/battle",route=>{
     const req=route.request()
@@ -9,6 +10,9 @@ async page=>{
       calls.push(body)
       const active=body.action==="start"
       Object.assign(state,{ready:!active,owned:active,phase:active?2:0,stage:"tr_01"})
+    }else if(calls.length===2&&busy){
+      busy=false
+      return route.fulfill({json:{error:"busy"}})
     }else if(calls.length===4)state.instance="replacement"
     return route.fulfill({json:state})
   })
@@ -23,7 +27,7 @@ async page=>{
   await el("#launch").click()
   await el("#retry").click()
   await page.waitForTimeout(1400)
-  if(calls.length!==3||calls[1].action!=="end"||JSON.stringify(calls[0])!==JSON.stringify(calls[2])||calls[2].trialOptions.initialCost!==42)throw Error(JSON.stringify(calls))
+  if(busy||calls.length!==3||calls[1].action!=="end"||JSON.stringify(calls[0])!==JSON.stringify(calls[2])||calls[2].trialOptions.initialCost!==42)throw Error(JSON.stringify(calls))
   await el("#retry").click()
   await page.waitForTimeout(1400)
   if(calls.length!==4)throw Error("Retry crossed runtime instances")
