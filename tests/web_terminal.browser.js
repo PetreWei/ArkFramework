@@ -72,14 +72,8 @@ async page=>{
     }
   }
   check(await el('[data-zone="act3autochess"]').innerText()==="Stronghold Protocol: Regulation","Regulation title")
-  await el("#mapAssets").click()
-  for(const [zone,count] of [["act1vautochess",65],["act1autochess",36],["act2autochess",2],["act3autochess",89]]){
-    await el('[data-zone="'+zone+'"]').click()
-    const names=await el("#quest option").allTextContents()
-    check(names.length===count && new Set(names).size===count && names.every(n=>!n.includes("_")),"Asset labels "+zone)
-  }
-  check((await el('[data-stage="map_act3autochess_act3autochess_h07_01_s"] b').innerText()).includes("Solo · OpFor: Armor"),"Solo boss")
-  await el("#mapAssets").click()
+  check(await el("#mapAssets").count()===0,"Unexpected map asset toggle")
+  check(await el('[data-stage^="map_act"]').count()===0,"Encounter in operation list")
   await el('[data-zone="act1vautochess"]').click()
   await el('[data-stage="act1vautochess_m01"]').click()
   await active("act1vautochess_m01")
@@ -94,11 +88,7 @@ async page=>{
     check(codes.length===count && codes.includes(code),key+" "+codes.join(","))
   }
   check(!await el('[data-zone="ig2_segments"]').count(),"Asset in operation list")
-  await el("#mapAssets").click()
-  await el('[data-zone="ig2_segments"]').click()
-  const parts=await el("#matches [data-stage] b").allTextContents()
-  check(new Set(parts).size===48 && parts.every(name=>!name.includes("_")),"Obstacle Drift fragments")
-  await el("#mapAssets").click()
+
   await mode("CRISIS")
   const sites=new Set()
   const seasons=await el("#areas button").evaluateAll(nodes=>nodes.map(n=>n.dataset.zone))

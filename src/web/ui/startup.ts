@@ -189,7 +189,7 @@ export async function restoreEditor(info:WorkspaceInfo) {
   orderOperations(catalog.stages)
   appendPreviews(catalog.stages,previews)
   // Older provider snapshots may include cutscenes even when the resource index omits them.
-  catalog.stages=catalog.stages.filter(s=>!mainStories.has(s.id))
+  catalog.stages=catalog.stages.filter(s=>s.kind!=="asset" && !mainStories.has(s.id))
   if(isRecord(presets)){
     for(const [id,rows] of Object.entries(presets)){
       if(Array.isArray(rows) && rows.length && rows.length<=100 && rows.every(presetMember))

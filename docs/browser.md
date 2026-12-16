@@ -15,7 +15,7 @@ The first command stages the resource index, preview documents, preset formation
 
 A nonzero audit exit indicates inconsistent IDs, resources, categories, references or coverage. Review `missingLevels` and `unassigned` even when validation succeeds. The first lists known records without local level data. The second lists files without a confirmed assignment. Shared resources are expected across variants. The candidate counts describe static data only. Runtime capabilities still determine whether a formation can launch.
 
-The Terminal groups variants by stable source IDs. Use **Map assets** to inspect Stronghold Protocol encounters and Icebreaker Games course sections separately. Internal enemy tables are excluded. Preview and unsupported records cannot launch.
+The Terminal groups variants by stable source IDs. Standalone map assets remain in the local data pack and are excluded from operation selection. Internal enemy tables are excluded. Preview and unsupported records cannot launch.
 
 ## Supplemental operation previews
 
