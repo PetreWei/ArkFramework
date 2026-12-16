@@ -102,6 +102,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     cn = args.source / "cn/gamedata/excel"
+    archives = table(cn, "retro_table")["retroActList"]
     filters = names(table(cn, "uniequip_table")["subProfDict"], "subProfessionName")
     filters.update(names(table(cn, "handbook_team_table"), "powerName"))
     characters = table(cn, "character_table")
@@ -129,6 +130,29 @@ def main():
         # https://arknights.wiki.gg/wiki/Operation/Annihilation
         # Korean Annihilation rotation list on Namu Wiki.
         if locale == "en":
+            # https://arknights.wiki.gg/wiki/Event/Side_Story
+            # https://arknights.wiki.gg/wiki/Bol%C3%ADvar_Diagnosed
+            areas = data["areas"]
+            for event, title in {
+                "act53side": "Till the Lands Become an Orange",
+                "act54side": "Sur le lac lune vivante",
+                "act52side": "Yet Another Wave",
+                "act55side": "Vremya, v Put'!",
+                "act56side": "Stars Don't Sleep",
+                "act21mini": "Bolívar Diagnosed",
+            }.items():
+                if not areas.get(event):
+                    areas[event] = title
+            # CN archives can precede their regional releases by several months.
+            for key, archive in archives.items():
+                if key.startswith("permanent_sidestory_") and not areas.get(key):
+                    for event in archive["linkedActId"]:
+                        if areas.get(event):
+                            areas[key] = areas[event]
+                            break
+            for rerun, original in (("act1r6sre", "act17d0"), ("act24sre", "act24side")):
+                if areas.get(original):
+                    areas[rerun] = areas[original]
             # Terra Wiki supplements for regions ahead of the English data export.
             # https://arknights.wiki.gg/wiki/Stationary_Security_Service/Missions
             # https://arknights.wiki.gg/wiki/The_Black_Flow_of_the_Drowning_Seekers

@@ -79,6 +79,13 @@ async page=>{
     check(await el("#quest option:checked").innerText()===name,"C.C. title "+locale)
   }
   await language("en","stage")
+  await mode("SIDE")
+  const stories=await el("#areas button").allTextContents()
+  check(stories.every(name=>name && !/^(act\d|permanent_)/.test(name)),"Side Story IDs in English")
+  for(const name of ["Act or Die","Ato","Retracing Our Steps","Unrealized Realities","Stars Don't Sleep"])
+    check(stories.includes(name),name)
+  await mode("VIGNETTE")
+  check(await el("#areas button").last().innerText()==="Bolívar Diagnosed","Latest Vignette")
   const checkNames=async(zone,code)=>{
     await el('[data-zone="'+zone+'"]').click()
     for(const width of [1366,768,375]){
