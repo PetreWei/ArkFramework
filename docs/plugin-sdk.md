@@ -4,7 +4,7 @@ Plugins are DLLs under the core's `plugins\` directory. Use the C ABI in `includ
 
 ```cpp
 ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query();
-ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* api);
+ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV2* api);
 ARK_EXPORT bool ark_plugin_shutdown();
 // Optional side-effect-free preflight. Returning false keeps the entire chain running.
 ARK_EXPORT bool ark_plugin_can_unload(char* reason, size_t capacity);
@@ -19,7 +19,7 @@ Minimal example
 #include <ark/frame_version.h>
 
 namespace {
-const ArkPluginApiV1* host = nullptr;
+const ArkPluginApiV2* host = nullptr;
 
 void frame(void*, const ArkFrameV1*) {}
 } // namespace
@@ -30,8 +30,8 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     return &info;
 }
 
-ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* api) {
-    if (!api || api->size < sizeof(ArkPluginApiV1) || api->abi_version != ARK_ABI_VERSION ||
+ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV2* api) {
+    if (!api || api->size < sizeof(ArkPluginApiV2) || api->abi_version != ARK_ABI_VERSION ||
         api->frame_version != ARK_FRAME_VERSION) {
         return false;
     }
@@ -69,7 +69,7 @@ An in-process host can call `ark_framework_with_service(name, abi, minimum_size,
 
 ## Frames and the game thread
 
-- `on_frame` runs on the render thread. Frame version is 0 and `reserved_context` is null. Legacy V1 drawing and input slots at offsets 48 and 96 reject registration.
+- `on_frame` runs on the render thread. Frame version is 0 and `reserved_context` is null. ABI 2 removes the two legacy UI callbacks. Rebuild every plugin with the new headers. ABI 1 binaries are rejected before initialization.
 
 - Schedule main-thread work with `queue_game_task`. The core owns the queue. The plugin adapter calls `pump_game_tasks` on the appropriate thread.
 

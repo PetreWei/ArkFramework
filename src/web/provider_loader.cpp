@@ -1,0 +1,53 @@
+#include <ark/workspace.h>
+#include <windows.h>
+#include <stdexcept>
+
+namespace ark::web {
+namespace {
+class Companion final : public StageProvider {
+public:
+    HMODULE library{};
+    ProviderApi api{};
+    ~Companion() override {
+        if (api.context && api.destroy) api.destroy(api.context);
+        if (library) FreeLibrary(library);
+    }
+    unsigned version() const noexcept override { return api.version; }
+    std::string read(Query op, const std::string& input = {}, unsigned offset = 0) {
+        std::string result;
+        auto sink = [](void* out, const char* data, size_t size) noexcept {
+            try { static_cast<std::string*>(out)->assign(data, size); return true; }
+            catch (...) { return false; }
+        };
+        if (!api.invoke(api.context, op, input.data(), input.size(), offset, &result, sink))
+            throw std::runtime_error("Workspace provider failed");
+        return result;
+    }
+    std::string metadata() override { return read(Query::Metadata); }
+    std::string slots() override { return read(Query::Slots); }
+    std::string saveSquad(const std::string& input) override { return read(Query::Save, input); }
+    std::string training() override { return read(Query::Training); }
+    std::string history(unsigned offset, const std::string& input) override { return read(Query::History, input, offset); }
+    std::string status() override { return read(Query::Status); }
+    std::string edit(const std::string& input) override { return read(Query::Edit, input); }
+    std::string detail(const std::string& input) override { return read(Query::Detail, input); }
+};
+}
+
+std::unique_ptr<StageProvider> loadProvider(const std::filesystem::path& root) {
+    wchar_t path[32768];
+    auto n = GetModuleFileNameW(nullptr, path, 32768);
+    if (!n || n >= 32768) throw std::runtime_error("Cannot resolve host path");
+    const auto file = std::filesystem::path(path).parent_path() / "ArkWorkspace.dll";
+    if (!std::filesystem::exists(file)) return {};
+    auto provider = std::make_unique<Companion>();
+    provider->library = LoadLibraryExW(file.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
+    if (!provider->library) throw std::runtime_error("Cannot load workspace companion");
+    auto open = reinterpret_cast<OpenProvider>(GetProcAddress(provider->library, "ark_workspace_open_v1"));
+    auto& api = provider->api;
+    if (!open || !open(workspace_version, root.c_str(), &api)) return {};
+    if (api.size != sizeof(api) || api.version != workspace_version || !api.context || !api.destroy || !api.invoke)
+        throw std::runtime_error("Incompatible workspace companion");
+    return provider;
+}
+}

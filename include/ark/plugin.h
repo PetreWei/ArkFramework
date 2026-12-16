@@ -2,7 +2,7 @@
 //
 // A plugin is a DLL in the framework's `plugins` directory that exports
 // `ark_plugin_query`, `ark_plugin_initialize` and `ark_plugin_shutdown`. Every
-// function in ArkPluginApiV1 takes the `owner` handle passed in the table.
+// function in ArkPluginApiV2 takes the `owner` handle passed in the table.
 #pragma once
 
 #include <stddef.h>
@@ -14,7 +14,7 @@
 #define ARK_EXPORT extern "C"
 #endif
 
-#define ARK_ABI_VERSION 1u
+#define ARK_ABI_VERSION 2u
 
 struct ArkFrameV1 {
     uint32_t size = sizeof(ArkFrameV1);
@@ -33,7 +33,7 @@ enum ArkPluginFlags : uint32_t {
     ARK_PLUGIN_PROCESS_LIFETIME = 1u,
 };
 
-struct ArkPluginApiV1 {
+struct ArkPluginApiV2 {
     uint32_t size;
     uint32_t abi_version;
     uint32_t frame_version;
@@ -43,8 +43,6 @@ struct ArkPluginApiV1 {
 
     void (*log)(void* owner, uint32_t level, const char* message);
     uint64_t (*on_frame)(void* owner, ArkFrameCallback callback, void* user);
-    // Reserved V1 slots retain their offsets for existing binaries.
-    uint64_t (*reserved_48)(void*, ArkFrameCallback, void*);
     bool (*remove_callback)(void* owner, uint64_t token);
     bool (*queue_game_task)(void* owner, ArkGameTask task, void* user);
     // Called only by the application's native-thread adapter.
@@ -56,7 +54,6 @@ struct ArkPluginApiV1 {
     // provider stays loaded until this consumer has fully shut down.
     const void* (*require_service)(void* owner, const char* name, uint32_t abi_version,
                                    size_t minimum_size);
-    bool (*reserved_96)(void*, const void*);
 
     // Windows x64 only: at most four integer/pointer register arguments and an
     // integer/pointer/void return; no by-value floating-point, vector or stack
@@ -85,7 +82,7 @@ struct ArkPluginInfoV1 {
 };
 
 using ArkPluginQuery = const ArkPluginInfoV1* (*)();
-using ArkPluginInitialize = bool (*)(const ArkPluginApiV1* api);
+using ArkPluginInitialize = bool (*)(const ArkPluginApiV2* api);
 // Returning false keeps the module mapped. SDK callbacks are already drained.
 using ArkPluginShutdown = bool (*)();
 // Optional `ark_plugin_can_unload`: returning false refuses a reload before any

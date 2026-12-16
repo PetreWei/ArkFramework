@@ -1,0 +1,53 @@
+add_test(NAME web_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_rules.cjs")
+add_test(NAME web_transport COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_transport.mjs")
+add_test(NAME web_intel COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_intel.mjs")
+add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_metrics.mjs")
+add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_stage_search.mjs")
+add_executable(web_host_tests tests/web_host.cpp)
+target_link_libraries(web_host_tests PRIVATE ark_web ark_headers)
+ark_output_directory("${ARK_DIST_DIRECTORY}" web_host_tests)
+set(ARK_TEST_COMPANION "" CACHE FILEPATH "Optional independently built workspace DLL for integration tests")
+if(ARK_TEST_COMPANION)
+  set(companion_host "${CMAKE_BINARY_DIR}/integration/web_host_tests.exe")
+  add_custom_target(workspace_fixture ALL
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/integration"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:web_host_tests>" "${companion_host}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ARK_TEST_COMPANION}" "${CMAKE_BINARY_DIR}/integration/ArkWorkspace.dll"
+    DEPENDS web_host_tests "${ARK_TEST_COMPANION}" VERBATIM)
+endif()
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME catalog_rules COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/catalog_rules.py")
+  add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
+  add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")
+  add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
+  add_executable(runtime_layout_tests tests/runtime_layout.cpp)
+  target_link_libraries(runtime_layout_tests PRIVATE ark_headers)
+  add_test(NAME runtime_layout COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_layout.py" "$<TARGET_FILE:runtime_layout_tests>")
+  add_test(NAME app_modes COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_modes.py" "$<TARGET_FILE:ArkFrameworkApp>")
+  add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_host.py" "$<TARGET_FILE:web_host_tests>")
+  add_test(NAME offline_catalog COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/offline_catalog.py" "$<TARGET_FILE:web_host_tests>")
+  add_test(NAME web_single COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_single.py" "$<TARGET_FILE:web_host_tests>")
+  set_tests_properties(web_host web_single PROPERTIES TIMEOUT 35)
+  if(ARK_TEST_COMPANION AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
+    add_test(NAME workspace_mock COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace_mock.py" "${companion_host}" "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(workspace_mock PROPERTIES TIMEOUT 40)
+  endif()
+endif()
+
+set(ARK_BROWSER_TEST_DATA "" CACHE PATH "Optional indexed data for isolated browser fixtures")
+if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
+  foreach(fixture retry settings capacity tactics)
+    add_test(NAME browser_${fixture} COMMAND "${ARK_NODE_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/browser_fixture.cjs"
+      "${companion_host}" "${ARK_BROWSER_TEST_DATA}" "${fixture}")
+    set_tests_properties(browser_${fixture} PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE LABELS browser)
+  endforeach()
+endif()

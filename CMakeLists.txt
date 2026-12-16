@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.22)
-project(ArkFramework VERSION 8.8.0 LANGUAGES C CXX)
+project(ArkFramework VERSION 8.9.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ArkFramework targets Windows x64")
 endif()
 
+option(ARK_WEB "Build the browser workbench" ON)
+if(NOT MSVC)
+  message(FATAL_ERROR "Use an x64 MSVC developer environment")
+endif()
+add_compile_options(/utf-8 /bigobj)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -21,15 +26,6 @@ function(ark_output_directory directory)
       set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${config} "${directory}")
     endforeach()
   endforeach()
-endfunction()
-
-# Executables use wide entry points (wmain / wWinMain).
-function(ark_wide_entry_point)
-  if(MINGW)
-    foreach(target IN LISTS ARGN)
-      target_link_options(${target} PRIVATE -municode)
-    endforeach()
-  endif()
 endfunction()
 
 # ---------------------------------------------------------------------------
@@ -79,18 +75,6 @@ target_link_libraries(ArkFramework PRIVATE ark_headers ark_minhook d3d11 dxgi us
 
 add_executable(ArkFrameworkLoader ${ARK_LOADER_SOURCES})
 target_link_libraries(ArkFrameworkLoader PRIVATE ark_headers user32 advapi32 shell32)
-set(ARK_APP_SOURCES ${ARK_LOADER_SOURCES})
-list(FILTER ARK_APP_SOURCES EXCLUDE REGEX "/main\\.cpp$")
-add_executable(ArkFrameworkApp WIN32 src/app/main.cpp ${ARK_APP_SOURCES})
-set_target_properties(ArkFrameworkApp PROPERTIES OUTPUT_NAME ArkFramework PDB_NAME ArkFrameworkApp)
-target_link_libraries(ArkFrameworkApp PRIVATE ark_headers user32 advapi32 shell32)
-ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkApp)
-ark_wide_entry_point(ArkFrameworkApp)
-if(MINGW)
-  # Zig accepts -mwindows but defaults to the console PE subsystem without this flag.
-  target_link_options(ArkFrameworkApp PRIVATE "-Wl,--subsystem,windows")
-endif()
-
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
 target_link_libraries(ArkBootstrap PRIVATE user32)
 
@@ -99,60 +83,22 @@ target_link_libraries(ArkFrameworkHost PRIVATE ark_headers d3d11 dxgi user32 gdi
 
 ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkFrameworkLoader ArkBootstrap
   ArkFrameworkHost)
-ark_wide_entry_point(ArkFrameworkLoader ArkFrameworkHost)
 
 # ---------------------------------------------------------------------------
 # Plugins
 add_subdirectory(src/resources)
-foreach(part IN ITEMS html css)
-  set(asset "${CMAKE_CURRENT_SOURCE_DIR}/src/web/workbench.${part}")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${asset}")
-  file(READ "${asset}" WEB_${part})
-endforeach()
-string(REPLACE "@RELEASE@" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}" WEB_html "${WEB_html}")
-# Keep a single nonce-bearing script in the standalone EXE. Bootstrap runs last.
-set(WEB_js "\"use strict\";\n")
-set(ui_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/web/ui")
-file(GLOB ui_sources CONFIGURE_DEPENDS "${ui_dir}/*.vue" "${ui_dir}/*.ts" "${ui_dir}/*.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ui_sources})
-find_program(ARK_NPM NAMES npm.cmd npm REQUIRED)
-if(NOT EXISTS "${ui_dir}/node_modules/.bin/vite" OR
-   "${ui_dir}/package-lock.json" IS_NEWER_THAN "${ui_dir}/node_modules/.package-lock.json")
-  execute_process(COMMAND "${ARK_NPM}" ci --ignore-scripts --no-audit --no-fund
-    WORKING_DIRECTORY "${ui_dir}" COMMAND_ERROR_IS_FATAL ANY)
+if(ARK_WEB)
+  include(cmake/workbench.cmake)
 endif()
-set(ui_output "${CMAKE_CURRENT_BINARY_DIR}/workbench-ui")
-execute_process(COMMAND "${ARK_NPM}" run build -- --outDir "${ui_output}"
-    WORKING_DIRECTORY "${ui_dir}" COMMAND_ERROR_IS_FATAL ANY)
-file(READ "${ui_output}/shell.js" ui_js)
-file(READ "${ui_output}/shell.css" ui_css)
-string(APPEND WEB_js "${ui_js}\n")
-string(APPEND WEB_css "\n${ui_css}")
-install(FILES "${ui_dir}/VUE-LICENSE.txt" DESTINATION licenses COMPONENT Web)
-configure_file(src/web/page.cpp.in web_page.cpp @ONLY)
-add_library(ark_web STATIC src/web/host.cpp "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp")
-target_include_directories(ark_web PUBLIC src/web PRIVATE third_party/cpp-httplib-0.70.0)
-target_compile_definitions(ark_web PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0a00)
-target_link_libraries(ark_web PRIVATE ark_resources ws2_32 bcrypt crypt32 shell32 user32)
-set(ARK_WEB_PROVIDER_DIR "" CACHE PATH "Optional source directory providing ark_stage_provider")
-if(ARK_WEB_PROVIDER_DIR)
-  add_subdirectory("${ARK_WEB_PROVIDER_DIR}" stage-provider)
-  target_compile_definitions(ark_web PRIVATE ARK_STAGE_PROVIDER)
-  target_link_libraries(ark_web PRIVATE ark_stage_provider)
-endif()
-target_link_libraries(ArkFrameworkApp PRIVATE ark_web)
-install(FILES third_party/cpp-httplib-0.70.0/LICENSE DESTINATION licenses RENAME cpp-httplib.txt COMPONENT Web)
-install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION . COMPONENT Web EXCLUDE_FROM_ALL)
-install(FILES LICENSE DESTINATION . COMPONENT Web EXCLUDE_FROM_ALL)
-
-
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
 target_link_libraries(damage_meter PRIVATE ark_headers user32)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
 
 # Only the daily entry point and the runtime are distributed. Test hosts,
 # diagnostic utilities and any third-party plugins stay in the build tree.
-install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION .)
+if(ARK_WEB)
+  install(FILES "$<TARGET_FILE:ArkFrameworkApp>" DESTINATION .)
+endif()
 install(FILES "$<TARGET_FILE:ArkFramework>"
   "$<TARGET_FILE:ArkBootstrap>" DESTINATION runtime)
 foreach(dir IN ITEMS data config logs cache)
@@ -167,43 +113,13 @@ install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.t
 # ---------------------------------------------------------------------------
 include(CTest)
 if(BUILD_TESTING)
-  find_program(ARK_NODE_EXECUTABLE node)
-  if(ARK_NODE_EXECUTABLE)
-    add_test(NAME web_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_rules.cjs")
-    add_test(NAME web_transport COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_transport.mjs")
-    add_test(NAME web_intel COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_intel.mjs")
-    add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_metrics.mjs")
-    add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_stage_search.mjs")
+  if(ARK_WEB)
+    include(cmake/web-tests.cmake)
   endif()
-  add_executable(web_host_tests tests/web_host.cpp)
-  target_link_libraries(web_host_tests PRIVATE ark_web)
-  find_package(Python3 QUIET COMPONENTS Interpreter)
-  if(Python3_Interpreter_FOUND)
-    add_test(NAME catalog_rules COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/catalog_rules.py")
-    add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
-    add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")
-    add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
-    add_executable(runtime_layout_tests tests/runtime_layout.cpp)
-    add_test(NAME runtime_layout COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_layout.py" "$<TARGET_FILE:runtime_layout_tests>")
-    add_test(NAME app_modes COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app_modes.py" "$<TARGET_FILE:ArkFrameworkApp>")
-    add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_host.py" "$<TARGET_FILE:web_host_tests>")
-    if(NOT ARK_WEB_PROVIDER_DIR)
-      add_test(NAME offline_catalog COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/offline_catalog.py" "$<TARGET_FILE:web_host_tests>")
-    endif()
-    add_test(NAME web_single COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_single.py" "$<TARGET_FILE:web_host_tests>")
-    set_tests_properties(web_host web_single PROPERTIES TIMEOUT 35)
-    if(ARK_WEB_PROVIDER_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
-      add_test(NAME workspace_mock COMMAND "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace_mock.py" "$<TARGET_FILE:web_host_tests>" "${CMAKE_CURRENT_BINARY_DIR}")
-      set_tests_properties(workspace_mock PROPERTIES TIMEOUT 40)
-    endif()
-  endif()
+  add_executable(workspace_pipe_tests tests/workspace_pipe.cpp)
+  target_link_libraries(workspace_pipe_tests PRIVATE ark_headers user32)
+  add_test(NAME workspace_pipe COMMAND workspace_pipe_tests)
+  set_tests_properties(workspace_pipe PROPERTIES TIMEOUT 10)
   add_library(ark_test_headers INTERFACE)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)
@@ -249,10 +165,11 @@ if(BUILD_TESTING)
   endforeach()
   ark_output_directory("${ARK_TEST_DIRECTORY}" damage_meter_tests lifecycle_tests native_hook_tests
     ${ark_fixtures})
-  ark_wide_entry_point(damage_meter_tests lifecycle_tests native_hook_tests)
 
-  add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
-  add_test(NAME app_status_console COMMAND ArkFrameworkApp --check-console)
+  if(ARK_WEB)
+    add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
+    add_test(NAME app_status_console COMMAND ArkFrameworkApp --check-console)
+  endif()
   add_test(NAME damage_meter_model COMMAND damage_meter_tests)
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME plugin_reload_queue COMMAND lifecycle_tests --reload-check "$<TARGET_FILE:fixture>")

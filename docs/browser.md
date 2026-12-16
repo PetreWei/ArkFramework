@@ -1,4 +1,4 @@
-# Browser workbench 8.8
+# Browser workbench 8.9
 
 On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen or use the tray menu to restart or quit.
 
@@ -88,7 +88,7 @@ Stop the service, back up existing data and install the resulting `resource-inde
 Close the previous service and game. Verify the new public installation against `SHA256SUMS` before migrating.
 
 ```sh
-cmake "-Doutput=package/ArkFramework-browser-8.8.0" -P cmake/verify-release.cmake
+cmake "-Doutput=package/ArkFramework-browser-8.9.0" -P cmake/verify-release.cmake
 ```
 
 ```sh
@@ -153,7 +153,7 @@ Install Node.js 22.12+, npm and the [build prerequisites](../README.md#build). K
 cmake --preset browser
 cmake --build --preset browser
 ctest --preset browser
-cmake --install build/browser --prefix package/browser
+cmake --install build/msvc-browser --prefix package/browser
 ```
 
 Place indexes in `runtime/data` after installation.
@@ -164,9 +164,9 @@ Place indexes in `runtime/data` after installation.
 cmake --preset web
 cmake --build --preset web
 ctest --preset web
-cmake --install build/web --component Web --prefix build/web/release
-python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata --output build/web/release/resource-index.tsv
-.\build\web\release\ArkFramework.exe --web
+cmake --install build/msvc-web --component Web --prefix build/msvc-web/release
+python tools/build_resource_index.py --data ../ArknightsGameData/zh_CN/gamedata --output build/msvc-web/release/resource-index.tsv
+.\build\msvc-web\release\ArkFramework.exe --web
 ```
 
 The Web component contains the EXE and licenses.
@@ -176,13 +176,13 @@ The Web component contains the EXE and licenses.
 - Each service binds to a random loopback port. The browser reads the session token from the URL fragment. Requests use bearer authorization under `/api/v1`. Never share a session URL.
 - `GET events` uses streaming fetch. `POST stop` shuts down the service.
 - `GET catalog` supplies training and filters. `GET labels/{locale}` serves dictionaries. `GET squads` and `POST squads` manage slots. `GET battle` reads state. State changes require same-origin JSON. Legacy training and saveSlot support remains for compatible providers. Wait for a new instance ID after reload.
-- Set `ARK_WEB_PROVIDER_DIR` to a CMake subdirectory defining `ark_stage_provider` and implementing `include/ark/workspace.h`. Reads may be concurrent. Validate writes inside the provider.
+- Place an independently built `ArkWorkspace.dll` beside the executable to enable the companion. The loader uses the executable directory exclusively. Reads can be concurrent. Validate writes inside the provider. Restart the host after replacing the DLL.
 - HTTP uses [cpp-httplib v0.70.0](https://github.com/yhirose/cpp-httplib/tree/1f59c57662156cc07bd7638b68534d90b430dff1) under the bundled MIT license.
 
 ## Performance checks
 
 ```powershell
-python tests/web_host.py build/web/web_host_tests.exe .tools/live-workspace
+python tests/web_host.py build/msvc-web/dist/web_host_tests.exe .tools/live-workspace
 ```
 
 Use an isolated directory. The test process receives a temporary service URL and measures startup and repeated requests.

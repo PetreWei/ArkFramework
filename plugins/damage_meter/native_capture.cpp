@@ -449,7 +449,7 @@ bool NativeCapture::shutdown() {
     return true;
 }
 
-NativeCapture::NativeCapture(EventHistory& history, const ArkPluginApiV1& host)
+NativeCapture::NativeCapture(EventHistory& history, const ArkPluginApiV2& host)
     : history_(history),
       host_(host) {}
 

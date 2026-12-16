@@ -4,17 +4,26 @@
     {
       "name": "web",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/web",
-      "toolchainFile": "${sourceDir}/cmake/zig-toolchain.cmake",
+      "binaryDir": "${sourceDir}/build/msvc-web",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "BUILD_TESTING": "ON"
+        "BUILD_TESTING": "ON",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
       }
     },
     {
       "name": "browser",
       "inherits": "web",
-      "binaryDir": "${sourceDir}/build/browser"
+      "binaryDir": "${sourceDir}/build/msvc-browser"
+    },
+    {
+      "name": "core",
+      "inherits": "web",
+      "binaryDir": "${sourceDir}/build/core",
+      "cacheVariables": {
+        "ARK_WEB": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -31,6 +40,11 @@
     {
       "name": "browser",
       "configurePreset": "browser",
+      "jobs": 4
+    },
+    {
+      "name": "core",
+      "configurePreset": "core",
       "jobs": 4
     }
   ],
@@ -55,6 +69,13 @@
       },
       "execution": {
         "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "core",
+      "configurePreset": "core",
+      "output": {
+        "outputOnFailure": true
       }
     }
   ]

@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as temp:
     target.unlink()
     checksum.unlink()
     sums.write_bytes(original)
-    for name in ["runtime/workspace.db", "runtime/workspace.db-wal", "runtime/plugins/local_battle.dll",
+    for name in ["ArkWorkspace.dll", "runtime/workspace.db", "runtime/workspace.db-wal", "runtime/plugins/local_battle.dll",
                  "runtime/private.json", "debug.pdb"]:
         extra = root / name
         extra.touch()

@@ -1,6 +1,0 @@
-#include <string_view>
-namespace ark::web {
-std::string_view page() {
-    return R"web(@WEB_html@<style>@WEB_css@</style><script nonce="arkpreview">@WEB_js@</script></body></html>)web";
-}
-}

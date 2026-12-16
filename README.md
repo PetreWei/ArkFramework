@@ -8,7 +8,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 > For study and research. Third-party tools may violate a game's terms of service. Use at your own risk.
 
-## Browser workbench 8.8
+## Browser workbench 8.9
 
 Open `ArkFramework.exe` to browse stages, filter operators and prepare squads. See the [workbench guide](docs/browser.md) for the differences between the public and companion builds.
 
@@ -36,13 +36,23 @@ plugins/common/         Shared IL2CPP runtime helpers
 plugins/damage_meter/   Damage statistics
 tests/                  Unit, lifecycle and native hook tests
 third_party/            cpp-httplib、MinHook 1.3.4
-cmake/                  CMake scripts and Zig toolchain
+cmake/                  Build, test and packaging rules
 docs/plugin-sdk.md      Plugin development guide
 ```
 
 ## Build
 
-Install CMake 3.22+, Ninja, Node.js 22.12+, npm and [Zig 0.15.2](https://ziglang.org/download/). Add the tools to PATH or put Zig at `.tools\zig\ziglang\zig.exe`. Index generation requires Python 3.9+.
+Use an x64 Visual Studio 2022 Developer Command Prompt with MSVC, Windows SDK, CMake 3.22+ and Ninja. The browser build also requires Node.js 22.12+ and npm. Index generation and release checks use Python 3.9+.
+
+Build the core, SDK fixtures and bundled plugin without installing Node.js:
+
+```sh
+cmake --preset core
+cmake --build --preset core
+ctest --preset core
+```
+
+Version 8.9 uses plugin ABI 2. Upgrade the core and all native plugins as a set after stopping the previous runtime. Old plugin binaries cannot use the new callback layout. Keep the previous installation for rollback.
 
 ### Package a release
 
@@ -56,7 +66,7 @@ The script builds, runs CTest, installs into `package/ArkFramework-browser`, ver
 
 It also produces `ArkFramework-browser.zip` and `ArkFramework-browser.zip.sha256`. The archive contains the manifest, listed files and empty runtime directories. The script reads it back to verify each SHA-256.
 
-Existing directories, archives and checksums block replacement. Choose a new path with `cmake "-Doutput=package/ArkFramework-browser-8.8.0-r2" -P cmake/package.cmake`.
+Existing directories, archives and checksums block replacement. Choose a new path with `cmake "-Doutput=package/ArkFramework-browser-8.9.0-r2" -P cmake/package.cmake`.
 
 ### Development
 
@@ -66,7 +76,7 @@ cmake --build --preset browser
 ctest --preset browser
 ```
 
-Find outputs in `build/browser/dist`. The [web preset](docs/browser.md#standalone-build) builds the browser host and a subset of tests.
+Find outputs in `build/msvc-browser/dist`. The [web preset](docs/browser.md#standalone-build) builds the browser host and a subset of tests.
 
 After a full build, run `cmake --build --preset browser --target damage_meter` for just the meter. Back up installed DLLs before updating. Builds do not deploy or back up plugins.
 
@@ -147,7 +157,7 @@ See the [plugin SDK](docs/plugin-sdk.md).
 
 - [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.4 — BSD 2-Clause。
 
-See the component directories and release `licenses\` for full terms. [REFramework](https://github.com/praydog/REFramework) inspired the plugin lifecycle and frame callbacks.
+See the component directories and release `licenses` for full terms. [REFramework](https://github.com/praydog/REFramework) inspired the plugin lifecycle and frame callbacks.
 
 ## License
 

@@ -1,4 +1,16 @@
-# Workbench 8.8
+# Workbench 8.9
+
+## Build and runtime boundaries
+
+The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
+
+The SDK callback table is ABI 2. Metadata and frame structures keep their own versions. The render callback is a scheduling opportunity and cannot establish simulation time.
+
+## Local transport
+
+A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. A busy pipe may be opened again before submission. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.
+
+Squad writes carry both the previous and proposed document, with a 40 KiB envelope and a 16 KiB limit per stored record. Other HTTP writes retain the 16 KiB limit.
 
 ## Boundaries
 
@@ -47,4 +59,9 @@ Slots 1–5 use `squads`. `extra_squads` supports sequential append up to 256 to
 
 Run `cmake --preset browser`, `cmake --build --preset browser` and `ctest --preset browser`. The public offline test covers inheritance, conditional branches, caching and size limits. Use an isolated preview for browser tests. Start with 0-1, Bagpipe in slot one, a matching draft and an empty second slot. Run the tab, storage, analysis, draft, session and intel checks in `tests/web_*.browser.js`. Use fresh fixtures for startup failures and navigation. The locales test also requires the five packs from the [workbench guide](browser.md#language-packs).
 
-Keep private providers, plugins, records and personal squads out of public releases. The local `rollback/web-8.7-verified` tags identify the 1-7 baseline. Use matching source tags across both repositories. The earlier `rollback/web-8.3.0` reads legacy JSON only. Export newer slots before downgrading. Draft version 1 remains compatible with optional old mode and panel fields. These UI changes do not change the native ABI.
+Keep private providers, plugins, records and personal squads out of public releases. The local `rollback/web-8.7-verified` tags identify the 1-7 baseline. Use matching source tags across both repositories. The earlier `rollback/web-8.3.0` reads legacy JSON only. Export newer slots before downgrading. Draft version 1 remains compatible with optional old mode and panel fields. Install the ABI 2 core and plugins together. The companion DLL belongs beside the EXE.
+
+
+### Optional integration tests
+
+Configure a browser build with `-DARK_TEST_COMPANION=<absolute DLL path>` to stage the companion next to an isolated copy of the test host. The public host remains separate. With the local game tables present this enables `workspace_mock`. Add `-DARK_BROWSER_TEST_DATA=<indexed data directory>` and install Playwright with Chromium to run `ctest -L browser`. Set `ARK_CHROMIUM` for a non-default executable. Each scenario uses a disposable workspace. The tests cover retry, formation capacity, trial settings and map planning.

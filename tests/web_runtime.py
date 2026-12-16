@@ -44,8 +44,12 @@ if __name__ == "__main__":
                runtime / "ArkBootstrap.dll", runtime / "plugins/damage_meter.dll"]
     if (runtime / "plugins/local_battle.dll").exists():
         targets.append(runtime / "plugins/local_battle.dll")
+    if (root / "ArkWorkspace.dll").exists():
+        targets.append(root / "ArkWorkspace.dll")
     for path in targets:
         libraries = set(imports(path))
+        if path.name == "ArkFramework.exe":
+            assert "arkworkspace.dll" not in libraries, "Host must run without a provider"
         assert libraries and not libraries.intersection({"arkimgui.dll", "workspace.dll"}), (path, libraries)
         print(path.name, len(libraries), "dependencies checked")
     assert not (runtime / "ArkImGui.dll").exists()

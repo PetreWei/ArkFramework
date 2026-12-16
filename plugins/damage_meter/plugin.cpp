@@ -61,8 +61,8 @@ void on_frame(void* user, const ArkFrameV1*) {
 
 // --- Lifecycle -------------------------------------------------------------------------------
 
-bool host_is_compatible(const ArkPluginApiV1* host) {
-    return host && host->size >= sizeof(ArkPluginApiV1) && host->abi_version == ARK_ABI_VERSION &&
+bool host_is_compatible(const ArkPluginApiV2* host) {
+    return host && host->size >= sizeof(ArkPluginApiV2) && host->abi_version == ARK_ABI_VERSION &&
            host->frame_version == ARK_FRAME_VERSION && host->queue_game_task &&
            host->pump_game_tasks && host->on_frame && host->provide_service &&
            host->create_native_hook && host->enable_native_hook &&
@@ -70,7 +70,7 @@ bool host_is_compatible(const ArkPluginApiV1* host) {
 }
 
 // Throws on the first failed registration.
-void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
+void register_with_host(const ArkPluginApiV2& host, Backend& backend) {
     if (!host.provide_service(host.owner, ARK_BATTLE_SERVICE_NAME, ARK_BATTLE_ABI_VERSION,
                               &kEventsApi, sizeof(kEventsApi))) {
         throw std::runtime_error("Could not provide battle event service");
@@ -86,7 +86,7 @@ void register_with_host(const ArkPluginApiV1& host, Backend& backend) {
     }
 }
 
-bool initialize(const ArkPluginApiV1* host) {
+bool initialize(const ArkPluginApiV2* host) {
     if (!host_is_compatible(host)) {
         return false;
     }
@@ -139,7 +139,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     return &info;
 }
 
-ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
+ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV2* host) {
     return ark::damage_meter::initialize(host);
 }
 

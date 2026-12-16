@@ -82,7 +82,7 @@ export async function sendBattle(action:"start"|"end",retry=false) {
   const previous=retry&&action==="end"&&mayRetry()?last:undefined
   if(retry&&!previous)return
   const context=action==="start"?captureRun():undefined
-  const payload = action==="end" ? { action, instance: session.live.instance }
+  const payload = action==="end" ? { action, instance: session.live.instance, runId:session.live.runId ?? "" }
     : catalog.current.trainingCamp || (catalog.current.presetRoster&&!session.overrides[catalog.current.id]?.customSquad) ? {action, instance:session.live.instance, stage:catalog.current.id, members:[], training:[]}
     : { action, instance: session.live.instance, stage: catalog.current.id, members: [...squad.team], training:snapshot().members.map(({trust,...build})=>build) };
   const {teamLimit,banned,...options}=session.overrides[catalog.current.id]||{}

@@ -40,6 +40,7 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
                 res.status = 403;
                 return;
             }
+            if (req.path != "/api/v1/squads" && req.body.size() > 16384) { res.status = 413; return; }
             try {
                 auto body = (provider->*save)(req.body);
                 if (body.empty()) res.status = 400;

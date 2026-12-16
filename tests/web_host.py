@@ -53,6 +53,7 @@ def run(exe, root, real, offline=False):
         assert b"@RELEASE@" not in page
         assert b"ArkFramework" in page and url.fragment.encode() not in page
         assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+        request("/api/v1/draft", 413, dict(auth, Origin="http://" + url.netloc, **{"Content-Type":"application/json"}), "POST", b"x" * 16385)
         request("/api/v1/status", 401, {})
         request("/api/v1/status", 403, dict(auth, Host="localhost"))
         request("/api/v1/status", 403, dict(auth, Origin="https://example.org"))

@@ -22,8 +22,7 @@
 namespace ark::core {
 namespace {
 
-// Zig's bundled MinGW libraries omit Synchronization.lib. Resolve these Win8+ APIs once from
-// the resident system DLL, not on the native dispatch hot path.
+// Resolve the synchronization APIs once before the first dispatch.
 const auto wait_on_address = reinterpret_cast<decltype(&WaitOnAddress)>(
     GetProcAddress(GetModuleHandleW(L"KernelBase.dll"), "WaitOnAddress"));
 const auto wake_by_address_all = reinterpret_cast<decltype(&WakeByAddressAll)>(

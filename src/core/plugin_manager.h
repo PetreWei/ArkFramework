@@ -39,7 +39,7 @@ struct Plugin {
     size_t in_flight = 0;
     std::atomic<HMODULE> module{nullptr};
     ArkPluginShutdown shutdown = nullptr;
-    ArkPluginApiV1 api{};
+    ArkPluginApiV2 api{};
     ArkPluginCanUnload can_unload = nullptr;
     std::filesystem::path source;
     std::filesystem::path shadow;
@@ -171,7 +171,7 @@ private:
 
     std::shared_ptr<Plugin> find_plugin(void* owner);
 
-    // SDK entry points handed to plugins through ArkPluginApiV1.
+    // SDK entry points handed to plugins through ArkPluginApiV2.
     void build_api(Plugin& plugin);
     static void api_log(void* owner, uint32_t level, const char* message);
     static uint64_t api_on_frame(void* owner, ArkFrameCallback callback, void* user);

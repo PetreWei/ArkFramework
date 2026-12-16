@@ -26,10 +26,6 @@ using namespace std::chrono_literals;
 using namespace httplib;
 using Clock = std::chrono::steady_clock;
 std::string_view page();
-bool game_minimized(const std::filesystem::path& root) {
-    return runtime_window_minimized(root);
-}
-
 namespace {
 std::string secret() {
     unsigned char bytes[32];
@@ -86,11 +82,9 @@ struct Data {
         auto& a = *catalog.service();
         stages = list(a, true);
         operators = list(a, false);
-#ifdef ARK_STAGE_PROVIDER
         if (loaded) {
             provider = loadProvider(root);
         }
-#endif
         if (loaded && !provider) offline.load(root);
         if (loaded) {
             previews.load(root, "previews-v1");
@@ -168,7 +162,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         return new ThreadPool(5, 5, 24);
     };
     server.set_read_timeout(3, 0).set_write_timeout(3, 0).set_keep_alive_max_count(1);
-    server.set_payload_max_length(16384);
+    server.set_payload_max_length(40 * 1024);
     server.set_default_headers(
         {{"X-Content-Type-Options", "nosniff"},
          {"Referrer-Policy", "no-referrer"},
@@ -405,7 +399,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             },
             [&](bool) { --streams; });
     });
-    server.Post("/api/v1/stop", [&](const Request&, Response& res) {
+    server.Post("/api/v1/stop", [&](const Request& req, Response& res) {
+        if (req.body.size() > 16384) { res.status = 413; return; }
         if (closing) SetEvent(closing);
         res.status = 204;
         stopping = true;

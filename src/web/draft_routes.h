@@ -49,6 +49,7 @@ public:
                 res.status = 403;
                 return;
             }
+            if (req.body.size() > 16384) { res.status = 413; return; }
             // Opaque browser state, validated against the loaded catalog by the UI.
             if (!req.body.starts_with("{\"version\":1,") || !req.body.ends_with('}')) {
                 res.status = 400;

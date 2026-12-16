@@ -28,30 +28,38 @@ def check(exe, root):
     seen = []
 
     def respond():
-        request = root / "web-editor-request.json"
-        reply = root / "web-editor-reply.json"
-        while not stop.wait(.01):
-            try:
-                msg = json.loads(request.read_bytes())
-                request.unlink()
-            except (FileNotFoundError, PermissionError):
-                # Windows can still hold the file briefly after publication.
-                continue
-            seen.append(msg["action"])
-            if msg["action"] == "start":
-                continue  # lost reply after consumption
-            tmp = reply.with_suffix(".tmp")
-            tmp.write_text(json.dumps(dict(id=msg["id"], connected=True, tick=0,
-                                          instance="fixture", ready=True)), encoding="utf8")
-            # The reader may still have the previous reply open on Windows.
-            for attempt in range(20):
-                try:
-                    tmp.replace(reply)
-                    break
-                except PermissionError:
-                    if attempt == 19:
-                        raise
-                    time.sleep(.01)
+        import ctypes as c
+        from ctypes import wintypes as w
+        dll = c.WinDLL("kernel32", use_last_error=True)
+        dll.CreateNamedPipeW.restype = w.HANDLE
+        identity = 14695981039346656037
+        for char in str(root.resolve()).lower():
+            identity = (identity ^ ord(char)) * 1099511628211 % (1 << 64)
+        name = rf"\\.\pipe\ArkFramework.Workspace.v1.{identity}"
+        pipe = w.HANDLE(dll.CreateNamedPipeW(name, 3, 15, 1, 65536, 20480, 100, None))
+        assert pipe.value != c.c_void_p(-1).value
+        try:
+            data = c.create_string_buffer(20480)
+            n = w.DWORD()
+            while not stop.wait(.002):
+                if not dll.ConnectNamedPipe(pipe, None) and c.get_last_error() != 535:
+                    continue
+                if not dll.ReadFile(pipe, data, len(data), c.byref(n), None):
+                    if c.get_last_error() == 232:
+                        continue
+                    dll.DisconnectNamedPipe(pipe)
+                    continue
+                msg = json.loads(data.raw[:n.value])
+                assert msg["protocol"] == 1
+                seen.append(msg["action"])
+                if msg["action"] != "start":
+                    body = json.dumps(dict(protocol=1, id=msg["id"], connected=True,
+                                           instance="fixture", ready=True)).encode()
+                    assert dll.WriteFile(pipe, body, len(body), c.byref(n), None)
+                    dll.FlushFileBuffers(pipe)
+                dll.DisconnectNamedPipe(pipe)
+        finally:
+            dll.CloseHandle(pipe)
 
     worker = threading.Thread(target=respond)
     worker.start()
@@ -125,6 +133,9 @@ def check(exe, root):
         for bad in (replay(20, 0, True), replay(20, 12)):
             assert not {"enemyTotal", "estimatedKills", "estimatedLeaks"}.intersection(bad)
         assert seen == [], "Catalog and history must not poll the runtime"
+        # The envelope holds both the previous and the new squad document.
+        call("squads", {"extra":"x"*20000}, expect=400)
+        call("battle", {"extra":"x"*20000}, expect=413)
         member = dict(id="char_286_cast3", elite=0, level=30, potential=6, skill=0,
                       skillLevel=1, module="", moduleLevel=0)
         squad = dict(stage="main_00-01", label="0-1", members=[member])
@@ -198,11 +209,8 @@ def check(exe, root):
         assert call("battle", dict(action="start", instance="fixture", stage=squad["stage"],
                                    members=[member["id"]]))["error"] == "unconfirmed"
         assert call("battle")["ready"] and seen == ["status", "start", "status"]
-        # A stale, incomplete reply from an earlier writer must not break future status reads.
-        for bad in ({"id": 1}, {"error": None}, {"tick": "invalid"}, {"owned": None}):
-            before = len(seen)
-            (root / "web-editor-reply.json").write_text(json.dumps({"id": "old", "tick": 0, **bad}))
-            assert call("battle")["ready"] and seen[before:] == ["status"]
+        call("battle", dict(action="end", instance="fixture"), expect=400)
+        assert seen == ["status", "start", "status"]
         for _ in range(25):
             assert call("battle")["ready"]
         stream = http.client.HTTPConnection(url.hostname, url.port, timeout=6)

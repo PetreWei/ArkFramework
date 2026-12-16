@@ -85,7 +85,7 @@ constexpr DependencyList declared_dependencies() {
     }
 }
 
-const ArkPluginApiV1* api = nullptr;
+const ArkPluginApiV2* api = nullptr;
 const LifecycleService* dependency = nullptr;
 
 volatile LONG value = 41;
@@ -201,7 +201,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     return &info;
 }
 
-ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
+ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV2* host) {
     api = host;
     switch (kKind) {
     case 1:

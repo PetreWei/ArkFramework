@@ -289,7 +289,7 @@ bool PluginManager::fail_load(const std::shared_ptr<Plugin>& plugin, const std::
 void PluginManager::build_api(Plugin& plugin) {
     auto& api = plugin.api;
     api = {};
-    api.size = sizeof(ArkPluginApiV1);
+    api.size = sizeof(ArkPluginApiV2);
     api.abi_version = ARK_ABI_VERSION;
     api.frame_version = ARK_FRAME_VERSION;
     api.test_host = test_host_ ? 1u : 0u;
@@ -297,13 +297,11 @@ void PluginManager::build_api(Plugin& plugin) {
     api.root_directory = root_utf8_.c_str();
     api.log = &PluginManager::api_log;
     api.on_frame = &PluginManager::api_on_frame;
-    api.reserved_48 = [](void*, ArkFrameCallback, void*) -> uint64_t { return 0; };
     api.remove_callback = &PluginManager::api_remove_callback;
     api.queue_game_task = &PluginManager::api_queue_game_task;
     api.pump_game_tasks = &PluginManager::api_pump_game_tasks;
     api.provide_service = &PluginManager::api_provide_service;
     api.require_service = &PluginManager::api_require_service;
-    api.reserved_96 = [](void*, const void*) { return false; };
     api.create_native_hook = &PluginManager::api_create_native_hook;
     api.enable_native_hook = &PluginManager::api_enable_native_hook;
     api.remove_native_hook = &PluginManager::api_remove_native_hook;

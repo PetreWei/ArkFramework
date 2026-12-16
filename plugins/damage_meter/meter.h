@@ -28,12 +28,12 @@ inline constexpr std::uint32_t kLogError = 3;
 // Native-facing objects of one plugin session. Created by ark_plugin_initialize and destroyed
 // only after native capture has shut down.
 struct Backend {
-    explicit Backend(const ArkPluginApiV1& api) : host(api), capture(history, api) {}
+    explicit Backend(const ArkPluginApiV2& api) : host(api), capture(history, api) {}
 
     // Cached frame of the running battle; unavailable once shutdown has begun.
     bool current_frame(ArkBattleFrameV1& out) { return !stopping && history.frame(out); }
 
-    const ArkPluginApiV1& host;
+    const ArkPluginApiV2& host;
     EventHistory history;
     NativeCapture capture;
     std::atomic<bool> stopping{false};
@@ -55,7 +55,7 @@ public:
     bool started() const { return host_ != nullptr; }
 
     // Resets all session state for a new plugin session. Caller holds mutex().
-    void start(const ArkPluginApiV1& host);
+    void start(const ArkPluginApiV2& host);
     // Releases all session state. Requires SDK callbacks and game tasks to be drained.
     void stop();
 
@@ -117,7 +117,7 @@ private:
     void log(std::uint32_t level, const std::string& message) const;
 
     std::mutex mutex_;
-    const ArkPluginApiV1* host_ = nullptr;
+    const ArkPluginApiV2* host_ = nullptr;
     std::unique_ptr<GameNameResolver> resolver_;
     Session session_;
 };

@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <ark/directory_id.h>
 #include <array>
 #include <filesystem>
 #include <string>
@@ -17,16 +18,6 @@ struct Snapshot {
     volatile LONG pid, reserved, command, result;
     volatile LONG states[names.size()];
 };
-
-inline std::wstring directory_id(const std::filesystem::path& root) {
-    std::error_code ec;
-    auto path = std::filesystem::weakly_canonical(root, ec).wstring();
-    if (ec || path.empty()) return {};
-    CharLowerBuffW(path.data(), static_cast<DWORD>(path.size()));
-    uint64_t hash = 14695981039346656037ULL;
-    for (auto ch : path) hash = (hash ^ ch) * 1099511628211ULL;
-    return std::to_wstring(hash);
-}
 
 class Channel {
     HANDLE mapping_ = nullptr;

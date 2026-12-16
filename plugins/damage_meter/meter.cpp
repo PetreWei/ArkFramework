@@ -34,7 +34,7 @@ struct Meter::NameLookupResult {
     std::string stage_error;
 };
 
-void Meter::start(const ArkPluginApiV1& host) {
+void Meter::start(const ArkPluginApiV2& host) {
     host_ = &host;
     session_ = Session{};
     resolver_.reset();

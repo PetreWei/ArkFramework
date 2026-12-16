@@ -19,7 +19,7 @@ namespace ark::damage_meter {
 // game's global update so that queued tasks run on the native main thread.
 class NativeCapture {
 public:
-    NativeCapture(EventHistory& history, const ArkPluginApiV1& host);
+    NativeCapture(EventHistory& history, const ArkPluginApiV2& host);
     // Must only run after shutdown() succeeded and SDK tasks have drained.
     ~NativeCapture();
 
@@ -54,7 +54,7 @@ private:
 
     std::unique_ptr<Bindings> bindings_;
     EventHistory& history_;
-    const ArkPluginApiV1& host_;
+    const ArkPluginApiV2& host_;
 
     std::recursive_mutex lifecycle_mutex_;
     std::mutex callback_mutex_;

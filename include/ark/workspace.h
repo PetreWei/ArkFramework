@@ -4,9 +4,17 @@
 #include <string>
 
 namespace ark::web {
-// Optional, statically linked provider. The catalog has already resolved id.
+// C++ facade local to the host. Only the plain function table crosses the DLL boundary.
 inline constexpr unsigned workspace_version = 5;
-bool game_minimized(const std::filesystem::path& root);
+enum class Query : unsigned { Metadata, Slots, Save, Training, History, Status, Edit, Detail };
+using Sink = bool (*)(void*, const char*, size_t) noexcept;
+struct ProviderApi {
+    unsigned size, version;
+    void* context;
+    void (*destroy)(void*) noexcept;
+    bool (*invoke)(void*, Query, const char*, size_t, unsigned, void*, Sink) noexcept;
+};
+using OpenProvider = bool (*)(unsigned, const wchar_t*, ProviderApi*) noexcept;
 struct StageProvider {
     virtual unsigned version() const noexcept = 0;
     virtual ~StageProvider() = default;

@@ -385,27 +385,25 @@ void test_queued_reload_batch(const Environment& env) {
 }
 
 // Existing Windows x64 binaries access V1 fields by offset.
-static_assert(sizeof(ArkPluginApiV1) >= 128);
+static_assert(sizeof(ArkPluginApiV2) == 112);
 static_assert(sizeof(ArkPluginInfoV1) == 64);
 static_assert(sizeof(ArkFrameV1) == 24);
-static_assert(offsetof(ArkPluginApiV1, size) == 0);
-static_assert(offsetof(ArkPluginApiV1, abi_version) == 4);
-static_assert(offsetof(ArkPluginApiV1, frame_version) == 8);
-static_assert(offsetof(ArkPluginApiV1, test_host) == 12);
-static_assert(offsetof(ArkPluginApiV1, owner) == 16);
-static_assert(offsetof(ArkPluginApiV1, root_directory) == 24);
-static_assert(offsetof(ArkPluginApiV1, log) == 32);
-static_assert(offsetof(ArkPluginApiV1, on_frame) == 40);
-static_assert(offsetof(ArkPluginApiV1, reserved_48) == 48);
-static_assert(offsetof(ArkPluginApiV1, remove_callback) == 56);
-static_assert(offsetof(ArkPluginApiV1, queue_game_task) == 64);
-static_assert(offsetof(ArkPluginApiV1, pump_game_tasks) == 72);
-static_assert(offsetof(ArkPluginApiV1, provide_service) == 80);
-static_assert(offsetof(ArkPluginApiV1, require_service) == 88);
-static_assert(offsetof(ArkPluginApiV1, reserved_96) == 96);
-static_assert(offsetof(ArkPluginApiV1, create_native_hook) == 104);
-static_assert(offsetof(ArkPluginApiV1, enable_native_hook) == 112);
-static_assert(offsetof(ArkPluginApiV1, remove_native_hook) == 120);
+static_assert(offsetof(ArkPluginApiV2, size) == 0);
+static_assert(offsetof(ArkPluginApiV2, abi_version) == 4);
+static_assert(offsetof(ArkPluginApiV2, frame_version) == 8);
+static_assert(offsetof(ArkPluginApiV2, test_host) == 12);
+static_assert(offsetof(ArkPluginApiV2, owner) == 16);
+static_assert(offsetof(ArkPluginApiV2, root_directory) == 24);
+static_assert(offsetof(ArkPluginApiV2, log) == 32);
+static_assert(offsetof(ArkPluginApiV2, on_frame) == 40);
+static_assert(offsetof(ArkPluginApiV2, remove_callback) == 48);
+static_assert(offsetof(ArkPluginApiV2, queue_game_task) == 56);
+static_assert(offsetof(ArkPluginApiV2, pump_game_tasks) == 64);
+static_assert(offsetof(ArkPluginApiV2, provide_service) == 72);
+static_assert(offsetof(ArkPluginApiV2, require_service) == 80);
+static_assert(offsetof(ArkPluginApiV2, create_native_hook) == 88);
+static_assert(offsetof(ArkPluginApiV2, enable_native_hook) == 96);
+static_assert(offsetof(ArkPluginApiV2, remove_native_hook) == 104);
 
 void test_abi_rejection(PluginManager& manager) {
     ARK_CHECK(!manager.load_now("bad_abi.dll"));

@@ -1,0 +1,38 @@
+#include <ark/workspace_pipe.h>
+#include <future>
+#include <iostream>
+#include <thread>
+using namespace ark::ipc;
+using namespace std::chrono_literals;
+#define CHECK(x) do { if (!(x)) { std::cerr << "Failed at " << __LINE__; return 1; } } while (0)
+
+int main() {
+    const auto name = endpoint(std::filesystem::current_path()) + L".test." + std::to_wstring(GetCurrentProcessId());
+    Server server, duplicate;
+    std::string reply;
+    CHECK(ark::ipc::exchange(name, "status", reply) == Result::Offline);
+    CHECK(server.open(name) && !duplicate.open(name));
+    CHECK(ark::ipc::exchange(name, std::string(requestLimit + 1, 'x'), reply) == Result::Offline);
+    int count = 0;
+    auto poll = [&] {
+        server.poll([&](std::string_view message) {
+            ++count;
+            return message == "large" ? std::string(200000, 'x') : std::string(message);
+        });
+    };
+    poll();
+    for (auto request : {"status", "large", "command"}) {
+        auto future = std::async(std::launch::async, [&] { return ark::ipc::exchange(name, request, reply); });
+        while (future.wait_for(1ms) != std::future_status::ready) poll();
+        CHECK(future.get() == Result::Ok);
+        CHECK(reply == (std::string_view(request) == "large" ? std::string(200000, 'x') : std::string(request)));
+        poll();
+    }
+    CHECK(count == 3);
+    CHECK(ark::ipc::exchange(name, "lost", reply, 20) == Result::Unconfirmed);
+    server.close();
+    CHECK(duplicate.open(name));
+    duplicate.poll([](auto) { return std::string(); });
+    duplicate.close();
+    return 0;
+}

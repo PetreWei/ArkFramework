@@ -27,7 +27,7 @@ set(expected ArkFramework.exe LICENSE licenses/MinHook.txt licenses/VUE-LICENSE.
     licenses/cpp-httplib.txt runtime/ArkBootstrap.dll runtime/ArkFramework.dll
     runtime/plugins/damage_meter.dll)
 if(release_layout STREQUAL "local")
-    list(APPEND expected runtime/plugins/local_battle.dll runtime/data/resource-index.tsv
+    list(APPEND expected ArkWorkspace.dll runtime/plugins/local_battle.dll runtime/data/resource-index.tsv
         runtime/data/enemy-index.json)
 elseif(NOT release_layout STREQUAL "browser")
     message(FATAL_ERROR "Unknown release layout")

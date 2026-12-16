@@ -16,7 +16,7 @@ constexpr uint32_t kDeclaredAbiVersion = ARK_ABI_VERSION;
 
 constexpr DWORD kBlockTimeoutMs = 10000;
 
-const ArkPluginApiV1* api = nullptr;
+const ArkPluginApiV2* api = nullptr;
 HANDLE entered_event = nullptr;
 HANDLE release_event = nullptr;
 volatile LONG block_callbacks = 0;
@@ -49,9 +49,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
     return &info;
 }
 
-ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV1* host) {
-    if (host->reserved_48(host->owner, on_frame, nullptr) != 0 ||
-        host->reserved_96(host->owner, nullptr)) return false;
+ARK_EXPORT bool ark_plugin_initialize(const ArkPluginApiV2* host) {
     api = host;
     entered_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     release_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
