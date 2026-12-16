@@ -64,6 +64,5 @@ export function stronghold(s:Stage,locale:string,enemy:(id:string)=>string|undef
   if(/^tr\d+$/.test(key))return label(training+" · "+round+" "+Number(key.slice(2)))
   if(/^h?\d+$/.test(key))return label(round+" "+(key.startsWith("h")?Number(key.slice(1))+7:Number(key)))
   if(key.startsWith("escaped_"))return label(["退出","退出","Withdrawal","離脱","이탈"][i]+" · "+party(key.endsWith("single")))
-  if(key==="autochess_enemy_data")return label(["敌方资料","敵方資料","Enemy data","敵情報","적 정보"][i])
   return {...s,area}
 }

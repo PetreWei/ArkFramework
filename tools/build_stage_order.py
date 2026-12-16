@@ -17,7 +17,27 @@ SPECIAL = {
 }
 
 
-def generate(data):
+def event_category(event, mode, kind):
+    if event == "act17d7":
+        return "APRIL"
+    if "autochess" in event:
+        return "AUTOCHESS"
+    return SPECIAL.get(mode) or {"MINISTORY": "VIGNETTE", "BRANCHLINE": "INTERMEZZI"}.get(kind, "SIDE")
+
+
+def family_id(key, known):
+    # Variants share a navigation family, never a provider ID or a level path.
+    parent = key.split("#")[0]
+    if key.startswith("tough_"):
+        parent = "main_" + key[6:]
+    elif key.startswith("lt_"):
+        parent = key.removesuffix("_ex")
+    elif "bossrush_" in key:
+        parent = re.sub(r"bossrush_(tm|ex|fin)", "bossrush_", key)
+    return parent if parent in known else key
+
+
+def generate(data, output=None):
     def table(name):
         return json.loads((data / "excel" / (name + "_table.json")).read_bytes())
 
@@ -45,16 +65,7 @@ def generate(data):
             order = min((activities[k]["startTime"] for k in linked if k in activities), default=10**12)
             kind = archive.get("type") or activities.get(event, {}).get("displayType")
             mode = activities.get(event, {}).get("type")
-            if event == "act17d7":
-                category = "APRIL"
-            elif mode in SPECIAL:
-                category = SPECIAL[mode]
-            elif kind == "MINISTORY":
-                category = "VIGNETTE"
-            elif kind == "BRANCHLINE":
-                category = "INTERMEZZI"
-            else:
-                category = "SIDE"
+            category = event_category(event, mode, kind)
             zone = archive.get("retroId", event)
         elif category in ("MAIN", "SUB"):
             category = "MAIN"
@@ -77,7 +88,9 @@ def generate(data):
     story_ids = sorted(k for k, s in stages.items()
                        if s["stageType"] in ("MAIN", "SUB") and s.get("isStoryOnly"))
     lines.append(f'export const mainStories = new Set("{" ".join(story_ids)}".split(" "))')
-    output = Path(__file__).resolve().parents[1] / "src/web/ui/stageSequence.ts"
+    parents = {k: family_id(k, playable) for k in sorted(playable) if family_id(k, playable) != k}
+    lines.append("export const familyParents:Record<string,string> = " + json.dumps(parents, separators=(",", ":")))
+    output = output or Path(__file__).resolve().parents[1] / "src/web/ui/stageSequence.ts"
     output.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
 
 

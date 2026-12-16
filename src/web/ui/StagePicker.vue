@@ -40,12 +40,15 @@ function zoneRows(stages:Stage[],category:string,zone?:string){
   }
   return rows
 }
-const chapter=computed(()=>representatives(zoneRows(view.catalog,view.current.category,
+const isAsset=(s:Stage)=>s.kind==="asset"
+const assets=ref(isAsset(view.current))
+const hasAssets=computed(()=>view.catalog.some(isAsset))
+const chapter=computed(()=>representatives(zoneRows(view.catalog.filter(s=>isAsset(s)===isAsset(view.current)),view.current.category,
   view.current.memberships?.some(m=>m.id===seasonId.value) ? seasonId.value : view.current.zone)))
 type SquadFilter="custom"|"preset"
 const squadFilter=ref<SquadFilter>()
 const matchesSquad=(s:Stage)=>!squadFilter.value || fixedSquad(s)===(squadFilter.value==="preset")
-const eligible=computed(()=>view.catalog.filter(s=>matchesSquad(s) && (!f.bookmarked || marked.has(s.id))))
+const eligible=computed(()=>view.catalog.filter(s=>isAsset(s)===assets.value && matchesSquad(s) && (!f.bookmarked || marked.has(s.id))))
 const families=computed(()=>representatives(eligible.value))
 const counts=computed(()=>{
   const map=new Map<string,number>()
@@ -61,10 +64,6 @@ const areas=computed(()=>{
     else if(s.zone && !zones.has(s.zone))zones.set(s.zone,s.area||s.path)
   }
   const entries=[...zones]
-  if(f.category==="COOP" && zones.has("ig2_segments")){
-    const index=entries.findIndex(([id])=>id==="ig2_segments")
-    entries.push(...entries.splice(index,1))
-  }
   if(f.category==="CRISIS"){
     const order=seasons.map(s=>s.id)
     entries.sort(([a],[b])=>order.indexOf(a)-order.indexOf(b))
@@ -114,7 +113,22 @@ async function reveal(){
     if(rect.top<bounds.top || rect.bottom>bounds.bottom)list.scrollTop+=rect.top-bounds.top-8
   }
 }
+function toggleAssets(){
+  assets.value=!assets.value
+  difficulty.value=undefined
+  squadFilter.value=undefined
+  f.bookmarked=false
+  f.keywords=""
+  const current=view.current
+  if(assets.value===isAsset(current))follow(current)
+  else {
+    f.category=counts.value.get(current.category)?current.category:eligible.value[0]?.category||""
+    f.zone=areas.value.find(([zone])=>zone===current.zone)?.[0]||areas.value[0]?.[0]||""
+  }
+  resetList()
+}
 function follow(s:Stage,include=true){
+  assets.value=isAsset(s)
   if(f.category!==s.category || f.zone!==s.zone || difficulty.value!==difficultyKey(s))difficulty.value=undefined
   f.category=s.category
   if(!s.memberships?.some(m=>m.id===f.zone))f.zone=s.zone||""
@@ -134,7 +148,7 @@ function browse(category:string,zone=""){
   difficulty.value=undefined
   f.keywords=""
   f.category=category
-  f.zone=zone || areas.value.filter(([id])=>id!=="crisis_extra" && id!=="ig2_segments").at(-1)?.[0] || areas.value.at(-1)?.[0] || ""
+  f.zone=zone || areas.value.filter(([id])=>id!=="crisis_extra").at(-1)?.[0] || areas.value.at(-1)?.[0] || ""
   resetList()
   const last=category==="CRISIS" ? rows.value[0] : rows.value.at(-1)
   if(last){
@@ -184,6 +198,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
   <section ref="browser" id="stageCatalog" v-show="expanded" aria-labelledby="browseTitle">
     <template v-if="visited">
       <div class="head operationBar">
+        <button v-if="hasAssets" id="mapAssets" :aria-pressed="assets" @click="toggleAssets">{{ t("地图素材","Map assets") }}</button>
         <h2 id="browseTitle">{{ t("终端","Terminal") }}<sup tabindex="0" :aria-label="terminalHelp">ⓘ</sup></h2>
         <button id="closeTerminal" @click="emit('expand',false)">{{ t("关闭","Close") }} ›</button>
       </div>
@@ -253,6 +268,8 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 .quickStage .campaign{white-space:normal;overflow-wrap:anywhere;max-width:clamp(75px,9vw,180px);font-size:13px;line-height:1.1}
 .quickStage:focus-within,.quickStage:hover{border-color:var(--mint)}
 #quest{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#mapAssets{grid-column:1;justify-self:start}
+#mapAssets[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 #closeTerminal{grid-column:3;justify-self:end}
 #search{flex:1;min-width:80px;padding-inline:8px}
 .filters{display:flex;align-items:center;gap:8px;padding:10px 14px;overflow:auto;flex:none}

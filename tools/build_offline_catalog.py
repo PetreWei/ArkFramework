@@ -6,6 +6,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from build_resource_index import generate
+from build_stage_order import event_category
 
 
 def gate(cond):
@@ -51,21 +52,17 @@ def grouping(key, stage, zones, activities, archives, names):
         number = int(chapter[1])
         zone = f"main_{number}"
         title = "第十" + "零一二三四五六七八九"[number % 10] + "章 " + entry["zoneNameSecond"]
-    variant = ("突袭" if key.endswith("#f#") else "六星" if key.endswith("#s#") else
+    variant = ("突袭" if key.endswith("#f#") else "六星" if key.endswith(("#s", "#s#")) else
                "磨难" if key.startswith("tough_") else "普通")
     row = dict(zone=zone, area=names.get(zone) or title or zone, preset=bool(stage.get("isPredefined")),
                category="MAIN" if category == "SUB" else category, variant=variant)
     if stage["stageType"] == "ACTIVITY":
-        if event in archives:
-            archive = archives[event]
-            row.update(zone=archive["retroId"], area=archive["name"],
-                       category="INTERMEZZI" if archive["type"] == "BRANCHLINE" else "SIDE")
-        elif event in activities:
-            act = activities[event]
+        archive, act = archives.get(event, {}), activities.get(event, {})
+        row["category"] = event_category(event, act.get("type"), archive.get("type") or act.get("displayType"))
+        if archive:
+            row.update(zone=archive["retroId"], area=archive["name"])
+        elif act:
             row.update(zone=event, area=act["name"].removesuffix("·复刻"))
-            if act["displayType"] in ("SIDESTORY", "BRANCHLINE", "MINISTORY"):
-                row["category"] = {"SIDESTORY":"SIDE", "BRANCHLINE":"INTERMEZZI",
-                                   "MINISTORY":"VIGNETTE"}[act["displayType"]]
     return row
 
 

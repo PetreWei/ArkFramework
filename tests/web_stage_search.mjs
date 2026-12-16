@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { searchStages } from "../src/web/ui/stages.ts"
+import { searchStages, capability, operationKey, fixedSquad } from "../src/web/ui/stages.ts"
 
 const stage = (id,code,name,more={}) => ({
   id, code, name, category:"MAIN", zone:"a", difficulty:"普通",
@@ -12,14 +12,24 @@ const catalog = [
   stage("dm","DM-1","埋藏",{category:"INTERMEZZI",zone:"dm",path:"插曲 / 生于黑夜"}),
   stage("normal","0-1","坍塌"),
 ]
-const view = {catalog, starred:new Set(["dm"]), recent:["two","dm","normal"], english:false}
-const find = (keywords,filters={}) => searchStages(view,{keywords,...filters}).map(s=>s.id)
+const find = (keywords,rows=catalog) => searchStages(rows,keywords).map(s=>s.id)
 assert.deepEqual(find("0-1"),["normal","hard","ten"])
 assert.deepEqual(find("插曲/生于黑夜／dm-1 埋藏"),["dm"])
-assert.deepEqual(find("DM-1",{category:"MAIN"}),[])
-assert.deepEqual(find("",{zone:"a",variant:"突袭"}),["hard"])
-assert.deepEqual(find("",{restriction:"preset"}),["two"])
-assert.deepEqual(find("",{scope:"star"}),["dm"])
-assert.deepEqual(find("",{scope:"recent"}),view.recent)
-assert.deepEqual(find("",{category:"MAIN"}),["normal","hard","two","ten"])
+assert.deepEqual(find("DM-1",catalog.filter(s=>s.category==="MAIN")),[])
+assert.deepEqual(find("",catalog.filter(fixedSquad)),["two"])
+assert.deepEqual(find("",catalog.filter(s=>s.category==="MAIN")),["normal","hard","two","ten"])
 assert.equal(catalog[0].id,"hard")
+const custom=catalog[4]
+assert.equal(capability(custom),"custom")
+assert.equal(capability(catalog[2]),"unsupported")
+const preset={...catalog[2],presetRoster:[]}
+const online={presetFormations:true,trainingGrounds:["normal"]}
+assert.equal(capability(preset,online),"preset")
+assert.equal(capability({...preset,category:"DUEL"},online),"unsupported")
+assert.equal(capability({...preset,preview:"record"},online),"unsupported")
+assert.equal(capability({...preset,preview:"map"},online),"preview")
+assert.equal(capability({...custom,kind:"asset"},online),"preview")
+assert.equal(capability({...custom,trainingCamp:true}),"preview")
+assert.equal(capability({...custom,trainingCamp:true},online),"preset")
+assert.notEqual(operationKey(custom),operationKey({...custom,id:"another"}))
+assert.equal(operationKey(custom),operationKey({...custom,id:"variant",name:"translated",familyKey:"normal"}))

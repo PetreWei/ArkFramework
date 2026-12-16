@@ -7,6 +7,7 @@ import re
 
 from build_offline_catalog import detail
 from build_resource_index import records
+from build_stage_order import event_category
 
 
 def read(path):
@@ -66,6 +67,16 @@ def identity(row):
     return row.get("stageId") or row["id"]
 
 
+def record_kind(category, key, file_only):
+    if key.endswith("_autochess_enemy_data"):
+        return "internal"
+    if file_only and category in {"COOP", "AUTOCHESS"}:
+        return "asset"
+    if key.startswith("s2_") or file_only or key.startswith("map_level_"):
+        return "layout"
+    return "operation"
+
+
 def build(root, out, resources, locales):
     out.mkdir(parents=True, exist_ok=False)
     stages = read(root / "excel/stage_table.json")["stages"]
@@ -86,6 +97,7 @@ def build(root, out, resources, locales):
         path = level_key(r.get("levelId") or "")
         item = dict(id=key, category=cat, zone=zone, area=area or zone,
                     name=r.get("name") or "", code=r.get("code") or key,
+                    levelKey=path, kind=record_kind(cat, key, extra.get("fileOnly")),
                     preview="record", **extra)
         if path in files:
             level = read(files[path])
@@ -111,7 +123,9 @@ def build(root, out, resources, locales):
             if parent in base:
                 add(key, "MAIN", stages[parent]["zoneId"], "", r, parent=parent, variant="easy")
                 continue
-        cat = "AUTOCHESS" if "autochess" in event else "SIDE"
+        if r["stageType"] != "ACTIVITY" or event not in areas:
+            raise ValueError(f"Unclassified supplemental stage: {key}")
+        cat = event_category(event, areas[event].get("type"), areas[event].get("displayType"))
         add(key, cat, event, areas.get(event, {}).get("name"), r,
             family=key.split("#")[0], variant=r.get("difficulty", "NORMAL"))
 
@@ -187,6 +201,7 @@ def build(root, out, resources, locales):
     write(out / "metadata.json", list(rows.values()))
     report = dict(baseRecords=len(base), baseLevels=len(base_paths), files=len(files),
                   added=len(rows), levels=len(covered), byCategory=dict(Counter(r["category"] for r in rows.values())),
+                  byKind=dict(Counter(r["kind"] for r in rows.values())),
                   byCoverage=dict(Counter(r["preview"] for r in rows.values())),
                   missing=[k for k,r in rows.items() if r["preview"]=="record"],
                   training=len(training), unassigned=sorted(set(files)-base_paths-covered-training))

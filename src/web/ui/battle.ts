@@ -1,3 +1,4 @@
+import {capability} from "./stages"
 import {catalog, preferences, session, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
@@ -19,7 +20,10 @@ export function battleBar() {
     session.live?.notice === "launch-failed" ? t("上次启动失败", "Previous launch failed") : {
       offline: t("插件未连接", "Plugin offline"),
       queued: t("等待启动", "Queued"),
-      ready: catalog.current?.preview || catalog.current?.category==="DUEL" ? t("仅供预览","Preview only") : catalog.current?.presetRoster && session.live?.presetFormations ? t("预设编队","Preset squad") : catalog.current?.preset ? t("暂不支持预设关卡", "Preset stage unavailable") : t("主页就绪", "Ready"),
+      ready: catalog.current ? {
+        custom:t("主页就绪","Ready"),preset:t("预设编队","Preset squad"),
+        preview:t("仅供预览","Preview only"),unsupported:t("暂不支持","Unsupported")
+      }[capability(catalog.current,session.live)] : t("请选择关卡","Select a stage"),
       waiting: t("等待主页", "Waiting for home"),
       starting: t("启动中", "Starting"),
       active: t("本地战斗中", "In local battle"),

@@ -183,6 +183,7 @@ if(BUILD_TESTING)
   target_link_libraries(web_host_tests PRIVATE ark_web)
   find_package(Python3 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
+    add_test(NAME catalog_rules COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/catalog_rules.py")
     add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
     add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")

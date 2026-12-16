@@ -2,6 +2,21 @@
 
 On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen or use the tray menu to restart or quit.
 
+## Catalog refresh and audit
+
+Run from the repository root with the sibling game data, localized game data and resource checkouts. The language generator requires OpenCC. Choose a new output path for each run.
+
+```text
+python tools/build_catalog.py --output build/catalog-next
+python tools/audit_catalog.py --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
+```
+
+The first command stages the resource index, preview documents, preset formations, language packs, stage sequence and training maps together. It validates the staged files and writes `audit.json`. Review the two generated files under `ui` and update their counterparts under `src/web/ui` before rebuilding the host. The second command checks the staged pack against the checked-in sequence. Running the audit without options checks the installed pack. Keep the data directory local and back up the installed files before replacing the corresponding packs.
+
+A nonzero audit exit indicates inconsistent IDs, resources, categories, references or coverage. Review `missingLevels` and `unassigned` even when validation succeeds. The first lists known records without local level data. The second lists files without a confirmed assignment. Shared resources are expected across variants. The candidate counts describe static data only. Runtime capabilities still determine whether a formation can launch.
+
+The Terminal groups variants by stable source IDs. Use **Map assets** to inspect Stronghold Protocol encounters and Icebreaker Games course sections separately. Internal enemy tables are excluded. Preview and unsupported records cannot launch.
+
 ## Supplemental operation previews
 
 The optional preview pack adds read-only records without modifying the native resource index. Run these commands from the repository root with the sibling game data checkouts available. Use a fresh output directory for each build.

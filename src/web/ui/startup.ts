@@ -1,10 +1,10 @@
-import {mainStories,stageSequence} from "./stageSequence"
+import {familyParents,mainStories,stageSequence} from "./stageSequence"
 import {categories} from "./i18n"
 import {expired, json} from "./api"
 import {catalog, squad} from "./stores"
 import {checked, valid} from "./rules"
 import type {WorkspaceInfo} from "./contract"
-import {operationKey,type DuelRules,type Stage} from "./stages"
+import {type DuelRules,type Stage} from "./stages"
 import type {Member,Training} from "./roster"
 import type {RecordEntry} from "./metrics"
 
@@ -120,7 +120,7 @@ export function orderOperations(stages:Stage[]) {
     const chapter=stage.category==="MAIN" && stage.id.match(/^(?:hard|sub|tough)_(\d+)-/)
     const main=chapter ? chapters.get(Number(chapter[1])) : tutorials.get(stage.id)
     if(main) {stage.zone=main.zone;stage.area=main.area}
-    stage.familyKey=stage.category==="DUEL" ? stage.id : operationKey(stage)
+    stage.familyKey=Object.hasOwn(familyParents,stage.id) ? familyParents[stage.id] : stage.id
   }
 }
 
@@ -134,6 +134,8 @@ export function appendPreviews(stages:Stage[], input:unknown) {
        typeof row.category!=="string" || !Object.hasOwn(categories,row.category) ||
        typeof row.zone!=="string" || typeof row.area!=="string" || typeof row.code!=="string" ||
        typeof row.name!=="string" || typeof row.preview!=="string" || !["level","map","record"].includes(row.preview))continue
+    if(row.kind==="internal" || row.id.endsWith("_autochess_enemy_data"))continue
+    const asset=row.kind==="asset" || (row.fileOnly && (row.category==="COOP" || row.category==="AUTOCHESS"))
     // Older preview indexes put Operational Intelligence in Side Stories.
     const firstVignette=row.id.startsWith("act4d0_")
     const category=firstVignette ? "VIGNETTE" : row.category
@@ -149,6 +151,8 @@ export function appendPreviews(stages:Stage[], input:unknown) {
     const labels=(x:unknown)=>isRecord(x) && Object.values(x).every(v=>typeof v==="string") ? x as Record<string,string> : undefined
     const entry:Stage={id:row.id,code:row.code,name:row.name,category,
       area:parent?.area??event?.area??row.area,zone:parent?.zone??event?.zone??row.zone,path:"",difficulty:"",
+      kind:asset?"asset":row.kind==="layout"?"layout":"operation",
+      levelKey:typeof row.levelKey==="string"?row.levelKey:undefined,
       familyKey:parent?.familyKey??key,variant:typeof row.variant==="string"?row.variant:undefined,
       order:parent?.order??position+offset,
       preview:row.preview as Stage["preview"], names:labels(row.names),areas:labels(row.areas),

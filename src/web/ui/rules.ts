@@ -1,7 +1,7 @@
 import {catalog, session, squad} from "./stores"
 import {t, kind} from "./i18n"
 import type {Member, Training, Operator} from "./roster"
-import type {Stage} from "./stages"
+import {capability,type Stage} from "./stages"
 import type {RuntimeSnapshot} from "./workspace"
 
 const stageOrder = new Intl.Collator("en", {numeric:true})
@@ -19,7 +19,7 @@ export function neighbours(list:Stage[], active:Stage) {
   const difficulty = kind(active)
   const family=(s:Stage)=>s.category==="MAIN" ? s.code.match(/^(TR|H|S)(?=\d|-)/i)?.[0] ?? "" : ""
   const route=family(active)
-  const sequence = list.filter(s => s.category === active.category && family(s) === route && kind(s) === difficulty)
+  const sequence = list.filter(s => s.category === active.category && (s.kind==="asset")===(active.kind==="asset") && family(s) === route && kind(s) === difficulty)
     .sort(byOperation)
   const index = sequence.indexOf(active)
   return index < 0 ? [undefined,undefined] : [sequence[index-1],sequence[index+1]]
@@ -148,12 +148,11 @@ export function launchBlock() {
     default: return t("本地战斗进行中", "Battle in progress");
   }
   if (!catalog.current) return t("请选择关卡", "Select a stage");
-  if (catalog.current.preview) return t("仅供预览","Preview only");
-  if (catalog.current.trainingCamp)
-    return session.live?.trainingGrounds?.includes(catalog.current.id) ? "" : t("仅供预览","Preview only");
-  if (catalog.current.category==="DUEL" && catalog.current.preset) return t("仅供预览","Preview only");
-  if (catalog.current.presetRoster && session.live?.presetFormations) return "";
-  if (catalog.current.preset) return t("暂不支持预设关卡", "Preset stage unavailable");
+  switch(capability(catalog.current,session.live)){
+    case "preview":return t("仅供预览","Preview only")
+    case "unsupported":return t("暂不支持","Unsupported")
+    case "preset":return ""
+  }
   if (!squad.team.length) return t("请先添加干员", "Add an operator");
   if (!catalog.catalogReady || !session.live?.training || !squad.team.every(id => catalog.training[id]))
     return t("练度数据不可用", "Training data unavailable");

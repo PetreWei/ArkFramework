@@ -7,6 +7,8 @@ export interface DuelRules {
 export interface Stage {
   duel?: DuelRules | null
   familyKey?: string
+  kind?: "operation"|"layout"|"asset"
+  levelKey?: string
   order?: number
   id: string
   code: string
@@ -26,7 +28,15 @@ export interface Stage {
   path: string
   difficulty: string
 }
-export const operationKey=(s:Stage)=>s.familyKey ?? JSON.stringify([s.category,s.zone,s.code,s.name])
+export const operationKey=(s:Stage)=>s.familyKey ?? s.id
+
+export function capability(s:Stage, live?:{presetFormations?:boolean;trainingGrounds?:string[]}|null){
+  if(s.preview==="record" || s.category==="DUEL")return "unsupported"
+  if(s.preview || s.kind==="asset")return "preview"
+  if(s.trainingCamp)return live?.trainingGrounds?.includes(s.id) ? "preset" : "preview"
+  if(s.presetRoster && live?.presetFormations)return "preset"
+  return s.preset ? "unsupported" : "custom"
+}
 
 export function latestOperation(stages:Stage[]) {
   let last:Stage|undefined
