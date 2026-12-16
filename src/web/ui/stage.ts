@@ -5,6 +5,7 @@ import {load} from "./selection"
 import {saveDraft} from "./draft"
 import {roster} from "./squads"
 import {localizedIntel} from "./localize"
+import {contractSite} from "./contractSites"
 import {byOperation, neighbours} from "./rules"
 import type {Stage} from "./stages"
 
@@ -20,6 +21,10 @@ function terminalModes(){
   return modes
 }
 function terminalEntry(s:Stage,classes:Map<string,string>):Stage{
+  if(s.category==="CRISIS"){
+    const site=contractSite(s.code,s.zone||"",preferences.locale)
+    if(site)return {...s,...site}
+  }
   if(s.category==="STORY"){
     const role=classes.get(s.operator??"") || classes.get(s.presetRoster?.[0]??"") || ""
     const suffix=roles[role]?t(...roles[role]):t("其他","Other")

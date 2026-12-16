@@ -72,7 +72,7 @@ onMounted(()=>window.addEventListener("keydown",escape))
 onUnmounted(()=>window.removeEventListener("keydown",escape))
 const mapName=computed(()=>{
   const {name,code,difficulty}=view.current
-  const prefix=code?.trim()==="—" ? "" : code?.trim()
+  const prefix=(view.current.category==="CRISIS" && name && name!=="—") || code?.trim()==="—" ? "" : code?.trim()
   const title=name?.trim()==="—" ? "" : name?.trim()
   const label=prefix && title && title!==prefix && !title.startsWith(prefix+" ")
     ? prefix+" "+title : title || prefix || "—"
@@ -116,7 +116,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
         <section v-if="active==='details'" id="panel-details" role="tabpanel" aria-labelledby="tab-details">
           <div class="details">
             <small>{{ view.current.path }}</small>
-            <h2>{{ view.current.category==="CAMPAIGN" ? view.current.name : view.current.code+" "+view.current.name }}</h2>
+            <h2>{{ ["CAMPAIGN","CRISIS"].includes(view.current.category) && view.current.name ? view.current.name : view.current.code+" "+view.current.name }}</h2>
             <p>{{ view.current.difficulty }} · {{ view.current.id }}</p>
             <p v-if="view.current.preview">{{ t("仅供预览","Preview only") }}</p>
             <p v-if="locked">{{ t("预设编队","Preset squad") }}</p>

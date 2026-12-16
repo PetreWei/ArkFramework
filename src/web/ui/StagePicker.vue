@@ -14,7 +14,7 @@ const shortModes:Record<string,string>={
   AUTOCHESS:"S.P.", MUSEUM:"V.M."
 }
 function code(s:Stage){
-  if(s.category==="CAMPAIGN" && s.name && s.name!=="—")return s.name
+  if((s.category==="CAMPAIGN" || s.category==="CRISIS") && s.name && s.name!=="—")return s.name
   return s.category==="DUEL"?s.code+" "+s.id.slice(-1).toUpperCase():s.code
 }
 function representatives(stages:Stage[]){
@@ -209,7 +209,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
         <span aria-hidden="true">‹</span> {{ t("选择","Select") }}
       </button>
       <label class="quickStage" :title="stageLabel(view.current)">
-        <span :class="{campaign:view.current.category==='CAMPAIGN'}">{{ code(view.current) }} ▾</span>
+        <span :class="{campaign:['CAMPAIGN','CRISIS'].includes(view.current.category)}">{{ code(view.current) }} ▾</span>
         <select id="quest" :aria-label="t('关卡','Stage')" :value="view.current.id" @change="choose(($event.target as HTMLSelectElement).value)">
           <option v-for="s in chapter" :key="s.id" :value="s.id">{{ stageLabel(s) }}</option>
         </select>

@@ -50,6 +50,23 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  await mode("CRISIS")
+  let sites=0
+  for(const zone of ["act38rune","act5d1","crisis","rune"]){
+    await el('[data-zone="'+zone+'"]').click()
+    const names=await el("#matches [data-stage] b").allTextContents()
+    check(names.every(name=>name && !name.includes("_")),"Unlabeled site "+zone)
+    sites+=names.length
+  }
+  check(sites===56,"C.C. coverage "+sites)
+  await el('[data-stage="map_rune_rune_01-03"]').click()
+  await active("map_rune_rune_01-03")
+  for(const [locale,name] of [["en","Area 59 Ruins"],["zh-CN","切尔诺伯格 59区废墟"]]){
+    await language(locale,"stage")
+    await page.waitForFunction(name=>document.querySelector(".mapName")?.textContent===name,name)
+    check(await el("#quest option:checked").innerText()===name,"C.C. title "+locale)
+  }
+  await language("en","stage")
   const checkNames=async(zone,code)=>{
     await el('[data-zone="'+zone+'"]').click()
     for(const width of [1366,768,375]){
