@@ -57,9 +57,9 @@ The legacy development migration requires an explicit local marker. With service
 
 ## Storage and analysis
 
-The companion provider loads system `winsqlite3.dll`. First access imports five legacy files and sets `application_id` and `user_version` atomically. Interrupted transactions roll back. Invalid JSON protects the affected slot against overwrite. Oversized files and I/O errors abort migration. Original files remain available. Before upgrading, copy the closed workspace database for rollback. Older providers cannot open schema 2.
+The companion provider uses Windows `winsqlite3.dll`. Schema 3 stores squads A–Z in one table with a slot constraint of 1–26. The first access upgrades schema 1 or 2 in one transaction, preserving raw bodies in that range and discarding higher slots. Failed upgrades roll back. Fresh databases start empty.
 
-Schema 2 merges both version 1 tables into `squads` in a single transaction. The original slot numbers and raw bodies survive migration. Only A–Z can be created. Existing slots 27–256 can be edited and deleted. Deleted overflow slots cannot be reused. The API keeps a five-entry minimum for older workspaces and checks the expected value on each write. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
+The API returns 26 entries and checks the expected value on each write. Invalid JSON protects the affected slot against overwrite. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
 
 `GET /api/v1/history` returns the newest 50 records. Append `/50` for the next page or filter with `stage` by full ID. `history-index.db` tracks filename, modification time and size. Removed files disappear on the next query. JSON is the fallback. When replacing files without changing size or modification time, stop the service and move the old index aside. Compute counts and estimates at display time.
 

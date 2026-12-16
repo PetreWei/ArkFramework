@@ -148,14 +148,11 @@ def check(exe, root):
         broken.write_bytes(b"not json")
         oversized = root / "config/web-squad-5.json"
         oversized.write_bytes(b"x" * 16385)
-        call("squads", expect=500)
+        assert call("squads") == [None] * 26
+        assert call("squads", dict(slot=2, expected=None, squad=squad))[1] == squad
         with sqlite3.connect(database) as con:
-            assert con.execute("pragma user_version").fetchone() == (0,)
-            assert not con.execute("select name from sqlite_master").fetchall()
+            con.execute("insert into squads values(3, 'not json')")
         con.close()
-        oversized.unlink()
-        assert call("squads") == [None, squad, None, None, None]
-        assert database.is_file()
         assert call("squads", dict(slot=3, expected=None, squad=squad))["error"] == "slot-corrupt"
         assert broken.read_bytes() == b"not json"
         assert not (root / "config/web-squad-1.json").exists()
@@ -175,18 +172,22 @@ def check(exe, root):
         call("battle", dict(action="saveSlot", slot=1, expected=None, squad=squad), expect=400)
         expanded = dict(squad,name="Team 6",notes="1-7",tags="test",favorite=True)
         saved = call("squads", dict(slot=6,expected=None,squad=expanded))
-        assert saved == winner+[expanded] == call("squads")
+        expected = winner.copy()
+        expected[5] = expanded
+        assert saved == expected == call("squads")
         assert call("squads", dict(slot=6,expected=None,squad=squad))["error"] == "slot-conflict"
-        call("squads", dict(slot=8,expected=None,squad=squad), expect=400)
+        call("squads", dict(slot=27,expected=None,squad=squad), expect=400)
         empty = dict(expanded, name="Blank", members=[])
-        assert call("squads", dict(slot=7, expected=None, squad=empty)) == saved+[empty]
-        assert call("squads") == saved+[empty]
+        expected[6] = empty
+        assert call("squads", dict(slot=7, expected=None, squad=empty)) == expected
+        assert call("squads") == expected
         call("squads", dict(slot=4, expected=None, squad=None), expect=400)
         assert call("squads", dict(slot=6, expected=empty, squad=None)) == {
-            "error":"slot-conflict", "slots":saved+[empty]}
-        assert call("squads", dict(slot=6, expected=expanded, squad=None)) == winner+[None,empty]
+            "error":"slot-conflict", "slots":expected}
+        expected[5] = None
+        assert call("squads", dict(slot=6, expected=expanded, squad=None)) == expected
         assert call("squads", dict(slot=7, expected=empty, squad=None)) == winner
-        remaining = [winner[0], None, None, None, None]
+        remaining = [winner[0]] + [None] * 25
         assert call("squads", dict(slot=2, expected=squad, squad=None)) == remaining
         assert call("squads") == remaining
         trusted = dict(squad, members=[dict(member, trust=2)])
@@ -198,7 +199,7 @@ def check(exe, root):
         assert seen == []
         with sqlite3.connect(database) as con:
             assert con.execute("pragma integrity_check").fetchone() == ("ok",)
-            assert con.execute("pragma user_version").fetchone() == (2,)
+            assert con.execute("pragma user_version").fetchone() == (3,)
             con.execute("update squads set body='broken' where slot=1")
         con.close()
         assert save("C")["error"] == "slot-corrupt"
@@ -264,25 +265,22 @@ def check(exe, root):
         with sqlite3.connect(database) as con:
             con.execute("pragma user_version=1")
             con.execute("create table extra_squads(slot integer primary key, body text not null)")
-            con.execute("insert into extra_squads values(257, 'invalid')")
+            con.execute("insert into extra_squads values(4, 'invalid')")
         con.close()
         call("squads", expect=500)
         with sqlite3.connect(database) as con:
             assert con.execute("pragma user_version").fetchone() == (1,)
-            assert con.execute("select slot from extra_squads").fetchall() == [(257,)]
-            assert not con.execute("select name from sqlite_master where name='squads_v1'").fetchall()
+            assert con.execute("select slot from extra_squads").fetchall() == [(4,)]
+            assert not con.execute("select name from sqlite_master where name='squads_old'").fetchall()
             con.execute("delete from extra_squads")
-            con.execute("insert into extra_squads values(256, ?)", (json.dumps(expanded),))
+            con.execute("insert into extra_squads values(26, ?)", (json.dumps(expanded),))
         con.close()
         migrated = call("squads")
-        assert len(migrated) == 256 and migrated[255] == expanded and migrated[3] == trusted
+        assert len(migrated) == 26 and migrated[25] == expanded and migrated[3] == trusted
         call("squads", dict(slot=27, expected=None, squad=empty), expect=400)
-        assert call("squads", dict(slot=26, expected=None, squad=empty))[25] == empty
-        assert call("squads", dict(slot=256, expected=expanded, squad=squad))[255] == squad
-        assert len(call("squads", dict(slot=256, expected=squad, squad=None))) == 26
-        call("squads", dict(slot=27, expected=None, squad=empty), expect=400)
+        assert call("squads", dict(slot=26, expected=expanded, squad=empty))[25] == empty
         with sqlite3.connect(database) as con:
-            assert con.execute("pragma user_version").fetchone() == (2,)
+            assert con.execute("pragma user_version").fetchone() == (3,)
             assert not con.execute("select name from sqlite_master where name='extra_squads'").fetchall()
             assert con.execute("select body from squads where slot=1").fetchone() == ("broken",)
             con.execute("delete from squads where slot>5")
@@ -290,7 +288,22 @@ def check(exe, root):
         con.close()
         assert call("squads")[3] == trusted
         with sqlite3.connect(database) as con:
-            assert con.execute("pragma user_version").fetchone() == (2,)
+            assert con.execute("pragma user_version").fetchone() == (3,)
+            con.execute("create table old_slots as select * from squads")
+            con.execute("drop table squads")
+            con.execute("alter table old_slots rename to squads")
+            con.executemany("insert into squads values(?, ?)", [(26, json.dumps(empty)), (27, json.dumps(squad))])
+            con.execute("pragma user_version=2")
+        con.close()
+        assert call("squads") == migrated[:25] + [empty]
+        with sqlite3.connect(database) as con:
+            assert con.execute("pragma user_version").fetchone() == (3,)
+            try:
+                con.execute("insert into squads values(27, 'invalid')")
+            except sqlite3.IntegrityError:
+                pass
+            else:
+                raise AssertionError("Missing slot constraint")
             con.execute("pragma user_version=99")
         con.close()
         call("squads", expect=500)

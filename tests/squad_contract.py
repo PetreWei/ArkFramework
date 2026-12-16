@@ -16,6 +16,4 @@ def constant(source, name):
 
 
 assert constant(ui, "squadLimit") == constant(storage, "slotLimit") == 26
-assert constant(ui, "storedSlotLimit") == constant(storage, "capacity") == 256
-assert constant(ui, "minimumSlotCount") == constant(storage, "legacy") == 5
 assert constant(ui, "maxSquadMembers") == constant(model, "maxSquadMembers") == 32

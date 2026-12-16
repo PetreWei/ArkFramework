@@ -142,7 +142,7 @@ Close the old workbench and game. Start with a clean distribution. Run the follo
 cmake -Dsource=old/runtime -Dtarget=new/runtime -P cmake/migrate-runtime.cmake
 ```
 
-Migration preserves originals and verifies SHA-256 per file. Squads, settings and drafts go into `config`. Existing destination indexes in `data` take precedence. Logs, CSVs and trials go into `logs`, `exports` and `trial-history`. A conflicting user file stops migration without undoing previous copies. Old plugins, caches and pending commands stay behind.
+Migration preserves originals and verifies SHA-256 per file. Squads stay in `workspace.db`. Settings and the Web draft go into `config`. Existing destination indexes in `data` take precedence. Logs, CSVs and trials go into `logs`, `exports` and `trial-history`. A conflicting user file stops migration without undoing previous copies. Old plugins, caches and pending commands stay behind.
 
 ### Optional game connection
 

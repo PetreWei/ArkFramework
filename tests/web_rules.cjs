@@ -281,7 +281,7 @@ async function startupChecks() {
   const index = [{id:"main", category:"MAIN"}];
   const profile = {levels:[50], skills:[], modules:[]};
   const metadata = {ops:{a:profile}, filters:{main:{id:"other", area:"Chapter"}}};
-  const slots = Array(5).fill(null);
+  const slots = Array(26).fill(null);
   const reads = [];
   context.expired = e => [401,403].includes(e.status);
   context.sessionStorage = {removeItem(key) { delete this[key] }};
@@ -306,10 +306,12 @@ async function startupChecks() {
   assert.equal(index[0].area, undefined);
   assert.ok(workspace.catalogReady && !workspace.storageIssue);
   await start({...metadata, filters:{main:{area:12}}}, slots);
-  assert.ok(!workspace.catalogReady && workspace.presets.length === 5);
+  assert.ok(!workspace.catalogReady && workspace.presets.length === 26);
   await start({...metadata, ops:{a:{...profile, skills:[{}]}}}, slots);
   assert.ok(!workspace.catalogReady);
-  await start(metadata, [null,null,null,null,{}]);
+  await start(metadata, slots.slice(1));
+  assert.ok(workspace.storageIssue);
+  await start(metadata, [...slots.slice(1),{}]);
   assert.ok(workspace.catalogReady && workspace.storageIssue && !workspace.presets.length);
   await start(Error("offline"), slots);
   assert.ok(!workspace.catalogReady && !workspace.storageIssue);

@@ -183,7 +183,7 @@ def run(exe, root, real, offline=False):
             training = json.loads(body)
             if status["details"]:
                 request("/api/v1/training", 404)
-                assert len(read("squads")) == 5
+                assert len(read("squads")) == 26
                 assert isinstance(read("history"), list)
             filters = training["filters"]
             assert filters["main_00-01"]["zone"] == "main_0"

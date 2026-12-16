@@ -1,4 +1,4 @@
-import {maxSquadMembers, squadLimit, storedSlotLimit} from "./capacity"
+import {maxSquadMembers, squadLimit} from "./capacity"
 import type {RecordEntry} from "./metrics"
 import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
@@ -74,7 +74,7 @@ export function removeMember(i:number) {
   roster();
 }
 export function defaultSquadName(i:number){
-  return i<squadLimit ? String.fromCharCode(65+i) : String(i+1)
+  return String.fromCharCode(65+i)
 }
 type Preset=RecordEntry["squad"]
 function emptySlot():Preset {
@@ -99,7 +99,7 @@ export function connectSquad() {
   const matches=(p:Preset|null)=>p ? matchesSquad(p,members) : !members.length
   const index=Number.isInteger(previous) && previous>=0 && previous<squad.presets.length && matches(squad.presets[previous])
     ? previous : squad.presets.findIndex(p=>p && matches(p))
-  const unused=squad.presets.slice(0,squadLimit).indexOf(null)
+  const unused=squad.presets.indexOf(null)
   activate(index>=0 ? index : unused>=0 ? unused : -1)
   squad.unsaved=index<0 && members.length>0
 }
@@ -124,7 +124,7 @@ async function drain(){
     while(pending){
       const next=pending
       pending=null
-      const index=squad.slotIndex<0 ? squad.presets.length : squad.slotIndex
+      const index=squad.slotIndex<0 ? squad.presets.indexOf(null) : squad.slotIndex
       if(!await writeSlot(index,{...squad.presets[index],...next})){
         pending=null
         break
@@ -185,15 +185,14 @@ export async function deleteSlot(index:number) {
 }
 export async function newSlot() {
   if(!catalog.current || !await canSwitch())return false
-  const free=squad.presets.findIndex((p,i)=>!p && i!==squad.slotIndex)
-  const index=free<0 ? squad.presets.length : free
-  if(index>=squadLimit || !await writeSlot(index,emptySlot()))return false
+  const index=squad.presets.findIndex((p,i)=>!p && i!==squad.slotIndex)
+  if(index<0 || !await writeSlot(index,emptySlot()))return false
   resetLineup(index)
   return true
 }
 async function writeSlot(index:number, next:Preset|null) {
-  if (squad.savingSlot || index<0 || index>=storedSlotLimit) return false
-  if(index>=squadLimit && !squad.presets[index]){
+  if(squad.savingSlot)return false
+  if(index<0 || index>=squadLimit){
     flash(t("编队已达上限","Squad limit reached"))
     return false
   }
