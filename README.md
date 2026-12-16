@@ -169,7 +169,7 @@ Run `.\build\msvc-browser\dist\ArkFrameworkHost.exe --close-test` for the shutdo
 
 ## Plugin development
 
-See the [plugin SDK](docs/plugin-sdk.md).
+See the [plugin SDK](docs/plugin-sdk.md) for the standalone headers and the `Ark::PluginSDK` CMake target.
 
 ## Third-party components
 

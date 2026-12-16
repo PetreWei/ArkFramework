@@ -12,7 +12,25 @@ ARK_EXPORT bool ark_plugin_can_unload(char* reason, size_t capacity);
 
 `ArkPluginInfoV1` declares the struct size, `ARK_ABI_VERSION`, `ARK_FRAME_VERSION`, name, version, author, flags and direct dependency filenames. ABI or frame version mismatches prevent loading.
 
-Minimal example
+## Standalone SDK
+
+The generic plugin contract consists of `ark/plugin.h` and `ark/frame_version.h`. Use the standalone CMake project to stage those headers and the license without configuring the runtime, browser or test host.
+
+```sh
+cmake -S sdk -B build/sdk -G Ninja
+cmake --install build/sdk --prefix build/sdk-prefix
+```
+
+Configure a consumer with `-DCMAKE_PREFIX_PATH=<absolute-path-to-sdk-prefix>` and use the header-only target in its CMake project.
+
+```cmake
+find_package(ArkPluginSDK CONFIG REQUIRED)
+target_link_libraries(my_plugin PRIVATE Ark::PluginSDK)
+```
+
+The target supplies the include directory. The consumer owns its compiler and Windows definitions. Battle, damage, resource and workspace contracts are application-specific and remain in the source repository. The SDK does not require their headers or link the framework. The host and plugin must agree on the ABI and frame version. ABI 1 plugins require migration to ABI 2.
+
+## Minimal example
 
 ```cpp
 #include <ark/plugin.h>

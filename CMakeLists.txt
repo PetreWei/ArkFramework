@@ -48,6 +48,7 @@ file(GLOB ARK_TEST_HOST_SOURCES CONFIGURE_DEPENDS tests/host/*.cpp)
 # ---------------------------------------------------------------------------
 # Third-party libraries
 # ---------------------------------------------------------------------------
+add_subdirectory(sdk)
 add_library(ark_headers INTERFACE)
 target_include_directories(ark_headers INTERFACE include)
 target_compile_definitions(ark_headers INTERFACE
@@ -68,7 +69,7 @@ add_library(ark_native_hooks OBJECT ${ARK_NATIVE_HOOK_SOURCES})
 target_link_libraries(ark_native_hooks PRIVATE ark_headers ark_minhook)
 
 add_library(ark_plugin_runtime OBJECT ${ARK_PLUGIN_RUNTIME_SOURCES})
-target_link_libraries(ark_plugin_runtime PRIVATE ark_headers ark_minhook)
+target_link_libraries(ark_plugin_runtime PRIVATE ark_headers)
 
 add_library(ArkFramework SHARED
   ${ARK_CORE_ENTRY_SOURCES}
@@ -128,6 +129,9 @@ if(BUILD_TESTING)
   if(ARK_WEB)
     include(cmake/web-tests.cmake)
   endif()
+  add_executable(sdk_contract_tests tests/sdk_contract.cpp)
+  target_link_libraries(sdk_contract_tests PRIVATE Ark::PluginSDK)
+  add_test(NAME sdk_contract COMMAND sdk_contract_tests)
   add_executable(workspace_pipe_tests tests/workspace_pipe.cpp)
   target_link_libraries(workspace_pipe_tests PRIVATE ark_headers user32)
   add_test(NAME workspace_pipe COMMAND workspace_pipe_tests)
@@ -173,13 +177,16 @@ if(BUILD_TESTING)
   list(APPEND ark_fixtures consumer_updated native_hook_fixture)
 
   foreach(fixture_target IN LISTS ark_fixtures)
-    target_link_libraries(${fixture_target} PRIVATE ark_test_headers)
+    target_link_libraries(${fixture_target} PRIVATE Ark::PluginSDK)
   endforeach()
   ark_output_directory("${ARK_TEST_DIRECTORY}"
-    workspace_pipe_tests resource_catalog_tests portrait_tests damage_meter_tests
+    sdk_contract_tests workspace_pipe_tests resource_catalog_tests portrait_tests damage_meter_tests
     lifecycle_tests native_hook_tests ${ark_fixtures})
 
   if(ARK_WEB)
+    target_compile_definitions(lifecycle_tests PRIVATE ARK_TEST_WEB_CONTROL)
+    add_test(NAME web_plugin_control COMMAND lifecycle_tests --web-control "$<TARGET_FILE:fixture>")
+    set_tests_properties(web_plugin_control PROPERTIES TIMEOUT 40)
     add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
     add_test(NAME app_status_console COMMAND ArkFrameworkApp --check-console)
   endif()

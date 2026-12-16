@@ -6,6 +6,14 @@ The core preset has no JavaScript toolchain dependency. The web and browser pres
 
 The SDK callback table is ABI 2. Metadata and frame structures keep their own versions. The render callback is a scheduling opportunity and cannot establish simulation time.
 
+### Plugin boundary
+
+The standalone [SDK](plugin-sdk.md#standalone-sdk) exposes two headers through `Ark::PluginSDK`. Test plugins compile against that same restricted include directory. The SDK contract test checks Windows x64 layout and field offsets. The core owns the implementation and links MinHook in the native hook and frame paths. The plugin manager object library compiles independently of MinHook headers.
+
+The core still publishes a fixed plugin list through `src/runtime_status.h` and skips the retired workspace DLL during discovery and loading. These are application policies. Keep them out of the plugin SDK. Web control tests run only in Web builds and use an isolated fixture in place of an installed plugin.
+
+Review ABI and frame changes together with the runtime and fixture migration. The previous ABI included ImGui context and input callbacks. Existing ABI 1 plugins cannot consume the ABI 2 table. Browser features, application-specific services and release packaging can be reviewed separately.
+
 ## Local transport
 
 A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. A busy pipe may be opened again before submission. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.

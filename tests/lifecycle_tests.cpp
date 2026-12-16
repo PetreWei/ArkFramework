@@ -19,7 +19,9 @@
 #include <ark/frame_version.h>
 
 #include "lifecycle_service_fixture.h"
+#ifdef ARK_TEST_WEB_CONTROL
 #include "../src/web/system.h"
+#endif
 #include "plugin_manager.h"
 
 namespace {
@@ -782,12 +784,13 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
     ARK_CHECK(shutdowns(provider) == 1);
 }
 
-void run_reload_cycles(const fs::path& root, const fs::path& file) {
+void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
     using State = ark::core::ReloadNotice::State;
     fs::create_directory(root / "plugins");
-    fs::copy_file(file, root / "plugins" / file.filename());
-    const auto name = file.filename().string();
-    const auto stem = file.stem().wstring();
+    const auto leaf = web ? fs::path("damage_meter.dll") : file.filename();
+    fs::copy_file(file, root / "plugins" / leaf);
+    const auto name = leaf.string();
+    const auto stem = leaf.stem().wstring();
     PluginManager manager(root, true);
     ARK_CHECK(manager.load_now(name));
     manager.start();
@@ -802,7 +805,9 @@ void run_reload_cycles(const fs::path& root, const fs::path& file) {
         ARK_CHECK(!GetModuleHandleW(previous.c_str()));
         ARK_CHECK(loaded_module(root, stem.c_str()));
     }
-    for (size_t i = 0; i < ark::runtime::names.size(); ++i) {
+#ifdef ARK_TEST_WEB_CONTROL
+    bool verified = false;
+    for (size_t i = 1; i < ark::runtime::names.size(); ++i) {
         if (name != ark::runtime::names[i]) continue;
         ark::web::System console(root);
         const auto pid = std::to_string(GetCurrentProcessId());
@@ -813,15 +818,18 @@ void run_reload_cycles(const fs::path& root, const fs::path& file) {
         ARK_CHECK(!loaded_module(root, stem.c_str()));
         ARK_CHECK(console.change(i, ark::runtime::Load, pid) == 204);
         ARK_CHECK(loaded_module(root, stem.c_str()));
+        verified = true;
         puts("PASS Web management: stale PID, reload, unload, load");
     }
+    ARK_CHECK(!web || verified);
+#endif
     manager.stop();
     ARK_CHECK(!loaded_module(root, stem.c_str()));
 }
 
 // Exercise the same asynchronous queue as the plugin manager without a game.
 // Only the explicitly supplied standalone plugin goes in the test directory.
-void check_plugin_reload(const fs::path& input) {
+void check_plugin_reload(const fs::path& input, bool web = false) {
     const auto file = fs::canonical(input);
     ARK_CHECK(file.extension() == L".dll");
     // Only clean a directory created by this invocation. A failed run retains
@@ -829,7 +837,7 @@ void check_plugin_reload(const fs::path& input) {
     const auto root = fs::current_path() / ("reload-check-" + std::to_string(GetCurrentProcessId()) +
                                             "-" + std::to_string(GetTickCount64()));
     ARK_CHECK(fs::create_directory(root));
-    run_reload_cycles(root, file);
+    run_reload_cycles(root, file, web);
     fs::remove_all(root);
     puts("PASS 5 queued plugin reloads with new shadow copies and final unload");
 }
@@ -886,6 +894,12 @@ void run_all(const Environment& env) {
 
 int wmain(int argc, wchar_t** argv) {
     try {
+#ifdef ARK_TEST_WEB_CONTROL
+        if (argc == 3 && std::wstring_view(argv[1]) == L"--web-control") {
+            check_plugin_reload(argv[2], true);
+            return 0;
+        }
+#endif
         if (argc == 3 && std::wstring_view(argv[1]) == L"--reload-check") {
             check_plugin_reload(argv[2]);
             return 0;
