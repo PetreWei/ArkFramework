@@ -3,6 +3,7 @@ import {flash} from "./pages"
 import {canPlace} from "./strategy"
 import {lookup} from "./rules"
 import Plans from "./Plans.vue"
+import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
@@ -346,12 +347,12 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
           </g>
           <g v-else-if="ui.route&&path.length" pointer-events="none">
             <polyline v-for="(line,i) in trace?.lines??[path]" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
-            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"/>
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
             <g v-for="(wait,i) in trace?.waits" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
               <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':'F' }}{{ wait.time }}s</text>
             </g>
+            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
           </g>
           <g v-if="planning" pointer-events="none">
             <g v-for="a in areas" :key="a.x+','+a.y" class="areaTile">
@@ -369,8 +370,9 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
         <g :transform="transform" v-if="ui.clock>=0" pointer-events="none">
             <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :data-route="item.route"
               :transform="'translate('+item.point.join(' ')+')'">
-              <circle r="11" fill="#291f18" :stroke="item.index===ui.selected?'#ffda81':'#ffa47e'" stroke-width="2"/>
-              <text y="4" fill="white" text-anchor="middle" font-size="11">{{ item.enemy+1 }}</text>
+              <foreignObject x="-14" y="-14" width="28" height="28">
+                <EnemyIcon :class="{selected:item.index===ui.selected}" :enemy="data.enemies[item.enemy]" :index="item.enemy"/>
+              </foreignObject>
             </g>
           </g>
       </svg>
@@ -391,7 +393,7 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
         <button @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
       </div>
       <div class="enemyKey">
-        <small v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id">{{ id+1 }} · {{ data.enemies[id]?.name }}</small>
+        <EnemyIcon v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id" :enemy="data.enemies[id]" :index="id" :class="{selected:id===spawn.enemy}"/>
       </div>
     </div>
     <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="info?.stats??{}" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
@@ -420,7 +422,7 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
           <button id="routeSpeed" @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
         </template>
         <button :aria-label="t('上次出兵','Previous spawn')" @click="jump(-1)">‹</button>
-        <span class="spawnReadout">{{ data.enemies[spawn.enemy]?.name }} ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
+        <span class="spawnReadout"><EnemyIcon :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/> ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
         <button :aria-label="t('下次出兵','Next spawn')" @click="jump(1)">›</button>
       </template>
       <template v-else>

@@ -23,6 +23,6 @@ onUnmounted(()=>cancelAnimationFrame(frame))
   <g pointer-events="none">
     <path v-for="(s,i) in path.segments" :key="i" d="M-4 -5L2 0L-4 5" stroke="#ffda81" fill="none" stroke-width="2.5"
       :transform="'translate('+(s.a+s.dx/2)+' '+(s.b+s.dy/2)+') rotate('+Math.atan2(s.dy,s.dx)*180/Math.PI+')'"/>
-    <circle v-if="point && (speed||distance)" class="routeCursor" :cx="point[0]" :cy="point[1]" r="6" stroke="#382609" stroke-width="2" fill="#fff1b0"/>
+    <foreignObject v-if="point && (speed||distance)" class="routeCursor" :x="point[0]-14" :y="point[1]-14" width="28" height="28"><slot/></foreignObject>
   </g>
 </template>

@@ -45,7 +45,8 @@ async page=>{
   check((await el(".spawnReadout").innerText()).includes(offset),"Spawn offset sync")
   await el("#routePick").selectOption({index:2})
   await el("#previewRoute").click()
-  await el(".routeCursor").waitFor()
+  await el(".routeCursor img[src]").waitFor()
+  await el(".spawnReadout .enemyIcon[title] img[src]").waitFor()
   await el("#routeSpeed").click()
   check(await el("#routeSpeed").innerText()==="2×","Speed")
   await el("#previewRoute").click()
@@ -64,6 +65,8 @@ async page=>{
     }
     throw Error("No moving enemies")
   })
+  await el(".movingEnemy img[src]").first().waitFor()
+  await el(".enemyKey .enemyIcon[title] img[src]").first().waitFor()
   const route=await el(".movingEnemy").first().getAttribute("data-route")
   check(await el('[data-playing-route="'+route+'"]').count()===1,"Active route overlay")
   await page.screenshot({path:"build/fragment.png"})
