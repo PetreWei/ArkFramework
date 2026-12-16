@@ -11,6 +11,7 @@ from build_preset_training import build as presets
 from build_resource_index import generate as index
 from build_stage_order import generate as sequence
 from build_training_grounds import generate as training
+from build_tactics import generate as tactics
 
 
 def main():
@@ -34,6 +35,7 @@ def main():
     write(data / "presets-v1/metadata.json", presets(args.data))
     pack = data / "previews-v1"
     previews(args.data, pack, args.resources, args.locales)
+    tactics(args.data, args.locales, pack, data / "tactics-v1")
     report = audit(args.data, data / "resource-index.tsv", pack, ui / "stageSequence.ts")
     (out / "audit.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     if report["errors"]:

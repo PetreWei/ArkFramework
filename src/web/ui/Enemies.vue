@@ -3,7 +3,8 @@ import type {ObjectDirective} from "vue"
 import type {Intel} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
-const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
+const {data,ui}=defineProps<{data:Intel;ui:Tactics;abilities:Record<string,string>}>()
+const emit=defineEmits<{timeline:[]}>()
 const vEnemy:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) {roster.value.image(el,value,true)}
 }
@@ -16,6 +17,14 @@ function choose(index:number) {
 </script>
 <template>
   <div id="enemies">
+    <aside v-if="data.enemies[ui.filter]" class="enemyInfo">
+      <div><strong>{{ data.enemies[ui.filter].name }}</strong> · {{ data.enemies[ui.filter].rank }}
+        · Lv.{{ data.enemies[ui.filter].level }} · {{ t("法抗","RES") }} {{ data.enemies[ui.filter].resist }}
+        · {{ t("移速","Speed") }} {{ data.enemies[ui.filter].speed }}
+        <p v-if="abilities[data.enemies[ui.filter].id]">{{ abilities[data.enemies[ui.filter].id] }}</p>
+      </div>
+      <button @click="emit('timeline')">{{ t("时间轴","Timeline") }} →</button>
+    </aside>
     <div class="table">
       <div class="line labels">
         <button id="all" :class="{on:ui.filter<0}" :aria-pressed="ui.filter<0" @click="choose(-1)">{{ t("全部敌人","All enemies") }}</button>
@@ -27,7 +36,6 @@ function choose(index:number) {
         :aria-pressed="i===ui.filter" @click="choose(i)"
         :title="e.id+' · RES '+e.resist+' · '+t('分支','Branch')+' '+e.branchCount">
         <span class="flex"><img v-enemy="e.id" alt=""><span>{{ e.name || e.id }}
-          <small v-if="ui.filter===i" class="enemyMeta">{{ t("法抗","RES") }} {{ e.resist }} · {{ t("移速","Speed") }} {{ e.speed }}</small>
         </span></span>
         <span>{{ e.hp }}</span><span>{{ e.attack }}</span><span>{{ e.defense }}</span>
         <b>{{ e.count }}{{ e.branchCount?" +"+e.branchCount:"" }}</b>
@@ -36,6 +44,8 @@ function choose(index:number) {
   </div>
 </template>
 <style>
-.enemyMeta {display:block;color:var(--soft);margin-top:4px}
+.enemyInfo{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:#1a2b35}
+.enemyInfo p{white-space:pre-line;color:var(--soft);max-height:9em;overflow:auto;line-height:1.5;margin:.5em 0 0}
+.enemyInfo button{white-space:nowrap}
 #enemies .line.on {background-color:#63e6cf0d}
 </style>

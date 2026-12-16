@@ -182,3 +182,21 @@ Run `python tools/cache_class_icons.py runtime/data/class-icons` to cache the ei
 ## Offline branch icons
 
 Run `python tools/cache_branch_icons.py ../ArknightsGameData-i18n/cn/gamedata/excel/uniequip_table.json runtime/data/branch-icons` to fetch missing [PRTS branch icons](https://prts.wiki/w/%E5%88%86%E6%94%AF%E4%B8%80%E8%A7%88). Regenerate the language packs with `tools/build_languages.py` to include branch IDs. Missing images fall back to the branch label.
+
+## Tactical planning
+
+The catalog builder generates an optional `runtime/data/tactics-v1` pack.
+To regenerate it separately, run `python tools/build_tactics.py --output build/tactics-v1`
+with a fresh output directory and the installed preview index. Install the resulting
+directory under `runtime/data` and restart the web host.
+
+Select an enemy and open Timeline to filter spawn groups. The slider selects
+one spawn within a group. Times are relative to its fragment. Amber marks
+conditional events. Route waits use + for elapsed seconds, W for wave time
+and F for fragment time. Walking paths estimate movement across static terrain.
+Disconnected segments and disappearances interrupt the line.
+
+Choose Plan on the map, select a squad member and click a valid tile. Rotate
+to inspect their base attack range. Positions are temporary and local to the
+map. Planning does not issue commands or model skill effects, changing terrain,
+or dynamic deployment costs. Stage stats describe the base level options.

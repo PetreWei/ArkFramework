@@ -1,16 +1,80 @@
 <script setup lang="ts">
-import {computed,ref} from "vue"
-import {checkpoints,tiles,viewport,type Intel} from "./intel"
+import {computed,ref,watch} from "vue"
+import {spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import type {Tactics} from "./tactics"
-import {t} from "./roster"
+import {t,roster,nameOf,type Member} from "./roster"
 
-const {data,ui}=defineProps<{name:string;data:Intel;ui:Tactics}>()
+const {data,ui,info,ranges,preset,builds}=defineProps<{
+  name:string;data:Intel;ui:Tactics;info?:TacticalData;ranges?:RangeTable;preset?:string[];builds?:Member[]
+}>()
 const field=ref<HTMLElement>(),svg=ref<SVGSVGElement>()
 const width=computed(()=>(data.cells[0]?.length||0)*50)
 const height=computed(()=>data.cells.length*50)
 const grid=computed(()=>tiles(data.cells))
 const path=computed(()=>checkpoints(data,ui.selected))
+const spawn=computed(()=>data.events[ui.selected])
+const trace=computed(()=>{
+  const r=info?.routes[spawn.value?.route]
+  if(!info||!r||!path.value.length||info.walk.length!==data.cells.length)return
+  return traceRoute(info.walk,r)
+})
 const hover=ref("")
+const planning=ref(false),picked=ref(""),turn=ref(0)
+const team=computed(()=>preset??roster.value.team)
+const placements=ref<Record<string,{x:number;y:number;turn:number}>>({})
+const vAvatar={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,false)}}
+watch(team,ids=>{
+  if(!ids.length)planning.value=false
+  for(const id of Object.keys(placements.value))if(!ids.includes(id))delete placements.value[id]
+  if(!ids.includes(picked.value))picked.value=ids[0]||""
+},{immediate:true,deep:true})
+watch(picked,id=>{turn.value=placements.value[id]?.turn??0})
+function legal(x:number,y:number,id:string){
+  const field=data.cells[y]?.[x]
+  const unit=ranges?.units[id]
+  if(!field||!unit||info?.excluded.includes(id)||field.terrain==="NONE")return false
+  if(field.terrain!=="ALL"&&field.terrain!==unit.position&&unit.position!=="ALL")return false
+  if(info?.blocked.some(([a,b])=>a===x&&b===data.cells.length-1-y))return false
+  return !Object.entries(placements.value).some(([k,p])=>k!==id&&x===p.x&&y===p.y)
+}
+function place(label:string,id=picked.value){
+  const c=grid.value.find(c=>c.label===label)
+  if(!c||!team.value.includes(id))return
+  const existing=Object.keys(placements.value).find(k=>placements.value[k].x===c.x&&placements.value[k].y===c.y)
+  if(existing){picked.value=existing;return}
+  if(!legal(c.x,c.y,id))return
+  if(!placements.value[id]&&info&&info.stats.characterLimit>0&&Object.keys(placements.value).length>=info.stats.characterLimit)return
+  const facing=picked.value===id?turn.value:placements.value[id]?.turn??0
+  placements.value[id]={x:c.x,y:c.y,turn:facing}
+  picked.value=id
+  planning.value=true
+}
+function rotate(){
+  turn.value=(turn.value+1)%4
+  const p=placements.value[picked.value]
+  if(p)p.turn=turn.value
+}
+const coverage=computed(()=>{
+  const id=picked.value,unit=ranges?.units[id]
+  const elite=preset?builds?.find(m=>m.id===id)?.elite:roster.value.builds[id]?.elite
+  const key=unit?.phases[elite??0]
+  const tile=grid.value.find(c=>c.label===hover.value)
+  const anchor=tile&&legal(tile.x,tile.y,id)?tile:placements.value[id]
+  if(!anchor||!key||!ranges)return []
+  return attackArea(ranges.ranges[key]||[],anchor.x,anchor.y,turn.value).filter(([x,y])=>data.cells[y]?.[x])
+})
+function drop(e:DragEvent){
+  const id=e.dataTransfer?.getData("text/plain")
+  if(id&&ranges)place(tile(e),id)
+}
+function jump(delta:number){
+  const indexes=data.events.flatMap((s,i)=>ui.filter<0||s.enemy===ui.filter?[i]:[])
+  if(!indexes.length)return
+  ui.group="*"
+  ui.selected=indexes[(indexes.indexOf(ui.selected)+delta+indexes.length)%indexes.length]
+  ui.route=true
+}
+
 const detail=computed(()=>grid.value.find(c=>c.label===(ui.locked||hover.value))?.description)
 const transform=computed(()=>{
   const {x,y,zoom}=ui.pan
@@ -36,7 +100,7 @@ function scale(delta:number,event?:WheelEvent) {
     move(y,anchor?anchor.y-height.value/2:0))
 }
 let drag:{id:number;startX:number;startY:number;x:number;y:number;tile:string;moved:boolean}|undefined
-function tile(e:PointerEvent) {
+function tile(e:PointerEvent|DragEvent) {
   return (e.target as Element).closest(".tile")?.getAttribute("data-label")||""
 }
 function down(e:PointerEvent) {
@@ -57,7 +121,8 @@ function move(e:PointerEvent) {
 function finish(e:PointerEvent) {
   if(drag?.id!==e.pointerId)return
   if(e.type==="pointerup"&&!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5){
-    ui.locked=ui.locked===drag.tile?"":drag.tile
+    if(planning.value)place(drag.tile)
+    else ui.locked=ui.locked===drag.tile?"":drag.tile
     hover.value=""
   }
   drag=undefined
@@ -81,7 +146,7 @@ defineExpose({reveal(){
         <button :title="t('全屏','Fullscreen')" :aria-label="t('全屏','Fullscreen')" @click="fullscreen">⛶</button>
       </div>
     </div>
-    <div id="field" ref="field" @wheel.ctrl.prevent="scale($event.deltaY>0?-.25:.25,$event)"
+    <div id="field" ref="field" @dragover.prevent="hover=tile($event)" @drop.prevent="drop" @wheel.ctrl.prevent="scale($event.deltaY>0?-.25:.25,$event)"
       @pointerdown="down" @pointermove="move" @pointerleave="hover=''" @pointerup="finish"
       @pointercancel="finish" @lostpointercapture="finish">
       <svg v-if="grid.length" ref="svg" :viewBox="'-16 -16 '+(width+32)+' '+(height+32)" :aria-label="t('关卡地图','Stage map')">
@@ -95,19 +160,46 @@ defineExpose({reveal(){
             <path v-if="c.entry||c.goal" :d="c.entry?'M16 15l10 9-10 9m10-18 10 9-10 9':'M14 14h20v13l-10 8-10-8Z'"
               fill="none" :stroke="c.stroke" stroke-width="3"/>
             <text v-if="ui.labels&&!c.entry&&!c.goal" class="cellLabel" x="4" y="13">{{ c.label }}</text>
-            <rect width="48" height="48" fill="transparent"/>
+            <rect width="48" height="48" :fill="planning&&legal(c.x,c.y,picked)?'#5deeb830':'transparent'"/>
           </g>
           <g v-if="ui.route&&path.length" pointer-events="none">
-            <polyline :points="path.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
-            <circle v-for="([x,y],i) in path" :key="i" :cx="x" :cy="y" r="5" fill="#ffd071" stroke="#473720" stroke-width="2"/>
+            <polyline v-for="(line,i) in trace?.lines??[path]" :key="i" :points="line.join(' ')" stroke="#ffd071" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
+            <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
+            <g v-for="(wait,i) in trace?.waits" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
+              <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
+              <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':'F' }}{{ wait.time }}s</text>
+            </g>
+          </g>
+          <g v-if="planning" pointer-events="none">
+            <rect v-for="[x,y] in coverage" :key="x+','+y" class="rangeCell" :x="x*50+1" :y="y*50+1" width="46" height="46" fill="#ffab4244" stroke="#ffbe64" stroke-width="1.5"/>
+            <g v-for="(p,id) in placements" :key="id" class="placed" :transform="'translate('+p.x*50+' '+p.y*50+')'">
+              <rect width="48" height="48" fill="#121b24" :stroke="picked===id?'#62efdb':'white'" stroke-width="2"/>
+              <foreignObject x="3" y="3" width="42" height="42"><img v-avatar="String(id)" :alt="nameOf(String(id))" width="42" height="42"></foreignObject>
+              <path d="M41 14L52 24L41 34Z" fill="#62efdb" stroke="#0d1c26" :transform="'rotate('+p.turn*90+' 24 24)'"/>
+            </g>
           </g>
         </g>
       </svg>
       <p v-else>{{ t("无地图数据","No map data") }}</p>
     </div>
     <div class="legend">
+      <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
+      <template v-if="planning">
+        <select v-model="picked" :aria-label="t('干员','Operator')"><option v-for="id in team" :key="id" :value="id">{{ nameOf(id) }}</option></select>
+        <button id="rotate" :title="t('旋转','Rotate')" @click="rotate">{{ ['→','↓','←','↑'][turn] }} ↻</button>
+        <button :disabled="!placements[picked]" @click="delete placements[picked]">{{ t("移除","Remove") }}</button>
+        <button @click="placements={}">{{ t("清空","Clear") }}</button>
+        <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
+      </template>
+      <template v-else-if="spawn">
+        <button :aria-label="t('上次出兵','Previous spawn')" @click="jump(-1)">‹</button>
+        <span class="spawnReadout">{{ data.enemies[spawn.enemy]?.name }} ×{{ spawn.count }} · {{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }} +{{ spawnOffset(spawn,ui.ordinal) }}s {{ spawn.conditional||spawn.branch?t("条件","Cond."):"" }}</span>
+        <button :aria-label="t('下次出兵','Next spawn')" @click="jump(1)">›</button>
+      </template>
+      <template v-else>
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
-      <span id="coord">{{ detail || width/50+" × "+height/50 }}</span>
+      </template>
+      <span id="coord">{{ planning?t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
     </div>
   </div>
 </template>
@@ -128,5 +220,10 @@ defineExpose({reveal(){
 }
 .legend{inset:auto 10px 10px;padding:6px 10px;gap:9px;min-height:34px}
 #coord{margin-left:auto}
+.legend{display:flex;align-items:center;flex-wrap:nowrap;overflow:auto;pointer-events:auto;font-size:12px}
+.legend button,.legend select{flex:none;max-width:32%;padding:4px 7px;font-size:13px}
+.legend [aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.spawnReadout{white-space:normal;min-width:100px;line-height:1.2}
+@container (max-width:540px){#coord{display:none}.legend{gap:4px}}
 @media(max-width:860px){.legend{font-size:10px}.controls button{padding-inline:4px}}
 </style>

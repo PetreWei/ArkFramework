@@ -13,6 +13,7 @@ export interface WorkspaceInfo {
   operators:number
   previews?:boolean
   presets?:boolean
+  tactics?:boolean
   catalog:boolean
   details:boolean
 }

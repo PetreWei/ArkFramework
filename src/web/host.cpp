@@ -77,7 +77,7 @@ std::string list(const ArkResourcesV1& api, bool stages) {
 
 struct Data {
     resources::ResourceCatalog catalog;
-    OfflineCatalog offline, previews, presets;
+    OfflineCatalog offline, previews, presets, tactics;
     std::unique_ptr<StageProvider> provider;
     std::string stages, operators, status;
 
@@ -95,12 +95,14 @@ struct Data {
         if (loaded) {
             previews.load(root, "previews-v1");
             presets.load(root, "presets-v1");
+            tactics.load(root, "tactics-v1");
         }
         status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(workspace_version) +
                  ",\"loaded\":" + std::string(loaded ? "true" : "false") +
                  ",\"stages\":" + std::to_string(a.stage_count) +
                  ",\"operators\":" + std::to_string(a.character_count) +
                  ",\"previews\":" + (previews.metadata().empty() ? "false" : "true") +
+                 ",\"tactics\":" + (tactics.metadata().empty() ? "false" : "true") +
                  ",\"presets\":" + (presets.metadata().empty() ? "false" : "true") +
                  ",\"catalog\":" + (provider || !offline.metadata().empty() ? "true" : "false") +
                  ",\"details\":" + (provider ? "true" : "false") + "}";
@@ -266,6 +268,14 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     });
     if (!data.presets.metadata().empty())
         server.Get("/api/v1/presets", static_json(data.presets.metadata()));
+    if (!data.tactics.metadata().empty()) {
+        server.Get("/api/v1/tactics", static_json(data.tactics.metadata()));
+        server.Get(R"(/api/v1/tactics/([A-Za-z0-9_#-]+))", [&](const Request& req, Response& res) {
+            auto body = data.tactics.detail(req.matches[1].str());
+            if (body.empty()) res.status = 404;
+            else cached(req, res, body, json);
+        });
+    }
     if (!data.previews.metadata().empty()) {
         server.Get("/api/v1/previews", static_json(data.previews.metadata()));
         server.Get(R"(/api/v1/previews/([A-Za-z0-9_#-]+))", [&](const Request& req, Response& res) {

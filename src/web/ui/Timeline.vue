@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed,ref,watch} from "vue"
-import {fragments,markers,type Intel,type Spawn} from "./intel"
+import {spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
 const vEnemy={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,true)}}
 const {data,ui}=defineProps<{data:Intel;ui:Tactics}>()
 const emit=defineEmits<{reveal:[]}>()
 const events=ref<HTMLElement>(),limit=ref(10)
+const active=computed(()=>data.events[ui.selected])
 const groups=computed(()=>fragments(data.events,ui.filter))
 const visible=computed(()=>groups.value.filter(g=>ui.group==="*"||ui.group===g.key))
 const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
@@ -48,6 +49,13 @@ function select(index:number) {
         <option v-for="g in groups" :key="g.key" :value="g.key">{{ label(g.first) }}</option>
       </select>
     </div>
+    <label v-if="active && active.count>1" class="spawnCursor">
+      <span>{{ data.enemies[active.enemy]?.name }} · {{ ui.ordinal+1 }}/{{ active.count }}</span>
+      <input type="range" min="0" :max="active.count-1" v-model.number="ui.ordinal">
+      <output :class="{conditional:active.conditional||active.branch}">
+        +{{ spawnOffset(active,ui.ordinal) }}s {{ active.conditional||active.branch?t("条件","Cond."):"" }}
+      </output>
+    </label>
     <div class="scroll" ref="events" id="events" @scroll="more">
       <p v-if="!sections.length">{{ t("无出兵记录","No spawns") }}</p>
       <template v-for="g in sections" :key="g.key">
@@ -56,14 +64,14 @@ function select(index:number) {
           <span v-for="(_,i) in 6" :key="i" class="tick" :style="{left:i*20+'%'}">{{ g.duration*i/5 }}s</span>
         </div></div>
         <button v-for="{index,spawn,dots,left,width} in g.rows" :key="index" class="event"
-          :class="{on:index===ui.selected,conditional:spawn.conditional}" :aria-pressed="index===ui.selected"
+          :class="{on:index===ui.selected,conditional:spawn.conditional||!!spawn.branch}" :aria-pressed="index===ui.selected"
           :aria-label="data.enemies[spawn.enemy]?.name+' × '+spawn.count+' +'+spawn.delay+'s'"
           :data-event="index" :title="data.enemies[spawn.enemy]?.name+' · '+t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
           <span class="spawnIcon"><img v-if="data.enemies[spawn.enemy]" :key="spawn.enemy" v-enemy="data.enemies[spawn.enemy].id" :alt="data.enemies[spawn.enemy].name">×{{ spawn.count }}</span>
           <span class="track" aria-hidden="true"><em :style="{left:left+'%',width:width+'%'}"></em>
             <i v-for="(position,k) in dots" :key="k" :style="{left:position+'%'}"></i>
           </span>
-          <small>+{{ spawn.delay }}s　{{ spawn.conditional?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}</small>
+          <small>+{{ spawn.delay }}s　{{ spawn.conditional||spawn.branch?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}</small>
         </button>
       </template>
       <button v-if="limit<visible.length" class="moreEvents" @click="limit+=10">{{ t("更多片段","More fragments") }}</button>
@@ -71,6 +79,10 @@ function select(index:number) {
   </section>
 </template>
 <style>
+.spawnCursor{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.spawnCursor input{flex:1;min-width:60px;accent-color:#56e2d2}
+.spawnCursor output{white-space:nowrap}
+.spawnCursor .conditional{color:#ffbb65}
 .moreEvents {width:100%}
 #timeline .conditional small {color:#ffbb65}
 #events>p,#enemies p,#field>p {padding:14px 18px;color:var(--soft)}

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import {catalog} from "./stores"
+import {catalog,preferences} from "./stores"
 import Roster from "./Roster.vue"
 import StageRecords from "./StageRecords.vue"
 import TacticalMap from "./TacticalMap.vue"
 import Enemies from "./Enemies.vue"
 import DuelRounds from "./DuelRounds.vue"
 import Timeline from "./Timeline.vue"
-import {tactics} from "./tactics"
+import {tactics,useTacticalData} from "./tactics"
 
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue"
 
@@ -37,6 +37,8 @@ function navigate(e:KeyboardEvent) {
   selectPane(panes[next])
   document.getElementById("tab-"+active.value)?.focus()
 }
+const {info,ranges,abilities}=useTacticalData(()=>view.current.id)
+const briefing=computed(()=>info.value?.notes[preferences.locale]||info.value?.notes.en)
 const fixed=computed(()=>catalog.presetBuilds[view.current.id])
 const ids=computed(()=>view.current.trainingCamp ? fixed.value?.map(m=>m.id) : view.current.presetRoster)
 const locked=computed(()=>fixedSquad(view.current))
@@ -100,7 +102,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <p v-else class="scripted">{{ t("预设编队","Preset squad") }}</p>
     </section>
     <StagePicker :view="view" :expanded="!!drawer" :first="drawer==='stage'" @expand="show($event?'stage':'')">
-      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :name="mapName" :data="view.details" :ui="ui"/>
+      <TacticalMap v-if="view.details" :key="view.selection" ref="map" :info="info" :ranges="ranges" :preset="locked?(ids||[]):undefined" :builds="builds" :name="mapName" :data="view.details" :ui="ui"/>
       <p v-else class="scripted" role="status"><b>{{ mapName }}</b><br>{{ view.details===null ? t("加载中…","Loading…") : t("本地缺少关卡文件","Level file unavailable locally") }}</p>
     </StagePicker>
   </div>
@@ -120,6 +122,15 @@ const map=ref<InstanceType<typeof TacticalMap>>()
             <p>{{ view.current.difficulty }} · {{ view.current.id }}</p>
             <p v-if="view.current.preview">{{ t("仅供预览","Preview only") }}</p>
             <p v-if="locked">{{ t("预设编队","Preset squad") }}</p>
+            <div v-if="info" class="counts stageStats">
+              <span v-for="[key,title] in [
+                ['initialCost',t('初始费用','Initial DP')],['maxCost',t('费用上限','DP cap')],
+                ['maxLifePoint',t('目标生命值','Life points')],['characterLimit',t('部署上限','Deployment limit')],
+                ['costIncreaseTime',t('费用回复间隔','DP interval')]]" :key="key">
+                {{ title }} <b>{{ info.stats[key]??'—' }}{{ key==='costIncreaseTime'?'s':'' }}</b>
+              </span>
+            </div>
+            <p v-if="briefing" class="briefing">{{ briefing }}</p>
             <div v-if="view.details" class="counts">
               <span>{{ t("战术地图","Tactical map") }} <b>{{ view.details.cells[0]?.length }} × {{ view.details.cells.length }}</b></span>
               <span>{{ t("路线","Route") }} <b>{{ view.details.routes.length }}</b></span>
@@ -136,7 +147,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
         </p>
         <template v-else>
         <section id="panel-enemies" v-show="active==='enemies'" role="tabpanel" aria-labelledby="tab-enemies">
-          <Enemies :data="view.details" :ui="ui"/>
+          <Enemies :data="view.details" :ui="ui" :abilities="abilities" @timeline="selectPane('timeline')"/>
         </section>
         <section id="panel-timeline" v-show="active==='timeline'" role="tabpanel" aria-labelledby="tab-timeline">
           <DuelRounds v-if="view.current.duel" :key="view.current.id" :rules="view.current.duel" :enemies="view.details.enemies"/>
@@ -154,6 +165,9 @@ const map=ref<InstanceType<typeof TacticalMap>>()
   </aside>
 </template>
 <style scoped>
+.briefing{white-space:pre-line;line-height:1.55;max-width:82ch}
+.stageStats b{color:var(--mint)}
+
 .operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"squad stage";--row-height:max(340px,calc(100dvh - var(--top,69px) - 24px));grid-template-rows:var(--row-height);grid-auto-rows:var(--row-height);gap:14px;padding:12px 0;overflow-anchor:none}
 .operation[data-drawer=squad]{grid-template-areas:"squad operators" "catalog stage"}
 .operation[data-drawer=stage]{grid-template-areas:"catalog stage" "squad operators"}

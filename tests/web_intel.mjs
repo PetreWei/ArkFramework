@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -29,3 +29,21 @@ const many=markers({...base,count:200,delay:0,interval:1},199)
 assert.equal(many.length,80)
 assert.equal(many[0],0)
 assert.equal(many.at(-1),100)
+
+assert.equal(spawnOffset(base,50),8)
+assert.equal(spawnOffset({...base,delay:0.1,interval:0.2},1),0.3)
+assert.deepEqual(attackArea([[1,0]],2,2,1),[[2,3]])
+const terrain=["111","101","111"]
+const walk={start:[0,1],end:[2,1],mode:"WALK",diagonal:true,steps:[]}
+const path=traceRoute(terrain,walk)
+assert.equal(path.lines[0].length,5)
+assert.ok(path.lines[0].every(([x,y])=>x!==74||y!==74))
+assert.equal(traceRoute(terrain,{...walk,mode:"FLY"}).lines[0].length,2)
+const blocked=traceRoute(["101","101","101"],walk)
+assert.equal(blocked.incomplete,true)
+assert.deepEqual(blocked.lines,[])
+const warp=traceRoute(terrain,{...walk,steps:[
+  ["WAIT_FOR_SECONDS",4],["DISAPPEAR",0],["APPEAR_AT_POS",[2,0]]
+]})
+assert.equal(warp.waits[0].time,4)
+assert.deepEqual(warp.lines,[[[124,124],[124,74]]])
