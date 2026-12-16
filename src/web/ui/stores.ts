@@ -1,9 +1,8 @@
-import {shallowReactive, toRefs} from "vue"
-import {createPinia, defineStore} from "pinia"
+import {shallowReactive} from "vue"
 import {catalogState, squadState, sessionState, preferencesState} from "./workspace"
 
-export const pinia = createPinia()
-export const catalog = defineStore("catalog", () => toRefs(shallowReactive(catalogState())))(pinia)
-export const squad = defineStore("squad", () => toRefs(shallowReactive(squadState())))(pinia)
-export const session = defineStore("session", () => toRefs(shallowReactive(sessionState())))(pinia)
-export const preferences = defineStore("preferences", () => toRefs(shallowReactive(preferencesState())))(pinia)
+// One workspace per browser tab. Replace top-level values to publish changes.
+export const catalog = shallowReactive(catalogState())
+export const squad = shallowReactive(squadState())
+export const session = shallowReactive(sessionState())
+export const preferences = shallowReactive(preferencesState())

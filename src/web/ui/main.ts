@@ -1,5 +1,4 @@
 import {createApp, shallowReactive, watchEffect} from "vue"
-import {pinia} from "./stores"
 export {api, json, postBattle, headers, changeSystem, watchService} from "./api"
 import Shell from "./Shell.vue"
 export {updateControls} from "./controls"
@@ -50,5 +49,5 @@ export interface Bridge {
 export function mount(api: Bridge, read: () => Snapshot) {
   const state = shallowReactive(read())
   watchEffect(() => Object.assign(state, read()))
-  createApp(Shell, { api, state }).use(pinia).mount("#shell")
+  createApp(Shell, { api, state }).mount("#shell")
 }

@@ -5,6 +5,7 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ArkFramework targets Windows x64")
 endif()
 
+include(CTest)
 option(ARK_WEB "Build the browser workbench" ON)
 if(NOT MSVC)
   message(FATAL_ERROR "Use an x64 MSVC developer environment")
@@ -75,24 +76,38 @@ add_library(ArkFramework SHARED
   $<TARGET_OBJECTS:ark_native_hooks>)
 target_link_libraries(ArkFramework PRIVATE ark_headers ark_minhook d3d11 dxgi user32 gdi32)
 
-add_executable(ArkFrameworkLoader ${ARK_LOADER_SOURCES})
-target_link_libraries(ArkFrameworkLoader PRIVATE ark_headers user32 advapi32 shell32)
+# Both entry points share the same implementation and compile settings.
+list(REMOVE_ITEM ARK_LOADER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/main.cpp")
+add_library(ark_loader STATIC ${ARK_LOADER_SOURCES})
+target_link_libraries(ark_loader PUBLIC ark_headers PRIVATE user32 advapi32 shell32)
+add_executable(ArkFrameworkLoader src/loader/main.cpp)
+target_link_libraries(ArkFrameworkLoader PRIVATE ark_loader)
+if(ARK_WEB AND NOT BUILD_TESTING)
+  set_target_properties(ArkFrameworkLoader PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
 target_link_libraries(ArkBootstrap PRIVATE user32)
 
-add_executable(ArkFrameworkHost WIN32 ${ARK_TEST_HOST_SOURCES})
-target_link_libraries(ArkFrameworkHost PRIVATE ark_headers d3d11 dxgi user32 gdi32)
-
-ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkFrameworkLoader ArkBootstrap
-  ArkFrameworkHost)
+ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkFrameworkLoader ArkBootstrap)
+if(BUILD_TESTING)
+  add_executable(ArkFrameworkHost WIN32 ${ARK_TEST_HOST_SOURCES})
+  target_link_libraries(ArkFrameworkHost PRIVATE ark_headers d3d11 dxgi user32 gdi32)
+  ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkHost)
+endif()
 
 # ---------------------------------------------------------------------------
 # Plugins
-add_subdirectory(src/resources)
+if(ARK_WEB OR BUILD_TESTING)
+  add_subdirectory(src/resources)
+endif()
 if(ARK_WEB)
   include(cmake/workbench.cmake)
 endif()
+list(REMOVE_ITEM ARK_DAMAGE_METER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/plugins/damage_meter/csv_export.cpp")
+add_library(ark_csv OBJECT plugins/damage_meter/csv_export.cpp)
+target_link_libraries(ark_csv PRIVATE ark_headers)
 add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
+target_link_libraries(damage_meter PRIVATE ark_csv)
 target_link_libraries(damage_meter PRIVATE ark_headers user32)
 ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
 
@@ -113,7 +128,6 @@ install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.t
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
-include(CTest)
 if(BUILD_TESTING)
   if(ARK_WEB)
     include(cmake/web-tests.cmake)
@@ -132,8 +146,8 @@ if(BUILD_TESTING)
   add_executable(portrait_tests tests/portrait_tests.cpp)
   target_link_libraries(portrait_tests PRIVATE ark_resources)
   add_test(NAME portrait_decode COMMAND portrait_tests)
-  add_executable(damage_meter_tests tests/damage_meter_tests.cpp plugins/damage_meter/csv_export.cpp)
-  target_link_libraries(damage_meter_tests PRIVATE ark_headers)
+  add_executable(damage_meter_tests tests/damage_meter_tests.cpp)
+  target_link_libraries(damage_meter_tests PRIVATE ark_headers ark_csv)
 
   add_executable(lifecycle_tests tests/lifecycle_tests.cpp
     $<TARGET_OBJECTS:ark_plugin_runtime> $<TARGET_OBJECTS:ark_native_hooks>)

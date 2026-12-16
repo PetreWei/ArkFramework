@@ -14,7 +14,7 @@ Squad writes carry both the previous and proposed document, with a 40 KiB envelo
 
 ## Boundaries
 
-The single-instance EXE serves a loopback HTTP API and embeds a Vue 3, TypeScript and Pinia client built by Vite. The browser owns interaction. The optional provider implements `include/ark/workspace.h`. Routes in `src/web/provider_routes.h` expose squads, training, history and battle state. The public build can read an offline catalog without a provider.
+The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeScript client built by Vite. Each tab owns four shallow reactive stores for the catalog, squad, session and preferences. The browser owns interaction. The optional provider implements `include/ark/workspace.h`. Routes in `src/web/provider_routes.h` expose squads, training, history and battle state. The public build can read an offline catalog without a provider.
 
 | State | Owner | Recovery |
 |---|---|---|

@@ -13,11 +13,13 @@ ark_output_directory("${ARK_DIST_DIRECTORY}" web_host_tests)
 set(ARK_TEST_COMPANION "" CACHE FILEPATH "Optional independently built workspace DLL for integration tests")
 if(ARK_TEST_COMPANION)
   set(companion_host "${CMAKE_BINARY_DIR}/integration/web_host_tests.exe")
-  add_custom_target(workspace_fixture ALL
+  set(companion_dll "${CMAKE_BINARY_DIR}/integration/ArkWorkspace.dll")
+  add_custom_command(OUTPUT "${companion_host}" "${companion_dll}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/integration"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:web_host_tests>" "${companion_host}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ARK_TEST_COMPANION}" "${CMAKE_BINARY_DIR}/integration/ArkWorkspace.dll"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ARK_TEST_COMPANION}" "${companion_dll}"
     DEPENDS web_host_tests "${ARK_TEST_COMPANION}" VERBATIM)
+  add_custom_target(workspace_fixture ALL DEPENDS "${companion_host}" "${companion_dll}")
 endif()
 find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)

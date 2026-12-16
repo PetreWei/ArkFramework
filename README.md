@@ -52,6 +52,15 @@ cmake --build --preset core
 ctest --preset core
 ```
 
+For a minimal native build, use a separate directory so the test presets keep their defaults.
+
+```sh
+cmake --preset core -B build/core-min -DBUILD_TESTING=OFF
+cmake --build build/core-min -j 4
+```
+
+This builds the core, bootstrap, diagnostic loader and damage meter without the resource library, test host, Node.js or Python. With the browser preset and testing disabled, the standalone loader is an explicit target. The daily EXE links the same loader library. For release verification use the normal test-enabled presets.
+
 Version 8.9 uses plugin ABI 2. Upgrade the core and all native plugins as a set after stopping the previous runtime. Old plugin binaries cannot use the new callback layout. Keep the previous installation for rollback.
 
 ### Package a release

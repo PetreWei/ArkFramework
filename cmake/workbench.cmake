@@ -2,24 +2,25 @@ set(web "${CMAKE_CURRENT_SOURCE_DIR}/src/web")
 set(ui "${web}/ui")
 find_program(ARK_NPM NAMES npm.cmd npm REQUIRED)
 find_program(ARK_NODE_EXECUTABLE node REQUIRED)
-file(GLOB inputs CONFIGURE_DEPENDS "${ui}/*.vue" "${ui}/*.ts" "${ui}/*.json")
+file(GLOB inputs CONFIGURE_DEPENDS "${ui}/*.vue" "${ui}/*.ts" "${ui}/*.json" "${ui}/*.png")
 add_custom_command(OUTPUT "${ui}/node_modules/.ark-installed"
   COMMAND "${ARK_NPM}" ci --ignore-scripts --no-audit --no-fund
   COMMAND "${CMAKE_COMMAND}" -E touch "${ui}/node_modules/.ark-installed"
   WORKING_DIRECTORY "${ui}" DEPENDS "${ui}/package-lock.json" "${ui}/package.json" VERBATIM)
 set(bundle "${CMAKE_CURRENT_BINARY_DIR}/workbench-ui")
-add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp"
+add_custom_command(OUTPUT "${bundle}/shell.js" "${bundle}/shell.css"
   COMMAND "${ARK_NPM}" run build -- --outDir "${bundle}" --emptyOutDir
+  WORKING_DIRECTORY "${ui}"
+  DEPENDS ${inputs} "${ui}/node_modules/.ark-installed" VERBATIM)
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp"
   COMMAND "${ARK_NODE_EXECUTABLE}" "${web}/embed.mjs" "${bundle}" "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
   WORKING_DIRECTORY "${ui}"
-  DEPENDS ${inputs} "${ui}/node_modules/.ark-installed" "${web}/workbench.html" "${web}/workbench.css" "${web}/embed.mjs" VERBATIM)
+  DEPENDS "${bundle}/shell.js" "${bundle}/shell.css" "${web}/workbench.html" "${web}/workbench.css" "${web}/embed.mjs" VERBATIM)
 install(FILES "${ui}/VUE-LICENSE.txt" DESTINATION licenses COMPONENT Web)
 
-set(ARK_APP_SOURCES ${ARK_LOADER_SOURCES})
-list(FILTER ARK_APP_SOURCES EXCLUDE REGEX "/main\\.cpp$")
-add_executable(ArkFrameworkApp WIN32 src/app/main.cpp ${ARK_APP_SOURCES})
+add_executable(ArkFrameworkApp WIN32 src/app/main.cpp)
 set_target_properties(ArkFrameworkApp PROPERTIES OUTPUT_NAME ArkFramework PDB_NAME ArkFrameworkApp)
-target_link_libraries(ArkFrameworkApp PRIVATE ark_headers user32 advapi32 shell32)
+target_link_libraries(ArkFrameworkApp PRIVATE ark_loader)
 ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkApp)
 
 add_library(ark_web STATIC src/web/host.cpp src/web/provider_loader.cpp "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp")
