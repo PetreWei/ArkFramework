@@ -21,7 +21,7 @@ onUnmounted(()=>size.disconnect())
 const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state) : "")
 const tabs = computed(() => [
   ["stage",t("作战","Operation")],
-  ...(state.details ? [["live",t("实时战斗","Live")], ["history",t("战斗记录","History")]] : []),
+  ...(state.details ? [["live",t("实时","Live")], ["history",t("战斗","History")]] : []),
   ["system",t("系统","System")],
 ])
 const status = computed(() => ({
