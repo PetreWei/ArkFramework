@@ -61,6 +61,10 @@ const areas=computed(()=>{
     else if(s.zone && !zones.has(s.zone))zones.set(s.zone,s.area||s.path)
   }
   const entries=[...zones]
+  if(f.category==="COOP" && zones.has("ig2_segments")){
+    const index=entries.findIndex(([id])=>id==="ig2_segments")
+    entries.push(...entries.splice(index,1))
+  }
   if(f.category==="CRISIS"){
     const order=seasons.map(s=>s.id)
     entries.sort(([a],[b])=>order.indexOf(a)-order.indexOf(b))
@@ -78,7 +82,7 @@ const difficulties=computed(()=>{
   if(!f.zone || f.keywords.trim())return []
   const labels=new Map(scope.value.map(s=>[difficultyKey(s),s.difficulty]))
   if(f.category==="ROGUELIKE" && labels.has("normal"))labels.set("normal",t("普通","Normal"))
-  const keys=(["normal","emergencySupply","challenge","adverse","hazard","sixStar","extreme","orientation","spectacular","ultimate"] as const).filter(k=>labels.has(k))
+  const keys=(["normal","emergencySupply","challenge","adverse","hazard","sixStar","extreme","orientation","spectacular","ultimate","beginner","advanced","expert","training"] as const).filter(k=>labels.has(k))
   return keys.length>1 ? keys.map(key=>({key,label:labels.get(key)})) : []
 })
 const rows=computed(()=>difficulty.value ? scope.value.filter(s=>difficultyKey(s)===difficulty.value) : scope.value)
@@ -130,7 +134,7 @@ function browse(category:string,zone=""){
   difficulty.value=undefined
   f.keywords=""
   f.category=category
-  f.zone=zone || areas.value.filter(([id])=>id!=="crisis_extra").at(-1)?.[0] || areas.value.at(-1)?.[0] || ""
+  f.zone=zone || areas.value.filter(([id])=>id!=="crisis_extra" && id!=="ig2_segments").at(-1)?.[0] || areas.value.at(-1)?.[0] || ""
   resetList()
   const last=category==="CRISIS" ? rows.value[0] : rows.value.at(-1)
   if(last){
@@ -268,6 +272,7 @@ onUnmounted(()=>window.removeEventListener("keydown",shortcut))
 #matches{flex:1;overflow:auto;padding:6px}
 .difficultyBar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--line)}
 .browser .difficultyBar button{flex:1;width:auto;white-space:nowrap;text-align:center;padding:6px 5px;font-size:13px;border:1px solid var(--line);border-radius:4px}
+.browser .difficultyBar:has([data-difficulty=training]) button,
 .browser .difficultyBar:has([data-difficulty=ultimate]) button{flex-basis:45%}
 .browser .difficultyBar:has([data-difficulty=emergencySupply]) button{flex-basis:45%;white-space:normal;overflow-wrap:normal}
 .browser .difficultyBar button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#193238}

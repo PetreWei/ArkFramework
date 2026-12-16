@@ -62,6 +62,18 @@ async page=>{
       check(hard.length && hard.every(id=>id.startsWith("hard_")),"Extreme "+episode)
     }
   }
+  await mode("COOP")
+  await active("act2multi_fortress-hard-01")
+  check(await el("#matches [data-stage]").count()===44,"Icebreaker #2 event stages")
+  check(await el("#quest option").count()===44,"Icebreaker #2 quick switch")
+  for(const [key,count,code] of [["beginner",18,"IG-OR-1"],["advanced",18,"IG-DF-6"],["expert",5,"IG-S-4"],["training",3,"IG-TR-2"]]){
+    await el('[data-difficulty="'+key+'"]').click()
+    const codes=await el("#matches [data-stage] b").allTextContents()
+    check(codes.length===count && codes.includes(code),key+" "+codes.join(","))
+  }
+  await el('[data-zone="ig2_segments"]').click()
+  const parts=await el("#matches [data-stage] b").allTextContents()
+  check(new Set(parts).size===48 && parts.every(name=>!name.includes("_")),"Obstacle Drift fragments")
   await mode("CRISIS")
   const sites=new Set()
   const seasons=await el("#areas button").evaluateAll(nodes=>nodes.map(n=>n.dataset.zone))

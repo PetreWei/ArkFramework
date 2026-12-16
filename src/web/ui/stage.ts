@@ -21,6 +21,16 @@ function terminalModes(){
   return modes
 }
 function terminalEntry(s:Stage,classes:Map<string,string>):Stage{
+  // Obstacle Drift pieces are reusable course sections, separate from the event operations.
+  if(s.category==="COOP"){
+    const part=s.id.match(/^map_act2multi_act2multi_raft_(hard_|tr_)?(start|mid|end)-(.+)$/)
+    if(part){
+      const course=part[1]==="hard_"?"IG-S-4":part[1]==="tr_"?"IG-TR-2":"IG-OR"
+      const section=part[2]==="start"?t("起始段","Start"):part[2]==="mid"?t("中间段","Middle"):t("终点段","Finish")
+      const code=course+" "+section+" "+part[3].toUpperCase()
+      return {...s,zone:"ig2_segments",area:t("障碍漂航分段预览","Obstacle Drift previews"),code,name:""}
+    }
+  }
   if(s.category==="CRISIS"){
     const site=contractSite(s.code,s.zone||"",preferences.locale)
     if(site)return {...s,...site}

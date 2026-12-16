@@ -21,6 +21,12 @@ export const roles: Record<string,[string,string]> = {
 };
 
 export function difficultyKey(e:Stage) {
+  if(e.category==="COOP" && e.id.startsWith("act2multi_")){
+    if(e.code.startsWith("IG-TR-"))return "training"
+    if(e.code.startsWith("IG-S-"))return "expert"
+    if(/^IG-(EX-|DF-[456]$|OR-2$)/.test(e.code))return "advanced"
+    return "beginner"
+  }
   if(e.category==="ROGUELIKE")return e.variant==="emergency" ? "challenge" : "normal"
   if(e.category==="BOSS_RUSH"){
     if(e.id.includes("_tm"))return "orientation"
@@ -45,6 +51,10 @@ export function kind(e:Stage) {
   if(e.variant==="easy")return t("剧情体验","Story")
   if(e.variant==="emergency" && e.category!=="ROGUELIKE")return t("紧急作战","Emergency")
   switch(difficultyKey(e)){
+    case "training":return t("训练场","Training")
+    case "beginner":return t("初级赛","Beginner")
+    case "advanced":return t("高级赛","Advanced")
+    case "expert":return t("特级赛","Expert")
     case "orientation":return t("定向","Orientation")
     case "spectacular":return t("恢弘","Spectacular")
     case "ultimate":return t("最终","Ultimate")
