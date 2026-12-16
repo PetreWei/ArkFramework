@@ -1,0 +1,35 @@
+#pragma once
+#include <windows.h>
+#include <ark/directory_id.h>
+#include <filesystem>
+#include <string>
+#include "loader/scoped_handle.h"
+#include <optional>
+
+namespace ark::companion {
+// One-way cancellation only. A standalone diagnostic session never opens this event.
+inline std::wstring stop_name(const std::filesystem::path& root) {
+    const auto id = runtime::directory_id(root);
+    return id.empty() ? id : L"Local\\ArkFramework.Companion.Stop." + id;
+}
+// A previous owner may still be unwinding. Never reset its cancellation signal.
+class StopSignal {
+    std::wstring name_;
+    std::optional<loader::ScopedHandle> event_;
+public:
+    explicit StopSignal(const std::filesystem::path& root) : name_(stop_name(root)) {}
+    bool prepare() {
+        if (name_.empty()) return false;
+        if (!event_) event_.emplace(CreateEventW(nullptr, TRUE, FALSE, name_.c_str()));
+        if (event_->valid() && WaitForSingleObject(event_->get(), 0) == WAIT_TIMEOUT) return true;
+        event_.reset();
+        return false;
+    }
+    void cancel() const {
+        if (event_) SetEvent(event_->get());
+    }
+};
+inline bool stopped(HANDLE stop) {
+    return stop && WaitForSingleObject(stop, 0) != WAIT_TIMEOUT;
+}
+} // namespace ark::companion

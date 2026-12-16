@@ -99,6 +99,13 @@ with tempfile.TemporaryDirectory() as root:
         assert not ini.exists()
         ini.write_bytes(b"[ui]\nbrowser=0\n")
         previous = ini.read_bytes()
+        def observer():
+            child = subprocess.Popen([sys.argv[1], root, "stop-fixture"], stdout=subprocess.PIPE, text=True)
+            children.append(child)
+            assert child.stdout.readline().strip() == "waiting"
+            return child
+
+        watcher = observer()
         updated = subprocess.Popen(update, stdout=subprocess.PIPE, text=True, env=accept)
         children.append(updated)
         assert owner.wait(timeout=10) == 0
@@ -115,14 +122,18 @@ with tempfile.TemporaryDirectory() as root:
         assert after["build"] == hashlib.sha256(replacement.read_bytes()).hexdigest()[:10]
         assert after["pid"] == updated.pid and ini.read_bytes() == previous
         assert saved.read_bytes() == b'{"test":"saved"}'
+        assert watcher.poll() is None, "Handoff cancelled the session"
         stop(newer)
+        assert watcher.wait(timeout=4) == 0
         assert all(line.strip() == url for line in owner.stdout)
         restarted = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
         children.append(restarted)
         fresh = restarted.stdout.readline().strip()
         assert updated.wait(timeout=5) == 0
         assert fresh and fresh != url
+        watcher = observer()
         stop(fresh)
+        assert watcher.wait(timeout=4) == 0
         assert restarted.wait(timeout=5) == 0
     finally:
         for proc in children:

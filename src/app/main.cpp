@@ -1,5 +1,6 @@
 #include "../native_ui.h"
 #include "../launcher_status.h"
+#include "../companion_stop.h"
 #include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -106,6 +107,8 @@ bool open_browser(const std::string& url) {
                nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
+constexpr wchar_t managedArgs[] = L"--loader --managed";
+
 // Reuse the native loader entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
@@ -136,7 +139,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
                 return State::Running;
             }
             const auto exe = module_path(nullptr);
-            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), L"--loader",
+            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), managedArgs,
                                               root.c_str(), SW_SHOWNORMAL);
             failed = reinterpret_cast<INT_PTR>(result) <= 32;
             if (!failed) retryAt = GetTickCount64() + 5000;
@@ -147,7 +150,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
     };
 }
 
-int run(bool check) {
+int run(bool check, bool managed) {
     const auto root = runtime_directory();
     const auto files = ark::runtime::inspect_files(root);
     if (check) return files.missing.empty() ? 0 : 2;
@@ -156,6 +159,9 @@ int run(bool check) {
         for (const auto& file : files.missing) message += L"\n" + (root / file).wstring();
         return notice(message, 2);
     }
+    const auto stopName = ark::companion::stop_name(root);
+    ScopedHandle stop(managed && !stopName.empty() ? OpenEventW(SYNCHRONIZE, FALSE, stopName.c_str()) : nullptr);
+    if (managed && (!stop.valid() || ark::companion::stopped(stop.get()))) return 6;
     const auto session = current_session();
     if (session.game && running_framework_pid()) {
         return notice(ark::ui::coreRunning(), 0);
@@ -173,7 +179,7 @@ int run(bool check) {
             return notice(ark::ui::checkTray(), 0);
         }
         DWORD error = 0;
-        if (relaunch_elevated(error, L"--loader")) {
+        if (relaunch_elevated(error, managed ? managedArgs : L"--loader")) {
             return 0;
         }
         return notice(std::wstring(ark::ui::launchError()) + std::to_wstring(error), 3);
@@ -189,7 +195,7 @@ int run(bool check) {
     if (const DWORD error = ensure_status_console()) {
         return notice(std::wstring(ark::ui::windowError()) + std::to_wstring(error), 5);
     }
-    return run_interactive_session(root);
+    return run_interactive_session(root, stop.get());
 }
 } // namespace
 
@@ -242,10 +248,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
             DWORD pid = 0;
             return GetConsoleProcessList(&pid, 1) ? 0 : 5;
         }
-        if (!check && wcscmp(args, L"--loader")) {
+        const bool managed = !wcscmp(args, managedArgs);
+        if (!check && !managed && wcscmp(args, L"--loader")) {
             return 1;
         }
-        return run(check);
+        return run(check, managed);
     } catch (...) {
         return check ? 6 : notice(ark::ui::directoryError(), 6);
     }

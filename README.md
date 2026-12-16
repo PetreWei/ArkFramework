@@ -122,7 +122,7 @@ Migration preserves originals and verifies SHA-256 per file. Squads, settings an
 
 Right-click the tray icon and choose **Enable game connection…**. This is an explicit local action. The browser can read connection status but cannot request elevation. The standalone diagnostic command remains `ArkFramework.exe --loader`.
 
-Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher. Close the status window to stop waiting for future launches. Quitting the workbench leaves this separate session and the game alone.
+Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher. Close the status window to stop waiting for future launches. Quitting the workbench also cancels a session started from its tray. Closing a browser tab, restarting the web service or updating in place does not cancel that session. Independently started diagnostics and the game stay open.
 
 Releases use `runtime` for plugins, logs and settings. Development builds use the output directory directly.
 

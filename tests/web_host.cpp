@@ -4,10 +4,19 @@
 #include "host.h"
 #include "game_window.h"
 #include "../src/launcher_status.h"
+#include "../src/companion_stop.h"
+#include "../src/loader/scoped_handle.h"
 
 int main(int argc, char** argv) {
     if (argc < 2 || argc > 3) {
         return 1;
+    }
+    if (argc == 3 && std::string_view(argv[2]) == "stop-fixture") {
+        const auto name = ark::companion::stop_name(argv[1]);
+        ark::loader::ScopedHandle stop(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
+        if (!stop.valid() || ark::companion::stopped(stop.get())) return 2;
+        std::cout << "waiting" << std::endl;
+        return WaitForSingleObject(stop.get(), 20000) == WAIT_OBJECT_0 ? 0 : 3;
     }
     if (argc == 3 && std::string_view(argv[2]) == "window-fixture") {
         ark::runtime::Channel channel(argv[1], true);

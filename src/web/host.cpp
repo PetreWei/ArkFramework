@@ -19,6 +19,7 @@
 #include "system.h"
 #include "draft_routes.h"
 #include "handoff.h"
+#include "../companion_stop.h"
 #include "resource_catalog.h"
 
 namespace ark::web {
@@ -134,7 +135,7 @@ auto static_json(const std::string& body) {
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
                       HANDLE activation, Tray* tray, const Launcher& launcher = {},
-                      HANDLE handoff = nullptr, HANDLE closing = nullptr) {
+                      HANDLE handoff = nullptr, HANDLE closing = nullptr, companion::StopSignal* companionStop = nullptr) {
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -151,7 +152,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     if (tray) tray->showState(launcherState.load());
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
-    std::atomic_bool stopping{false};
+    std::atomic_bool stopping{false}, quitRequested{false};
     std::atomic_int streams{0};
     std::atomic<Clock::duration::rep> last{Clock::now().time_since_epoch().count()};
     auto touch = [&] {
@@ -403,6 +404,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     server.Post("/api/v1/stop", [&](const Request& req, Response& res) {
         if (req.body.size() > 16384) { res.status = 413; return; }
         if (closing) SetEvent(closing);
+        quitRequested = true;
         res.status = 204;
         stopping = true;
     });
@@ -423,12 +425,16 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
             if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
-                launcherState = launcher(action == Tray::StartNative ? CompanionAction::Enable :
-                    CompanionAction::Inspect);
+                if (action == Tray::StartNative && (!companionStop || !companionStop->prepare()))
+                    launcherState = LauncherState::Failed;
+                else
+                    launcherState = launcher(action == Tray::StartNative ? CompanionAction::Enable :
+                        CompanionAction::Inspect);
                 if (tray) tray->showState(launcherState.load());
                 nextCheck = Clock::now() + 1s;
             }
             if (action == Tray::Exit || action == Tray::Restart) {
+                if (action == Tray::Exit) quitRequested = true;
                 code = action == Tray::Restart ? -1 : 0;
                 break;
             }
@@ -451,6 +457,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     stopping = true;
     server.stop();
     listener.join();
+    if (quitRequested && companionStop) companionStop->cancel();
     return code;
 }
 
@@ -505,11 +512,14 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         loader::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
         loader::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
         if (closing.valid()) ResetEvent(closing.get());
+        // Preserve the same event across Web restarts and same-directory handoffs.
+        companion::StopSignal companionStop(root);
+        if (launcher) companionStop.prepare();
         Tray tray(launcher, root);
         int result;
         do {
             result = serve_impl(root, open, 60, activation.get(), &tray, launcher,
-                                handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr);
+                                handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop);
         } while (result == -1);
         return result;
     }

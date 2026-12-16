@@ -1,5 +1,6 @@
 #include "../native_ui.h"
 #include "interactive_session.h"
+#include "../companion_stop.h"
 
 #include <windows.h>
 
@@ -22,7 +23,7 @@ constexpr ULONGLONG kInteractiveLoadTimeoutMs = 120000;
 constexpr DWORD kLogPumpIntervalMs = 250;
 
 // A reopened console is just a reader. Never reinitialize a running core.
-bool resume_session(const std::filesystem::path& root, launcher::Publisher& status) {
+bool resume_session(const std::filesystem::path& root, launcher::Publisher& status, HANDLE stop) {
     const DWORD pid = running_framework_pid();
     if (!pid) {
         return false;
@@ -36,6 +37,7 @@ bool resume_session(const std::filesystem::path& root, launcher::Publisher& stat
     for (;;) {
         log.pump();
         Sleep(kLogPumpIntervalMs);
+        if (companion::stopped(stop)) return true;
         // Drop the handle between polls so we never keep a departed session alive.
         ScopedHandle event(OpenEventW(SYNCHRONIZE, FALSE, ready.c_str()));
         if (!event.valid() || WaitForSingleObject(event.get(), 0) != WAIT_OBJECT_0) {
@@ -56,7 +58,7 @@ bool framework_files_present(const std::filesystem::path& root) {
 
 // Waits for one new game launch and loads it. Returns false on a watcher error that ends
 // the session; a failed load only skips that game process.
-bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& status) {
+bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& status, HANDLE stop) {
     const bool running = is_game_running();
     status.update(running ? Phase::RestartRequired : Phase::Waiting);
     if (running) {
@@ -67,12 +69,15 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
     PROCESS_INFORMATION unused_test_host{};
     WatchOptions options;
     options.unbounded = true;
+    options.stop = stop;
     if (!watch_for_new_process(target, root, options, unused_test_host, report)) {
+        if (companion::stopped(stop)) return false;
         status.update(Phase::Failed, report.error);
         print_status(ark::ui::waitError(),
                      utf8_to_wide(report.stage).c_str(), report.error);
         return false;
     }
+    if (companion::stopped(stop)) return false;
     status.update(Phase::Loading);
     print_status(ark::ui::found(), target.pid);
 
@@ -92,6 +97,7 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
     print_status(ark::ui::loaded());
     while (process.valid() &&
            WaitForSingleObject(process.get(), kLogPumpIntervalMs) == WAIT_TIMEOUT) {
+        if (companion::stopped(stop)) return false;
         log.pump();
     }
     log.pump();
@@ -101,11 +107,12 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
 
 } // namespace
 
-int run_interactive_session(const std::filesystem::path& root) {
+int run_interactive_session(const std::filesystem::path& root, HANDLE stop) {
+    if (companion::stopped(stop)) return 0;
     ark::ui::load_language(ark::paths::config(root,"workspace.ini"));
     launcher::Publisher status(root);
     SetConsoleTitleW(ark::ui::title());
-    if (resume_session(root, status)) {
+    if (resume_session(root, status, stop)) {
         return 0;
     }
     if (!is_elevated()) {
@@ -116,22 +123,20 @@ int run_interactive_session(const std::filesystem::path& root) {
         }
         status.update(Phase::Failed, error);
         print_status(ark::ui::denied(), error);
-        wait_for_key_press();
+        if (!stop) wait_for_key_press();
         return 1;
     }
     if (!framework_files_present(root)) {
         status.update(Phase::Failed, ERROR_FILE_NOT_FOUND);
-        wait_for_key_press();
+        if (!stop) wait_for_key_press();
         return 1;
     }
     print_status(ark::ui::directory(), root.c_str());
     print_status(ark::ui::storage());
-    for (;;) {
-        if (!serve_next_game(root, status)) {
-            wait_for_key_press();
-            return 1;
-        }
-    }
+    while (!companion::stopped(stop) && serve_next_game(root, status, stop)) {}
+    if (companion::stopped(stop)) return 0;
+    if (!stop) wait_for_key_press();
+    return 1;
 }
 
 } // namespace ark::loader

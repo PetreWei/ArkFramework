@@ -15,6 +15,7 @@ struct WatchOptions {
     // Wait without a deadline (interactive session); `deadline` is ignored.
     bool unbounded = false;
     ULONGLONG deadline = 0;
+    HANDLE stop = nullptr;
 };
 
 // Starts ArkFrameworkHost.exe in loader-await mode. On failure records
