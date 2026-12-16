@@ -3,6 +3,7 @@
 /build-*/
 /dist/
 /ArkFramework.exe
+/ArkWorkspace.dll
 /runtime/
 /licenses/
 /package/

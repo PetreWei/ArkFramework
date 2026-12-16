@@ -12,6 +12,11 @@ int main() {
     std::string reply;
     CHECK(ark::ipc::exchange(name, "status", reply) == Result::Offline);
     CHECK(server.open(name) && !duplicate.open(name));
+    // A normal client can exchange messages but cannot request server rights.
+    static_assert((clientAccess & FILE_CREATE_PIPE_INSTANCE) == 0);
+    Handle excessive(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+    CHECK(excessive.value == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED);
     CHECK(ark::ipc::exchange(name, std::string(requestLimit + 1, 'x'), reply) == Result::Offline);
     int count = 0;
     auto poll = [&] {

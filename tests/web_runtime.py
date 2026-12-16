@@ -48,6 +48,10 @@ if __name__ == "__main__":
         targets.append(root / "ArkWorkspace.dll")
     for path in targets:
         libraries = set(imports(path))
+        # A host-local VC runtime can predate the compiler used for this release.
+        dynamic_crt = sorted(lib for lib in libraries if lib.startswith(("msvcp1", "vcruntime1")))
+        if dynamic_crt:
+            raise SystemExit(f"{path.name} requires a shared MSVC runtime: {dynamic_crt}")
         if path.name == "ArkFramework.exe":
             assert "arkworkspace.dll" not in libraries, "Host must run without a provider"
         assert libraries and not libraries.intersection({"arkimgui.dll", "workspace.dll"}), (path, libraries)

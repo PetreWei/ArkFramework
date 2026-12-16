@@ -10,6 +10,8 @@ if(NOT MSVC)
   message(FATAL_ERROR "Use an x64 MSVC developer environment")
 endif()
 add_compile_options(/utf-8 /bigobj)
+# The host ships an older app-local MSVC runtime. Keep each module self-contained.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

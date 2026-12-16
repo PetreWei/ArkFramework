@@ -19,6 +19,8 @@ struct Handle {
     ~Handle() { if (value && value != INVALID_HANDLE_VALUE) CloseHandle(value); }
 };
 
+// Message clients never need FILE_CREATE_PIPE_INSTANCE (included in GENERIC_WRITE).
+inline constexpr DWORD clientAccess = FILE_GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES;
 enum class Result { Ok, Offline, Busy, Unconfirmed };
 // A client sends once. A timeout after dispatch is never a reason to resend.
 inline Result exchange(const std::wstring& name, std::string_view request, std::string& response,
@@ -26,7 +28,7 @@ inline Result exchange(const std::wstring& name, std::string_view request, std::
     if (name.empty() || request.empty() || request.size() > requestLimit) return Result::Offline;
     Handle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     if (!event.value) return Result::Offline;
-    Handle pipe(CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+    Handle pipe(CreateFileW(name.c_str(), clientAccess, 0, nullptr, OPEN_EXISTING,
         FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr));
     if (pipe.value == INVALID_HANDLE_VALUE)
         return GetLastError() == ERROR_PIPE_BUSY ? Result::Busy : Result::Offline;
@@ -85,9 +87,29 @@ public:
     bool open(const std::wstring& name) {
         if (pipe != INVALID_HANDLE_VALUE) return true;
         if (name.empty() || !event.value) return false;
+        // The elevated host and desktop client share a logon SID, but their
+        // default DACLs can differ. Fail closed if the session cannot be identified.
+        HANDLE raw{};
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw)) return false;
+        Handle token(raw);
+        DWORD size{};
+        GetTokenInformation(raw, TokenLogonSid, nullptr, 0, &size);
+        if (!size) return false;
+        std::vector<BYTE> buffer(size);
+        auto groups = reinterpret_cast<TOKEN_GROUPS*>(buffer.data());
+        if (!GetTokenInformation(raw, TokenLogonSid, groups, size, &size) || groups->GroupCount != 1)
+            return false;
+        alignas(ACL) BYTE storage[sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE]{};
+        auto acl = reinterpret_cast<ACL*>(storage);
+        SECURITY_DESCRIPTOR descriptor{};
+        if (!InitializeAcl(acl, sizeof(storage), ACL_REVISION) ||
+            !AddAccessAllowedAce(acl, ACL_REVISION, clientAccess, groups->Groups[0].Sid) ||
+            !InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+            !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE)) return false;
+        SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), &descriptor, FALSE};
         pipe = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
             FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE |
-            PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, requestLimit, 100, nullptr);
+            PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, requestLimit, 100, &security);
         return pipe != INVALID_HANDLE_VALUE;
     }
     template<class Respond> void poll(Respond respond) {
