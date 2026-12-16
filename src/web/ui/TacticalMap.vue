@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useInspection,type Device} from "./inspection"
 import {flash} from "./pages"
 import {canPlace} from "./strategy"
 import {lookup} from "./rules"
@@ -229,6 +230,8 @@ function describe(c:typeof grid.value[number]){
   const extra=c.device?names[c.device]||c.device:c.blocked?t("不可部署","Restricted"):""
   return [c.description,extra].filter(Boolean).join(" · ")
 }
+const lockedCell=computed(()=>grid.value.find(c=>c.label===ui.locked))
+const device=useInspection<Device>(()=>lockedCell.value?.device?.startsWith("trap_")?lockedCell.value.device:undefined)
 const detail=computed(()=>{
   const cell=grid.value.find(c=>c.label===(ui.locked||hover.value))
   return cell&&describe(cell)
@@ -313,7 +316,13 @@ function finish(e:PointerEvent) {
   }
   drag=undefined
 }
-defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
+defineExpose({pause,inspectTile(label:string){
+  planning.value=false
+  ui.clock=-1
+  fit()
+  ui.locked=label
+  canvas.value?.scrollIntoView({block:"center"})
+},duration:computed(()=>sequence.value?.duration),reveal(){
   const el=field.value
   if(!el)return
   const rect=el.getBoundingClientRect()
@@ -427,6 +436,13 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
       <button @click="planTime=null">{{ t("全部","All") }}</button>
     </label>
     <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="info?.stats??{}" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
+    <aside v-if="lockedCell&&!planning&&ui.clock<0" class="tileInfo">
+      <button @click="ui.locked=''" :aria-label="t('关闭','Close')">×</button>
+      <b>{{ lockedCell.label }} · {{ device?.name||names[lockedCell.device||'']||lockedCell.device||lockedCell.key }}</b>
+      <div>{{ lockedCell.blocked||lockedCell.hatch?t("不可部署","Restricted"):lockedCell.terrain }}</div>
+      <p v-if="device?.text">{{ device.text }}</p>
+      <p v-for="s in device?.skills" :key="s.name"><strong>{{ s.name }}</strong> {{ s.text }}</p>
+    </aside>
     <div class="legend">
       <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
       <button v-if="info&&spawn" id="fragment" :aria-pressed="ui.clock>=0" @click="shelf=false;ui.clock=ui.clock<0?0:-1">{{ t("回放","Playback") }}</button>
@@ -463,6 +479,10 @@ defineExpose({pause,duration:computed(()=>sequence.value?.duration),reveal(){
   </div>
 </template>
 <style scoped>
+.tileInfo{position:absolute;bottom:66px;left:10px;padding:10px 14px;width:min(330px,92%);max-height:36%;overflow:auto;line-height:1.45;background:#101922f5;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.tileInfo b{color:var(--mint)}
+.tileInfo button{float:right;padding:1px 7px}
+.tileInfo p{margin:6px 0 0}
 .deploymentClock{position:absolute;bottom:68px;left:10px;display:flex;align-items:center;gap:8px;background:#101922ed;padding:6px 10px;border-radius:5px;font-size:12px}
 .deploymentClock button{padding:3px 6px}
 .playback{position:absolute;bottom:66px;left:10px;right:10px;background:#101922ed;border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px;z-index:2}

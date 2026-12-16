@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useInspection,type Handbook} from "./inspection"
 import {computed,type ObjectDirective} from "vue"
 import type {Intel,EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
@@ -8,6 +9,7 @@ const emit=defineEmits<{timeline:[]}>()
 const vEnemy:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) {roster.value.image(el,value,true)}
 }
+const handbook=useInspection<Handbook>(()=>data.enemies[ui.filter]?.id)
 const extra=computed(()=>details?.[data.enemies[ui.filter]?.id])
 const labels=computed<Record<string,string>>(()=>({
   massLevel:t("重量","Weight"),
@@ -55,7 +57,11 @@ function choose(index:number) {
             <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ from }} → {{ to }} </span>
           </div>
         </template>
-        <p v-if="abilities[data.enemies[ui.filter].id]">{{ abilities[data.enemies[ui.filter].id] }}</p>
+        <template v-if="handbook?.parts.length">
+          <div v-for="(part,i) in handbook.parts" :key="i" :class="part.title?'phaseHeading':'abilityLine'">{{ part.text }}</div>
+        </template>
+        <p v-else-if="abilities[data.enemies[ui.filter].id]">{{ abilities[data.enemies[ui.filter].id] }}</p>
+        <p v-if="handbook?.text">{{ handbook.text }}</p>
       </div>
       <button @click="emit('timeline')">{{ t("时间轴","Timeline") }} →</button>
     </aside>
@@ -78,6 +84,8 @@ function choose(index:number) {
   </div>
 </template>
 <style>
+.phaseHeading{font-weight:700;color:var(--mint);margin-top:10px}
+.abilityLine{line-height:1.5;font-size:14px;margin-top:4px;white-space:pre-line}
 .enemyStats{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--soft);margin-block:6px}
 .enemyStats b{color:white}
 .enemyChanges{color:#ffd071}

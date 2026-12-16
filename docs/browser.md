@@ -123,6 +123,8 @@ The Intelligence panel sits below the operation workspace. Use Up, Down, Home an
 
 Click a moving enemy or its legend portrait to pause playback and filter Timeline by enemy. Hover a portrait to inspect its attributes. Map routes estimate static terrain distance, with diagonal movement costing the square root of two and no corner cutting. Timed waits during disappearance advance the clock without drawing a crossing. The deployment slider uses battle seconds and only shows timed placements while scrubbing. Select All to include untimed placements again.
 
+Open the info button beside squad attributes to inspect the selected build. The profile shows base traits, unlocked talents, attack ranges, the selected skill rank and separate module effects. In Intelligence, select an enemy for handbook abilities and available phase labels. Select a special tile in Details to locate it on the map and inspect device effects. Coverage depends on the installed local tables and language.
+
 Use Plan on the map, place operators, then open Plans. Enter battle-relative deployment seconds to sort the list. Untimed operators follow timed ones. Equal times retain placement order. Estimated DP uses starting DP, the cap, natural recovery and each configured deployment cost. Negative values flag a shortfall. The estimate excludes talents, skills, refunds and special stage modifiers. Saved layouts retain timing and facing.
 
 The coverage selector aggregates base ranges by Medic or non-Medic class. Numbers show overlap. Ground gaps highlight walkable tiles outside non-Medic ranges. Class membership is an approximation of healing and damage capability. Targeting rules, skills and changing terrain can alter coverage.

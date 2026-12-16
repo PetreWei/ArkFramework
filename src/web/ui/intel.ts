@@ -37,7 +37,7 @@ export function tiles(cells:Cell[][],info?:TacticalData) {
     const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const label=coordName(bottom,x)
     const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")+" · "+c.terrain
-    return {x,y,label,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
+    return {x,y,label,key:c.key.replace(/^tile_/,""),terrain:c.terrain,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
       hatch:entry||goal||blocked||c.terrain==="NONE"}
   }))
 }

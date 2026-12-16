@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OperatorInfo from "./OperatorInfo.vue"
 import {computed} from "vue"
 import {t,type Member} from "./roster"
 import {operatorStats} from "./operatorStats"
@@ -29,12 +30,13 @@ const note=computed(()=>t("不含天赋和战斗加成","Excludes talents and ba
         <span>{{ values ? values[i]+(i===4 || i===7 ? "s" : "") : "—" }}</span>
       </div>
     </div>
+    <OperatorInfo :member="member"/>
   </div>
 </template>
 
 <style scoped>
-.statPanel{container-type:inline-size;border-top:1px solid var(--line);background:#101820}
-.operatorStats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:8px;gap:6px 0}
+.statPanel{display:flex;container-type:inline-size;border-top:1px solid var(--line);background:#101820}
+.operatorStats{flex:1;min-width:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:8px;gap:6px 0}
 .stat{display:flex;align-items:center;justify-content:center;gap:5px;cursor:help;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .stat+.stat{border-left:1px solid var(--line)}
 svg{width:22px;height:22px;padding:3px;background:#253340;color:#def1f7;border-radius:3px;flex:none}

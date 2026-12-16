@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {tiles} from "./intel"
+import {nameOf} from "./roster"
 import {catalog,preferences} from "./stores"
 import StrategyFile from "./StrategyFile.vue"
 import Roster from "./Roster.vue"
@@ -9,7 +11,7 @@ import DuelRounds from "./DuelRounds.vue"
 import Timeline from "./Timeline.vue"
 import {tactics,useTacticalData} from "./tactics"
 
-import { computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue"
+import { provide, computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue"
 
 
 import StagePicker from "./StagePicker.vue"
@@ -39,6 +41,8 @@ function navigate(e:KeyboardEvent) {
   document.getElementById("tab-"+active.value)?.focus()
 }
 const {info,ranges,abilities}=useTacticalData(()=>view.current.id)
+provide("mapRanges",ranges)
+const special=computed(()=>view.details&&info.value?tiles(view.details.cells,info.value).filter(c=>c.device||c.blocked||c.hazard||c.portal):[])
 const briefing=computed(()=>info.value?.notes[preferences.locale]||info.value?.notes.en)
 const inspection=ref(0)
 watch(()=>view.current.id,()=>{inspection.value=0})
@@ -134,6 +138,12 @@ const map=ref<InstanceType<typeof TacticalMap>>()
                 {{ title }} <b>{{ info.stats[key]??'—' }}{{ key==='costIncreaseTime'?'s':'' }}</b>
               </span>
             </div>
+            <div v-if="special.length" class="mechanics">
+              <button v-for="c in special" :key="c.label" @click="map?.inspectTile(c.label)">
+                {{ c.label }} · {{ c.device?abilities[c.device]||c.device:c.blocked?t("不可部署","Restricted"):c.key }}
+              </button>
+            </div>
+            <p v-if="info?.excluded.length">{{ t("禁用干员","Excluded operators") }} · {{ info.excluded.map(nameOf).join(" / ") }}</p>
             <p v-if="briefing" class="briefing">{{ briefing }}</p>
             <div v-if="view.details" class="counts">
               <span>{{ t("战术地图","Tactical map") }} <b>{{ view.details.cells[0]?.length }} × {{ view.details.cells.length }}</b></span>
@@ -169,6 +179,8 @@ const map=ref<InstanceType<typeof TacticalMap>>()
   </aside>
 </template>
 <style scoped>
+.mechanics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.mechanics button{padding:6px 10px;font-size:13px}
 .briefing{white-space:pre-line;line-height:1.55;max-width:82ch}
 .stageStats b{color:var(--mint)}
 
