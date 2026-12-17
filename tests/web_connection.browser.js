@@ -10,7 +10,7 @@ async page=>{
     return route.fulfill({json:mock})
   })
   const systemWrites=[]
-  let launcher=1,phase=0,managed=0,launchError=0
+  let tray=1,missingFiles=[],launcher=1,phase=0,managed=0,launchError=0
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET"){
       if(route.request().postData()==="locale=en")return route.continue()
@@ -18,7 +18,7 @@ async page=>{
       return route.fulfill({status:204})
     }
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native,launchError,launchFailed:Number(!!launchError)}})
+    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray,missingFiles,native,launchError,launchFailed:Number(!!launchError)}})
   })
   await page.reload()
   await page.locator("header #connectionNotice").waitFor()
@@ -51,6 +51,24 @@ async page=>{
   await blocked("Game running · Offline")
   await notice.click()
   await page.locator("#gameFirstHint").filter({hasText:"No session"}).waitFor()
+  const guide=page.locator("#connectionGuide")
+  await guide.getByRole("heading",{name:"Enable game connection"}).waitFor()
+  await guide.getByText(/Right-click the ArkFramework tray icon/).waitFor()
+  launcher=4
+  missingFiles=["ArkBootstrap.dll"]
+  await guide.getByText(/Restore the missing runtime files/).waitFor()
+  await page.locator(".launch-error code").filter({hasText:"ArkBootstrap.dll"}).waitFor()
+  if(await guide.locator("ol").count())throw Error("Setup shown without runtime files")
+  launcher=1
+  missingFiles=[]
+  tray=0
+  await guide.getByText(/System tray unavailable/).waitFor()
+  tray=1
+  await guide.locator("ol").waitFor()
+  if(await guide.locator("li").count()!==3)throw Error("Unexpected game-closed instructions")
+  launcher=6
+  await page.locator("#gameFirstHint").waitFor()
+  if(systemWrites.length || writes)throw Error("Setup guide issued a command")
   const failLogs=route=>route.fulfill({status:503})
   await page.route("**/api/v1/logs",failLogs)
   await page.locator(".syslog .launch-error").waitFor()
@@ -67,10 +85,12 @@ async page=>{
   if(reads<=before || writes)throw Error("Manual check must read status only")
   native=123
   await page.locator("#pluginHint").waitFor()
+  await guide.waitFor({state:"detached"})
   native=0
   await page.locator("#system dd").filter({hasText:"Game running · Offline"}).waitFor()
   launcher=8;phase=3;managed=1
   await notice.filter({hasText:"Waiting for next launch"}).waitFor()
+  await guide.waitFor({state:"detached"})
   launcher=7;phase=2;managed=1
   await notice.filter({hasText:"Waiting for game"}).waitFor()
   await page.locator("#sessionOwner dd").filter({hasText:"Workbench"}).waitFor()

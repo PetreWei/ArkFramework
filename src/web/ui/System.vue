@@ -115,9 +115,20 @@ function manage(index:number, action:number) {
           <span v-if="data.launchError"> · Windows {{ data.launchError }}</span>
           <br>{{ failureReason(data.launchError) }}
         </p>
-        <p id="gameFirstHint" v-if="data?.launcher===6 && !data.phase && !data.native && !state.connected">
-          {{ t("游戏已先启动，未检测到可重连的会话。请先退出游戏，启用连接后再从官方启动器打开游戏。","The game started first. No session is available to reconnect to. Close the game, enable the connection, then reopen the game from the official launcher.") }}
-        </p>
+        <aside id="connectionGuide" v-if="data && !state.connected && !data.native && !data.phase && [1,4,5,6].includes(data.launcher)"
+               aria-labelledby="guideTitle">
+          <h3 id="guideTitle">{{ t("启用游戏连接","Enable game connection") }}</h3>
+          <p v-if="data.launcher===4 || data.missingFiles.length">
+            {{ t("请先补齐运行文件，再刷新状态。","Restore the missing runtime files, then refresh the status.") }}
+          </p>
+          <p v-else-if="!data.tray">{{ t("系统托盘不可用，请重新打开工作台。","System tray unavailable. Reopen the workbench.") }}</p>
+          <ol v-else>
+            <li id="gameFirstHint" v-if="data.launcher===6">{{ t("没有可重连的会话，请先退出游戏。","No session is available to reconnect to. Close the game first.") }}</li>
+            <li>{{ t("右键任务栏托盘中的 ArkFramework，选择「Enable game connection…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") }}</li>
+            <li>{{ t("如有 Windows 权限提示，请核对后确认。","If Windows asks for permission, review the prompt before approving.") }}</li>
+            <li>{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</li>
+          </ol>
+        </aside>
         <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
           {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}
         </p>
@@ -128,9 +139,6 @@ function manage(index:number, action:number) {
             {{ t("停止等待游戏","Stop waiting for game") }}
           </button>
           <template v-else>{{ t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}</template>
-        </p>
-        <p v-if="data && !data.phase && !state.connected && !data.native && [1,5,6].includes(data.launcher)">
-          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「Enable game connection…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}
@@ -194,6 +202,11 @@ body.compact :is(button,input,select) {padding:5px 9px}
 .plugin div:first-child {flex:1;min-width:160px}
 .plugin small {display:block;margin-top:3px}
 #system p {margin:16px 0 0}
+#connectionGuide {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px}
+#connectionGuide h3 {font-size:14px;color:var(--mint);margin:0}
+#connectionGuide ol {margin:8px 0 0;padding-inline-start:20px;color:var(--soft);font-size:13px;line-height:1.5}
+#connectionGuide li+li {margin-top:6px}
+#connectionGuide li::marker {color:var(--mint)}
 #system .launch-error {color:#ffad99;border-left:3px solid currentColor;padding:6px 12px;background:#ee745310}
 .prefs {border-top:1px solid var(--line);padding-top:10px}
 .prefs label {display:block;cursor:pointer;margin:6px 0}

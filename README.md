@@ -148,7 +148,7 @@ Migration preserves originals and verifies SHA-256 per file. Squads stay in `wor
 
 Native menus and diagnostic messages always use English. The language selector changes the Web interface and game data only.
 
-Right-click the tray icon and choose **Enable game connection…**. This is an explicit local action. The browser can read connection status but cannot request elevation. The standalone diagnostic command remains `ArkFramework.exe --loader`.
+Open **System → Enable game connection** for setup instructions and missing file checks. To start the connection, right-click the tray icon and choose **Enable game connection…**. This is an explicit local action. The browser can read connection status but cannot request elevation. The standalone diagnostic command remains `ArkFramework.exe --loader`.
 
 Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher. While waiting for the game or its next launch, choose **Stop waiting for game** in System or the tray to keep the workbench open. For a standalone diagnostic session, close its status window. Quitting the workbench also cancels a session started from its tray. Closing a browser tab, restarting the web service or updating in place does not cancel that session. Independently started diagnostics and the game stay open.
 
