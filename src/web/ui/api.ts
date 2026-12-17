@@ -3,7 +3,7 @@ import type {Member} from "./roster"
 import type {RecordEntry} from "./metrics"
 import type {RuntimeSnapshot} from "./workspace"
 type Squad = RecordEntry["squad"]
-type Edit = {action:"control";instance:string;token:number;command:string}
+type Edit = {action:"control";instance:string;runId?:string;token:number;command:string}
   | {action:"start"; trialOptions?:Record<string,number>; instance:string; members:string[]; stage:string; training:Member[]}
   | {action:"end"; instance:string; runId:string}
 type SlotEdit = {slot:number; expected:Squad|null; squad:Squad|null}

@@ -1,6 +1,7 @@
 #pragma once
 #include <httplib.h>
 #include <functional>
+#include <random>
 #include <string>
 
 namespace ark::web {
@@ -19,10 +20,19 @@ inline std::string bindLoopback(httplib::Server& server, const std::string& key,
           "default-src 'none'; script-src 'nonce-" + nonce +
               "'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; "
               "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
-    int port = server.bind_to_any_port("127.0.0.1");
-    if (port <= 0) {
-        return {};
+    // The OS ephemeral range can include ports blocked by Fetch. Bind directly
+    // in the dynamic range and retry collisions without a separate probe.
+    std::random_device entropy;
+    std::uniform_int_distribution<int> dynamicPort(49152, 65535);
+    int port = 0;
+    for (int attempt = 0; attempt < 64; ++attempt) {
+        const int candidate = dynamicPort(entropy);
+        if (server.bind_to_port("127.0.0.1", candidate)) {
+            port = candidate;
+            break;
+        }
     }
+    if (!port) return {};
     const std::string host = "127.0.0.1:" + std::to_string(port);
     const std::string origin = "http://" + host;
     server.set_pre_routing_handler([host, origin, key, touch](const Request& req, Response& res) {

@@ -34,6 +34,7 @@ export async function isolated(test) {
 export async function client(host){
   const url=new URL(await host.line())
   assert(url.hostname==="127.0.0.1" && url.hash.length===65)
+  assert(Number(url.port)>=49152 && Number(url.port)<=65535,"Host must use a browser-compatible dynamic port")
   const auth={Authorization:"Bearer "+url.hash.slice(1)}
   async function request(path,data,status=200,headers={}){
     const body=typeof data==="string"?data:JSON.stringify(data)

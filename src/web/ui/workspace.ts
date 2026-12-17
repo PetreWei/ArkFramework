@@ -7,7 +7,14 @@ import type {Meter, RecordEntry} from "./metrics"
 export interface RuntimeSnapshot {
   tick?:number
   runId?:string
-  field?:{token:number;frame:number;speed:number;units:{id:string;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
+  actionResult?:{id:string;outcome:"accepted"|"verified"|"blocked"|"failed"|"timeout"|"unknown"|"stale"|"unsupported";frame:number}
+  field?:{
+    token:number;frame:number;speed:number;playable?:boolean;paused?:boolean;wallMs?:number;battleTime?:number
+    unitsComplete?:boolean
+    hud?:{life:number;dp:number;slots:number;remaining:number;kills:number;leaks:number;total:number}
+    cards?:{id:string;available?:boolean;cost?:number;cooldown?:number}[]
+    tiles?:{x:number;y:number;terrain?:string;occupied?:boolean;deployable?:boolean}[]
+    units:{id:string;instance?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
   id?:string
   customSquad?:boolean
   enemyRules?:boolean

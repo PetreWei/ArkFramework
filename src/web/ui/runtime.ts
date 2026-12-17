@@ -38,22 +38,35 @@ export function unconfirmed(){
 export async function control(commandName:string){
   const instance=session.live?.instance, token=session.live?.field?.token
   if(!instance || !token || session.sending || session.uncertain || session.live?.suspended)return
+  const field=session.live?.field
+  if(field?.playable===false && !(commandName==="1" && field.speed===0))return
+  const runId=session.live?.runId
   session.requestGeneration++
   session.sending=true
   try{
-    const reply=await command({action:"control",instance,token,command:commandName})
+    const reply=await command({action:"control",instance,token,runId,command:commandName})
     if(reply.error || reply.suspended)return flash(t("请求未执行","Request rejected"))
     applySnapshot(reply,"command")
-    if(commandName!=="step" || !reply.field)return
-    // A step acknowledges before the next simulation tick. Never resend it.
-    const before=reply.field.frame
-    for(let i=0;i<5;i++){
+    const tracked=reply.actionResult?.id===reply.id && !!reply.id
+    if(tracked ? reply.actionResult?.outcome!=="accepted" : commandName!=="step" || !reply.field)return
+    // Poll only for confirmation. Never resend a pending action.
+    const before=reply.field?.frame
+    for(let i=0;i<12;i++){
       await new Promise(resolve=>setTimeout(resolve,190))
       const state=await json("battle").catch(()=>null)
-      if(state?.error==="busy")continue
-      if(state?.instance!==instance || state.field?.token!==token || state.runId!==reply.runId)break
-      if(applySnapshot(state) && state.field.frame!==before && state.field.speed===0)break
+      if(!state || state.error==="busy")continue
+      if(state.instance!==instance || state.runId!==reply.runId || (state.field && state.field.token!==token))break
+      if(!applySnapshot(state))continue
+      if(!tracked){
+        if(state.field && state.field.frame!==before && state.field.speed===0)return
+        continue
+      }
+      if(state.actionResult?.id!==reply.id)break
+      if(state.actionResult.outcome==="verified")return
+      if(state.actionResult.outcome==="failed")return flash(t("请求未执行","Request rejected"))
+      if(state.actionResult.outcome!=="accepted")break
     }
+    if(tracked){sessionStorage.unconfirmed="1";unconfirmed()}
   }catch{unconfirmed()}
   finally{session.sending=false}
 }

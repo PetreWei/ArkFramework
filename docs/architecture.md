@@ -30,6 +30,14 @@ The host publishes a normalized `connection` object in the system response. The 
 
 The client owns subscriptions in `runtimeWatch.ts`. Polls, streams and command replies share snapshot checks in `runtime.ts`. Streams can refresh the current instance and run only. A retry requires the original runtime, stage and run ID. An unconfirmed command locks further battle commands in that tab across reloads until the user acknowledges it with a connected runtime. A retry never resends a lost command automatically.
 
+### Local trial clock and actions
+
+The native owner callback advances at most one pending action before serving the workspace. Its deadline uses monotonic milliseconds. The optional field snapshot exposes `wallMs`, `frame` and `battleTime` (seconds at 30 simulation frames per second). The clock follows the simulation through speed changes and pause. A scene can be active at frame zero. `playable` indicates a positive frame and a known speed for this local field. It does not guarantee that a particular deployment or skill is legal.
+
+Field data is sampled on demand. An owner callback shares a read-only detailed observation until a mutation invalidates it. A torn sample is discarded. Unit instance numbers are scoped to the field token. A card in the squad does not imply availability. Missing cooldown, cost, facing and placement permission are unknown. Static terrain and observed occupancy can rule out a tile but cannot authorize placement.
+
+A control can include the run ID alongside the runtime instance and field token. The response includes the most recent `actionResult` with its request ID. Clients must match the ID before consuming an outcome. An accepted step waits for a subsequent paused frame. If no confirmation arrives, the client locks commands for review. End completion requires return to the settled home scene. The scheduler and simulated operator actions are internal. The public API continues to expose start, end and live controls only.
+
 ## Local transport
 
 A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. The provider rejects concurrent requests on an occupied channel with `busy`. A busy pipe may be opened again before submission. The channel reuses one lazily allocated receive buffer with a 4 MiB limit. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.

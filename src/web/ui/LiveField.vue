@@ -28,7 +28,7 @@ const units=computed(()=>{
   const board=data.value
   if(!board)return []
   const stacks=new Map<string,number>()
-  return (field.value?.units||[]).flatMap(u=>{
+  return (field.value?.units||[]).flatMap((u,index)=>{
     const row=board.cells.length-1-u.y
     if(!board.cells[row]?.[u.x])return []
     const key=coordName(u.y,u.x)
@@ -36,13 +36,13 @@ const units=computed(()=>{
     stacks.set(key,offset+1)
     const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:nameOf(u.id)
     const hp=Math.min(1,u.hp)
-    return [{...u,hp,label:key+" · "+label+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    return [{...u,hp,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
 const selected=shallowRef("")
-const selectedUnit=computed(()=>units.value.find(u=>u.id===selected.value))
-const enemy=computed(()=>selectedUnit.value?.enemy?data.value?.enemies.find(e=>e.id===selected.value):undefined)
+const selectedUnit=computed(()=>units.value.find(u=>u.identity===selected.value))
+const enemy=computed(()=>selectedUnit.value?.enemy?data.value?.enemies.find(e=>e.id===selectedUnit.value?.id):undefined)
 const range=computed(()=>new Set(selectedUnit.value?.range?.map(([x,y])=>coordName(y,x))))
 watch(()=>field.value?.token,()=>{selected.value=""})
 const toggle=(id:string)=>selected.value=selected.value===id?"":id
@@ -51,11 +51,12 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
 <template>
   <section v-if="field" class="liveField">
     <fieldset :disabled="session.sending||session.uncertain||session.live?.suspended">
-      <button :aria-pressed="field.speed===0" @click="control('0')">{{t("暂停","Pause")}}</button>
-      <button :disabled="field.speed!==0" @click="control('step')">{{t("下一帧","Step")}}</button>
-      <button v-for="speed in [0.25,0.5,1,2,3,4]" :key="speed" :aria-pressed="field.speed===speed" @click="control(String(speed))">{{speed}}×</button>
+      <button :disabled="field.playable===false" :aria-pressed="field.speed===0" @click="control('0')">{{t("暂停","Pause")}}</button>
+      <button :disabled="field.speed!==0 || field.playable===false" @click="control('step')">{{t("下一帧","Step")}}</button>
+      <button v-for="speed in [0.25,0.5,1,2,3,4]" :key="speed" :disabled="field.playable===false && !(field.speed===0 && speed===1)" :aria-pressed="field.speed===speed" @click="control(String(speed))">{{speed}}×</button>
       <LiveKeys :speed="field.speed" :token="field.token" @control="control"/>
-      <output>{{t("逻辑帧","Frame")}} {{field.frame}}</output>
+      <output v-if="field.playable===false">{{t("启动中","Starting")}}</output>
+      <output v-else>{{t("逻辑帧","Frame")}} {{field.frame}}<template v-if="field.battleTime!=null"> · {{field.battleTime.toFixed(2)}}s</template></output>
     </fieldset>
     <div class="fieldBody">
     <svg v-if="data?.cells[0]?.length" :viewBox="[0,0,data.cells[0].length*50,data.cells.length*50].join(' ')">
@@ -63,9 +64,9 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <rect width="48" height="48" :fill="range.has(cell.label)?'#93642c':cell.fill" :stroke="range.has(cell.label)?'#ffd587':'none'" rx="3"/>
         <text x="4" y="13" fill="#ffffff90" font-size="10">{{cell.label}}</text>
       </g>
-      <g v-for="(u,i) in units" :key="u.id+'-'+i" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.id)" @keydown.enter.prevent="toggle(u.id)">
+      <g v-for="u in units" :key="u.identity" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.identity)" @keydown.enter.prevent="toggle(u.identity)">
         <title>{{u.label}}</title>
-        <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.id?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
+        <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
@@ -79,8 +80,8 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <span>HP {{enemy.hp}} · {{t("攻击","ATK")}} {{enemy.attack}} · {{t("防御","DEF")}} {{enemy.defense}}</span>
         <span>{{t("法抗","RES")}} {{enemy.resist}} · {{t("移速","Speed")}} {{selectedUnit?.speed!=null&&selectedUnit.speed>=0?Number(selectedUnit.speed.toFixed(3)):enemy.speed}}</span>
       </div>
-      <template v-for="(u,i) in units" :key="u.id+i">
-        <button v-if="!u.enemy" :aria-pressed="selected===u.id" @click="toggle(u.id)">
+      <template v-for="u in units" :key="u.identity">
+        <button v-if="!u.enemy" :aria-pressed="selected===u.identity" @click="toggle(u.identity)">
           <strong>{{nameOf(u.id)}}</strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
           <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP full")}}</small>

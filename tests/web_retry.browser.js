@@ -2,13 +2,20 @@
 async page=>{
   await page.evaluate(()=>localStorage.setItem("live.keys.v1",JSON.stringify(["K","N","1","2","3","4","5","6","R","X"])))
   const calls=[]
-  let busy=true, controlLost=false
+  let busy=true, controlLost=false, checks=0
   const state={connected:true,instance:"fixture",tick:100,ready:true,phase:0,presetFormations:true,trialOptions:true,training:[]}
   await page.route("**/api/v1/battle",route=>{
     const req=route.request()
     if(req.method()==="POST"){
       const body=req.postDataJSON()
       if(body.action==="control"){
+        if(body.runId!=="retry-run")throw Error("Control did not bind to retry run")
+        if(!checks++){
+          const reply={...state,id:"pause",actionResult:{id:"pause",outcome:"accepted"}}
+          state.actionResult={id:"pause",outcome:"verified"}
+          state.field={...state.field,speed:0}
+          return route.fulfill({json:reply})
+        }
         controlLost=true
         return route.fulfill({json:{error:"unconfirmed"}})
       }
@@ -56,6 +63,16 @@ async page=>{
   await page.waitForFunction(()=>!document.querySelector("#retry:enabled"))
   state.runId="retry-run"
   await el("#retry:enabled").waitFor()
+  state.field.playable=false
+  await el(".liveField output").filter({hasText:"Starting"}).waitFor()
+  await page.keyboard.press("K")
+  if(checks || !await el(".liveField button").first().isDisabled())throw Error("Pre-roll control")
+  state.field.playable=true
+  state.field.battleTime=1.43
+  await el(".liveField output").filter({hasText:"1.43s"}).waitFor()
+  await el(".liveField button").first().click()
+  await el(".liveField button[aria-pressed=true]:enabled").first().waitFor()
+  if(checks!==1)throw Error("Repeated a pending action")
   await el(".liveField button").first().click()
   await el(".draft-warning button").waitFor()
   if(!controlLost || !await page.evaluate(()=>sessionStorage.unconfirmed==="1"))throw Error("Lost control was not locked")
