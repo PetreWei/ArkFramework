@@ -1,0 +1,66 @@
+#pragma once
+
+#include "status_broker.h"
+#include <mutex>
+
+namespace ark::web {
+// Host-loop-owned admission for one connection start. It holds no launcher
+// callback, performs no elevation and does not read or spawn processes. HTTP
+// may only enqueue the fixed connect request; the host loop claims and
+// completes it. Closing the broker discards unclaimed requests and blocks new
+// ones during shutdown.
+class ConnectionBroker {
+    enum class State { Idle, Queued, Dispatching, Closed };
+
+    static bool available(const ConnectionSnapshot& view) {
+        return !view.managed && view.session.phase == launcher::Phase::Offline &&
+            (view.observed == LauncherState::Ready || view.observed == LauncherState::GameOpen ||
+             view.observed == LauncherState::Failed);
+    }
+
+    const StatusBroker& status_;
+    mutable std::mutex mutex_;
+    State state_{State::Idle};
+
+public:
+    explicit ConnectionBroker(const StatusBroker& status) : status_(status) {}
+
+    bool enqueue() {
+        const std::lock_guard lock(mutex_);
+        if (state_ != State::Idle || !available(status_.snapshot())) return false;
+        state_ = State::Queued;
+        return true;
+    }
+
+    bool claim() {
+        const std::lock_guard lock(mutex_);
+        if (state_ != State::Queued) return false;
+        if (!available(status_.snapshot())) {
+            state_ = State::Idle;
+            return false;
+        }
+        state_ = State::Dispatching;
+        return true;
+    }
+
+    void complete() {
+        const std::lock_guard lock(mutex_);
+        if (state_ == State::Dispatching) state_ = State::Idle;
+    }
+
+    void close() {
+        const std::lock_guard lock(mutex_);
+        state_ = State::Closed;
+    }
+
+    bool pending() const {
+        const std::lock_guard lock(mutex_);
+        return state_ == State::Queued || state_ == State::Dispatching;
+    }
+
+    bool dispatching() const {
+        const std::lock_guard lock(mutex_);
+        return state_ == State::Dispatching;
+    }
+};
+} // namespace ark::web

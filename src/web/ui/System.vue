@@ -66,7 +66,7 @@ async function change(body:string) {
   try {
     await api.change(body)
     feedback.value = body==="connect"
-      ? t("已请求连接，请确认 Windows 权限提示","Connection requested. Approve the Windows permission prompt.")
+      ? ""
       : body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
   } catch (error) {
@@ -94,7 +94,7 @@ function manage(index:number, action:number) {
   <main id="system" class="wrap">
     <div class="title">
       <h1>{{ t("系统","System") }} <small>{{ version }}</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
-      <span role="status">{{ failed ? t("无法读取系统状态","System unavailable") : feedback }}</span>
+      <span role="status">{{ failed ? t("无法读取系统状态","System unavailable") : session==="starting" ? t("正在连接","Connecting") : feedback }}</span>
     </div>
     <div class="sysgrid">
       <section>

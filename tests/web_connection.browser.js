@@ -15,6 +15,7 @@ async page=>{
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET"){
       if(route.request().postData()==="locale=en")return route.continue()
+      if(route.request().postData()==="connect")launcher=2
       systemWrites.push(route.request().postData())
       return route.fulfill({status:204})
     }
@@ -80,7 +81,10 @@ async page=>{
   launcher=6
   await page.locator("#gameFirstHint").waitFor()
   await guide.locator("#enableConnection").click()
-  await page.locator("#system .title").filter({hasText:"Connection requested"}).waitFor()
+  await page.locator("#system .title").filter({hasText:"Connecting"}).waitFor()
+  if(await guide.locator("#enableConnection").isVisible())throw Error("Pending request can be repeated")
+  launcher=6
+  await page.locator("#gameFirstHint").waitFor()
   if(systemWrites.join(",")!=="connect")throw Error("Unexpected connection request: "+systemWrites.join(","))
   if(writes)throw Error("Connection request sent a game command")
   systemWrites.length=0

@@ -8,8 +8,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <filesystem>
-#include <mutex>
 #include <string>
 
 namespace ark::loader {
@@ -17,9 +15,6 @@ namespace ark::loader {
 namespace {
 
 constexpr int kStatusLineChars = 2048;
-std::mutex statusLogMutex;
-std::filesystem::path statusLogPath;
-
 std::string to_utf8(const std::wstring& text) {
     const int length = static_cast<int>(text.size());
     const int bytes =
@@ -29,18 +24,6 @@ std::string to_utf8(const std::wstring& text) {
         WideCharToMultiByte(CP_UTF8, 0, text.data(), length, utf8.data(), bytes, nullptr, nullptr);
     }
     return utf8;
-}
-
-void append_status_log(const std::string& line) {
-    std::lock_guard lock(statusLogMutex);
-    if (statusLogPath.empty()) return;
-    HANDLE file = CreateFileW(statusLogPath.c_str(), FILE_APPEND_DATA,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
-    DWORD written = 0;
-    WriteFile(file, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
-    CloseHandle(file);
 }
 
 } // namespace
@@ -66,14 +49,6 @@ std::wstring utf8_to_wide(const std::string& text) {
     return wide;
 }
 
-void set_status_log(std::filesystem::path path) {
-    std::lock_guard lock(statusLogMutex);
-    statusLogPath = std::move(path);
-    if (statusLogPath.empty()) return;
-    std::error_code error;
-    std::filesystem::create_directories(statusLogPath.parent_path(), error);
-}
-
 void print_status(const wchar_t* format, ...) {
     SYSTEMTIME now{};
     GetLocalTime(&now);
@@ -90,7 +65,6 @@ void print_status(const wchar_t* format, ...) {
     std::wstring text(line);
     if (length < 0) text += L" [truncated]";
     write_console(text + L"\r\n");
-    append_status_log(to_utf8(text) + "\n");
 }
 
 void wait_for_key_press() {

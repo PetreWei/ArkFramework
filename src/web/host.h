@@ -9,7 +9,8 @@ namespace ark::web {
 using Open = std::function<bool(const std::string&)>;
 int serve(const std::filesystem::path& root, const Open& open, int idleSeconds = 60);
 // The host loop owns the callback. HTTP handlers may only queue the fixed
-// connect command; HTTP and the tray read status through StatusBroker.
+// connect command through ConnectionBroker; HTTP and the tray read status
+// through the read-only StatusBroker.
 enum class CompanionAction { Inspect, Enable };
 using Launcher = std::function<Observation(CompanionAction)>;
 

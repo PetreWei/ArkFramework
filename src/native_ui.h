@@ -44,5 +44,4 @@ inline constexpr const wchar_t* directory() { return L"[DEBUG][Session] ArkFrame
 inline constexpr const wchar_t* storage() { return L"[DEBUG][Session] Plugins, logs, caches and exports stay here, outside the game directory."; }
 inline constexpr const wchar_t* close() { return L"[INFO][Session] Press any key to close."; }
 inline constexpr const wchar_t* waiting() { return L"[INFO][Session] Waiting for Arknights. Close this window to stop waiting."; }
-inline constexpr const wchar_t* waitingManaged() { return L"[INFO][Session] Waiting for Arknights. Use Stop waiting in System to cancel."; }
 } // namespace ark::ui

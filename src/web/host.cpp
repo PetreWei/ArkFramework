@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <fstream>
+#include <format>
 #include <thread>
 #include <mutex>
 
@@ -17,6 +18,7 @@
 #include "offline_catalog.h"
 #include "tray.h"
 #include "system.h"
+#include "connection_broker.h"
 #include "draft_routes.h"
 #include "handoff.h"
 #include "../companion_stop.h"
@@ -149,16 +151,35 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     Data data(base);
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
-    auto publish = [&](Observation current) {
-        const auto snapshot = status.publish(current.state);
+    ConnectionBroker connections(status);
+    auto lastState = LauncherState::Unavailable;
+    DWORD lastError = 0;
+    auto publish = [&](Observation current, bool attempt = false) {
+        const auto snapshot = status.publish(current.state, current.error, attempt);
+        const auto state = snapshot.state();
+        const auto error = current.error ? current.error : snapshot.session.error;
+        if (state != lastState || error != lastError) {
+            lastError = error;
+            lastState = state;
+            std::error_code ignored;
+            const auto logs = base / "logs";
+            std::filesystem::create_directories(logs, ignored);
+            if (!ignored) {
+                std::ofstream log(logs / "ArkFramework.log", std::ios::app);
+                SYSTEMTIME time{};
+                GetLocalTime(&time);
+                log << std::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}][PID {}][{}][Session] {} (error {})\n",
+                    time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond,
+                    time.wMilliseconds, GetCurrentProcessId(), error ? "ERROR" : "INFO",
+                    connectionLabel(state), error);
+            }
+        }
         if (tray) tray->showState({snapshot.state(), current.gamePid});
     };
     if (launcher) publish(launcher(CompanionAction::Inspect));
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false}, quitRequested{false};
-    // 0 = idle, 1 = queued by an authenticated System request, 2 = starting.
-    std::atomic_int connectionRequest{0};
     std::atomic_int streams{0};
     std::atomic<Clock::duration::rep> last{Clock::now().time_since_epoch().count()};
     auto touch = [&] {
@@ -229,7 +250,9 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
-        res.set_content(system.describe(trayReady.load(), status.snapshot(), build_id().substr(0, 10)), json);
+        auto view = status.snapshot();
+        if (connections.pending()) view.observed = LauncherState::Running;
+        res.set_content(system.describe(trayReady.load(), view, build_id().substr(0, 10)), json);
     });
     server.Get("/api/v1/logs", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
@@ -245,16 +268,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         if (body.size() > 32) { res.status = 400; return; }
         if (body == "connect") {
             if (!launcher || !companionStop) { res.status = 503; return; }
-            const auto view = status.snapshot();
-            if (stopping || view.managed ||
-                view.session.phase != launcher::Phase::Offline ||
-                (view.observed != LauncherState::Ready && view.observed != LauncherState::GameOpen &&
-                 view.observed != LauncherState::Failed)) {
-                res.status = 409;
-                return;
-            }
-            int expected = 0;
-            if (!connectionRequest.compare_exchange_strong(expected, 1)) {
+            if (stopping || !connections.enqueue()) {
                 res.status = 409;
                 return;
             }
@@ -431,6 +445,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     });
     server.Post("/api/v1/stop", [&](const Request& req, Response& res) {
         if (req.body.size() > 16384) { res.status = 413; return; }
+        connections.close();
         if (closing) SetEvent(closing);
         quitRequested = true;
         res.status = 204;
@@ -438,6 +453,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     });
     std::thread listener([&] {
         server.listen_after_bind();
+        connections.close();
         stopping = true;
     });
     int code = 0;
@@ -452,26 +468,37 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             if (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0) break;
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
-            if (launcher && (connectionRequest.load() == 1 || Clock::now() >= nextCheck)) {
-                const bool start = connectionRequest.load() == 1;
-                if (start) connectionRequest.store(2);
-                if (!start) {
-                    publish(launcher(CompanionAction::Inspect));
-                } else if (!companionStop || !companionStop->prepare()) {
-                    status.recordFailure(ERROR_BUSY);
-                    publish({LauncherState::Failed, 0, ERROR_BUSY});
-                } else {
-                    const auto observation = launcher(CompanionAction::Enable);
-                    if (observation.error) status.recordFailure(observation.error);
-                    publish(observation);
-                }
-                nextCheck = Clock::now() + 1s;
-                if (start) connectionRequest.store(0);
-            }
             if (action == Tray::Exit) {
                 quitRequested = true;
                 code = 0;
                 break;
+            }
+            if (stopping || (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0)) break;
+            const bool start = launcher && connections.claim();
+            if (launcher && (start || Clock::now() >= nextCheck)) {
+                if (!start) {
+                    publish(launcher(CompanionAction::Inspect));
+                } else {
+                    try {
+                        if (stopping || quitRequested || !connections.dispatching()) {
+                            connections.complete();
+                            break;
+                        }
+                        if (!companionStop || !companionStop->prepare()) {
+                            publish({LauncherState::Failed, 0, ERROR_BUSY}, true);
+                        } else if (stopping || quitRequested || !connections.dispatching()) {
+                            connections.complete();
+                            break;
+                        } else {
+                            publish(launcher(CompanionAction::Enable), true);
+                        }
+                    } catch (...) {
+                        connections.complete();
+                        throw;
+                    }
+                    connections.complete();
+                }
+                nextCheck = Clock::now() + 1s;
             }
             if (action == Tray::OpenSystem) {
                 touch();
@@ -492,6 +519,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     } catch (...) {
         code = 4;
     }
+    connections.close();
     if (closing && code != -1) SetEvent(closing);
     stopping = true;
     server.stop();

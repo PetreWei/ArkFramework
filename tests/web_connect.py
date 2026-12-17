@@ -19,7 +19,6 @@ def wait_for(read, check, label):
 
 
 with tempfile.TemporaryDirectory() as root:
-    subprocess.run([sys.argv[1], root, "log-fixture"], check=True, timeout=5)
     process = subprocess.Popen([sys.argv[1], root, "connect-fixture"],
                                stdout=subprocess.PIPE, text=True)
     try:
@@ -56,6 +55,8 @@ with tempfile.TemporaryDirectory() as root:
         assert post("launcher=1") == 400
         assert post("connect") == 202
 
+        assert system()["launcher"] == 2
+        assert post("connect") == 409
         failed = wait_for(system,
                           lambda value: value["launcher"] == 5 and value["lastFailure"],
                           "launch failure")
@@ -63,8 +64,9 @@ with tempfile.TemporaryDirectory() as root:
         assert failed["lastFailure"]["code"] == 5, failed
         observed = failed["lastFailure"]["observedAtMs"]
         assert observed > 0
-        time.sleep(0.25)
-        again = system()
+        again = wait_for(system, lambda value: value["launcher"] == 6, "fresh inspection")
+        status, log = request("GET", "/api/v1/logs")
+        assert status == 200 and b"][ERROR][Session] Request failed (error 5)" in log
         assert again["lastFailure"]["observedAtMs"] == observed, again
         assert post("connect") == 202
 

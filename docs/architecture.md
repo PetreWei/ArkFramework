@@ -1,6 +1,6 @@
 # Workbench 8.9
 
-See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged loader responsibilities](loader-privileges.md) for the elevation boundary.
+See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged broker responsibilities](loader-privileges.md) for the elevation boundary.
 
 ## Build and runtime boundaries
 
@@ -12,7 +12,7 @@ The SDK callback table is ABI 2. Metadata and frame structures keep their own ve
 
 One `ArkFramework.exe` distribution runs one unprivileged workbench process, one Windows tray icon and one loopback Web client. System is the single management surface for connection status, errors, diagnostics, cancellation, plugin controls and settings. The tray only opens the workbench or System, shows the status tooltip and offline notification, and quits.
 
-Connection starts are requested from System with the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own `--loader --managed` mode. The UAC prompt is the explicit authorization. The elevated loader performs only the game-process watch and core load, runs without a console window, publishes its phase through shared memory and appends its status lines to the runtime log. `StatusBroker` remains an observation-only projection inside the unprivileged host; it has no command or elevation capability. The Web service, SQLite provider and configuration writes never elevate. See [loader-privileges.md](loader-privileges.md).
+Connection starts are requested from System with the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own headless `--broker` mode. The UAC prompt is the explicit authorization. The elevated broker performs only the game-process watch and core load, runs without a console window or error dialog, and publishes its phase through shared memory. The host writes observed state and failure transitions to the runtime log. `ConnectionBroker` owns the single request slot, availability checks and shutdown; `StatusBroker` remains an observation-only projection with failure history and no launcher callback. The Web service, SQLite provider and configuration writes never elevate. See [loader-privileges.md](loader-privileges.md).
 
 ### Plugin boundary
 

@@ -64,8 +64,12 @@ public:
     explicit StatusBroker(const std::filesystem::path& root) : root_(root) {}
 
     // Capture observations even without a browser. Never retain the game PID.
-    ConnectionSnapshot publish(LauncherState state) {
+    // `attempt` marks a new explicit launch attempt so a repeated failure code
+    // refreshes its timestamp without polling on its own advancing history.
+    ConnectionSnapshot publish(LauncherState state, DWORD error = 0, bool attempt = false) {
         const std::lock_guard lock(mutex_);
+        if (error && (attempt || observed_ != state || lastFailure_.code != error))
+            lastFailure_ = {error, nowMs()};
         observed_ = state;
         if (state == LauncherState::Connected) lastFailure_ = {};
         return readLocked();
@@ -74,14 +78,6 @@ public:
     ConnectionSnapshot snapshot() const {
         const std::lock_guard lock(mutex_);
         return readLocked();
-    }
-
-    // Record a failure observed before a session exists, such as a denied UAC
-    // prompt. Only an explicit launch attempt calls this, so polling cannot
-    // advance the timestamp. The broker still performs no action itself.
-    void recordFailure(std::uint32_t code) {
-        const std::lock_guard lock(mutex_);
-        lastFailure_ = {code, nowMs()};
     }
 };
 } // namespace ark::web

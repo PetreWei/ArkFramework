@@ -20,6 +20,10 @@ with tempfile.TemporaryDirectory() as folder:
     config = root / "workspace.ini"
     core = ("ArkFramework.dll", "ArkBootstrap.dll")
     assert subprocess.run([exe, "--desktop"], timeout=5, cwd=base).returncode == 1
+    # Headless broker modes require the host's stop event; without it they exit
+    # immediately instead of prompting or showing a dialog.
+    assert subprocess.run([exe, "--broker"], timeout=5, cwd=base).returncode == 6
+    assert subprocess.run([exe, "--loader", "--managed"], timeout=5, cwd=base).returncode == 6
     for name in core:
         (root / name).touch()
     check(exe, 0)
