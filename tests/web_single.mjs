@@ -90,7 +90,19 @@ await isolated(async(root,launch)=>{
   await updated.ok()
   assert(fresh.url.href!==api.url.href)
   watcher=await observe()
-  await fresh.stop()
+  const oldPid=(await fresh.system()).pid
+  process.env.ARK_TEST_TRAY_RESTART="1"
+  const ticket=launch(mode)
+  delete process.env.ARK_TEST_TRAY_RESTART
+  assert.equal(await ticket.line(),"ready")
+  const restarted=await client(launch(mode))
+  ticket.stdin.end()
+  await ticket.ok()
+  assert.notEqual((await restarted.system()).pid,oldPid)
+  await restarted.call("system",undefined,401,fresh.auth)
+  await sleep(350)
+  assert.equal(watcher.exitCode,null)
+  await restarted.stop()
   await watcher.ok()
 
   const crashed=launch(mode)

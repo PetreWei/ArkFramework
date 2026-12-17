@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 #include <array>
+#include <optional>
 #include <string>
 #include "../broker/scoped_handle.h"
 
@@ -47,4 +48,41 @@ inline const std::string& build_id() {
     static const auto id = image_id();
     return id;
 }
+
+// A tray restart lets one ordinary launch request a same-directory handoff,
+// even for an identical build. No command-line switch or elevation is needed.
+class RestartRequest {
+    std::optional<broker::ScopedHandle> ticket_, child_;
+public:
+    bool start(const std::wstring& scope) {
+        if (child_) return true;
+        std::wstring image(32768, L'\0');
+        const auto n = GetModuleFileNameW(nullptr, image.data(), static_cast<DWORD>(image.size()));
+        if (!n || n >= image.size()) return false;
+        image.resize(n);
+        ticket_.emplace(CreateEventW(nullptr, FALSE, TRUE, (scope + L".Restart").c_str()));
+        STARTUPINFOW startup{sizeof(startup)};
+        PROCESS_INFORMATION process{};
+        if (!ticket_->valid() || GetLastError() == ERROR_ALREADY_EXISTS ||
+            !CreateProcessW(image.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) {
+            ticket_.reset();
+            return false;
+        }
+        CloseHandle(process.hThread);
+        child_.emplace(process.hProcess);
+        return true;
+    }
+
+    bool failed() {
+        if (!child_ || WaitForSingleObject(child_->get(), 0) == WAIT_TIMEOUT) return false;
+        child_.reset();
+        ticket_.reset();
+        return true;
+    }
+
+    static bool claim(const std::wstring& scope) {
+        broker::ScopedHandle ticket(OpenEventW(SYNCHRONIZE, FALSE, (scope + L".Restart").c_str()));
+        return ticket.valid() && WaitForSingleObject(ticket.get(), 0) == WAIT_OBJECT_0;
+    }
+};
 } // namespace ark::web

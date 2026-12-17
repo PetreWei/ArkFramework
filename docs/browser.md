@@ -1,6 +1,8 @@
 # Browser workbench 8.9
 
-On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen the workbench. Right-click for **Open workbench**, **Authorize connection** and **Quit workbench**. When unavailable, the authorization action is replaced by a disabled status label. System also offers **Quit workbench**.
+On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen the workbench. Right-click for **Open workbench**, **Authorize connection**, **Restart workbench** and **Quit workbench**. When unavailable, the authorization action is replaced by a disabled status label. System also offers **Quit workbench**.
+
+**Restart workbench** opens a fresh browser session and hands off connection monitoring to the replacement process. It leaves the game running and does not request elevation. Close the old tab after the new one opens. If Windows cannot launch the replacement, the existing workbench stays open.
 
 The tray and browser tab badges follow the same connection state. The workbench requests badge changes on its authenticated event stream with `badge=1`. It receives the current badge on subscription and after transitions, including while the page is hidden. Extra tabs using fallback heartbeats receive the current badge with each heartbeat. Browsers may delay updates for suspended tabs. A grey ring means offline, a blue clock means waiting for the game, and a blue bar indicates startup or loading. A green dot means connected. An amber diamond means the running game needs attention, such as a restart. A red cross indicates missing files or a connection failure. Hover for the exact state.
 

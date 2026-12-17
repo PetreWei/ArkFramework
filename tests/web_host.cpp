@@ -247,6 +247,15 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[2]).starts_with("single-")) {
         std::string id(argv[2]);
         auto event = L"Local\\ArkFramework.Test." + std::wstring(id.begin(), id.end());
+        if (std::getenv("ARK_TEST_TRAY_RESTART")) {
+            const auto scope = event + L".Update." + ark::runtime::directory_id(argv[1]);
+            ark::broker::ScopedHandle ticket(CreateEventW(nullptr, FALSE, TRUE, (scope + L".Restart").c_str()));
+            if (!ticket.valid()) return 2;
+            std::cout << "ready" << std::endl;
+            std::string line;
+            std::getline(std::cin, line);
+            return WaitForSingleObject(ticket.get(), 0) == WAIT_TIMEOUT ? 0 : 3;
+        }
         return ark::web::serve_single(argv[1], [](const std::string& url) {
             std::cout << url << std::endl;
             return true;

@@ -140,7 +140,9 @@ auto static_json(const std::string& body) {
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
                       StatusBroker& status, HANDLE activation, Tray* tray, const Launcher& launcher = {},
-                      HANDLE handoff = nullptr, HANDLE closing = nullptr, companion::StopSignal* companionStop = nullptr) {
+                      HANDLE handoff = nullptr, HANDLE closing = nullptr, companion::StopSignal* companionStop = nullptr,
+                      const std::wstring& scope = {}) {
+    RestartRequest restart;
     auto key = secret();
     auto nonce = secret();
     std::string html(page());
@@ -390,6 +392,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 break;
             }
             if (stopping || handoffRequested()) break;
+            if (restart.failed() || (action == Tray::Restart && (!handoff || !restart.start(scope)))) {
+                MessageBoxW(nullptr, L"Restart failed. The current workbench is still running.",
+                            L"ArkFramework", MB_OK | MB_ICONWARNING);
+            }
             if (action == Tray::Connect && launcher) connections.enqueue();
             const bool start = launcher && connections.claim();
             if (launcher && (start || Clock::now() >= nextCheck)) {
@@ -472,10 +478,11 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
                 continue;
             }
             broker::ScopedHandle current(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
-            if (eligible && !current.valid() && confirmUpdate) {
+            const bool restart = eligible && RestartRequest::claim(scope);
+            if (restart || (eligible && !current.valid() && confirmUpdate)) {
                 broker::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
                 if (request.valid()) {
-                    if (!confirmUpdate()) return SetEvent(activation.get()) ? 0 : 5;
+                    if (!restart && !confirmUpdate()) return SetEvent(activation.get()) ? 0 : 5;
                     if (launcher) {
                         lifetime.emplace(companion::stop_name(root));
                         if (!lifetime->valid()) return 5;
@@ -502,7 +509,7 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         StatusBroker status(root);
         Tray tray(status);
         return serve_impl(root, open, 60, status, activation.get(), &tray, launcher,
-                          handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop);
+                          handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop, scope);
     }
 }
 } // namespace ark::web

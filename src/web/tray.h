@@ -9,7 +9,7 @@
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, Exit, OpenSystem, Connect };
+    enum Action { Idle, OpenPage, Exit, OpenSystem, Connect, Restart };
 
     static const wchar_t* connectionLabel(const ConnectionSnapshot& view) {
         if (ConnectionBroker::available(view)) return L"Authorize connection...";
@@ -147,6 +147,7 @@ private:
                     AppendMenuW(menu, MF_STRING | (available ? MF_ENABLED : MF_GRAYED), Connect,
                                 connectionLabel(view));
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                    AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_STRING, Exit, ark::ui::exitService());
                     SetForegroundWindow(hwnd);
                     const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,

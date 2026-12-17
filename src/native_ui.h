@@ -12,6 +12,7 @@ inline constexpr const wchar_t* waitGame() { return L"Waiting for game"; }
 inline constexpr const wchar_t* nextGame() { return L"Waiting for next launch"; }
 inline constexpr const wchar_t* loadingGame() { return L"Loading"; }
 inline constexpr const wchar_t* failedConnection() { return L"Connection failed"; }
+inline constexpr const wchar_t* restart() { return L"Restart workbench"; }
 inline constexpr const wchar_t* exitService() { return L"Quit workbench"; }
 inline constexpr const wchar_t* switchPrompt() { return L"Switch to the newly launched workbench?\n\nOld tabs will disconnect. The game will stay open. Saved drafts can be restored. Back up important squads first."; }
 inline constexpr const wchar_t* switchTitle() { return L"ArkFramework · Switch version"; }
