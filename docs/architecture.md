@@ -24,6 +24,12 @@ The manager validates safe DLL leaf names before consulting the host policy. The
 
 Review ABI and frame changes together with the runtime and fixture migration. The previous ABI included ImGui context and input callbacks. Existing ABI 1 plugins cannot consume the ABI 2 table. Browser features, application-specific services and release packaging can be reviewed separately.
 
+## Runtime state
+
+The host publishes a normalized `connection` object in the system response. The Web client uses its state and action flags for presentation. The host rechecks admission when a request arrives. Numeric launcher and phase fields remain available for diagnostics. Loopback routing policy lives in `http_server.h` and stream capacity and heartbeat handling live in `event_stream.h`.
+
+The client owns subscriptions in `runtimeWatch.ts`. Polls, streams and command replies share snapshot checks in `runtime.ts`. Streams can refresh the current instance and run only. A retry requires the original runtime, stage and run ID. An unconfirmed command locks further battle commands in that tab across reloads until the user acknowledges it with a connected runtime. A retry never resends a lost command automatically.
+
 ## Local transport
 
 A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. The provider rejects concurrent requests on an occupied channel with `busy`. A busy pipe may be opened again before submission. The channel reuses one lazily allocated receive buffer with a 4 MiB limit. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.

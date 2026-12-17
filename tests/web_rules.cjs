@@ -45,7 +45,7 @@ for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
 });
 // Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
-for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "startup", "draft", "training", "squads", "battle", "analysis"]) {
+for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "startup", "draft", "training", "squads", "runtime", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web/ui", name + ".ts");
   const source = fs.readFileSync(file, "utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
   vm.runInContext(ts.transpile(source, {target:ts.ScriptTarget.ES2022}), context, {filename:file});
@@ -54,12 +54,12 @@ for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "sta
 async function test() {
   const initialLocale = run("preferences.locale");
   run("preferences.locale='en'");
-  for (const [launcher, phase, native, expected] of [
-    [1,0,0,"Game closed"], [6,0,0,"Game running · Offline"],
-    [2,2,0,"Waiting for game"], [2,3,0,"Waiting for next launch"],
-    [2,4,0,"Loading"], [2,6,0,"Connection failed"], [10,0,0,"Connection failed"], [1,2,123,"Core online"],
+  for (const [state, expected] of [
+    ["closed","Game closed"], ["gameFirst","Game running · Offline"],
+    ["waiting","Waiting for game"], ["restart","Waiting for next launch"],
+    ["loading","Loading"], ["failed","Connection failed"], ["core","Core online"],
   ]) {
-    assert.equal(run(`connectionNotice({connected:false},{launcher:${launcher},phase:${phase},native:${native}})`), expected);
+    assert.equal(run(`connectionNotice({connected:false},{connection:{state:"${state}"}})`), expected);
   }
   assert.equal(run("connectionNotice({connected:true,suspended:true})"), "Minimized");
   assert.equal(run("connectionNotice({connected:true})"), "");
@@ -220,6 +220,16 @@ async function test() {
   run("live.suspended=false; acknowledge()");
   assert.ok(run("!uncertain && !sessionStorage.unconfirmed"));
   assert.equal(sent,2);
+
+  run('live={connected:true,owned:true,phase:2,instance:"new",runId:"other",tick:10}');
+  assert.ok(run("canReturn(live)"));
+  await run('sendBattle("end",true)');
+  assert.equal(sent,2,"A stale retry must never fall through to end");
+  for(const patch of ['instance:"old"','runId:"old"','tick:9']){
+    assert.equal(run(`applySnapshot({...live,${patch}},"stream")`),false);
+  }
+  assert.ok(run('applySnapshot({...live,tick:11},"stream") && live.tick===11'));
+  assert.ok(run('applySnapshot({connected:true,suspended:true,instance:"other"}) && !live.owned && !live.runId'));
 
   context.ArkUI.analysisPage = (view) => { context.analysis = view; };
   run('d = {total:11}; mode="live"; live={connected:true,damage:{battle:1,stage:"stage"}}; analysisPage()');

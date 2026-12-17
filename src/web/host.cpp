@@ -16,7 +16,8 @@
 
 #include "provider_routes.h"
 #include "offline_catalog.h"
-#include "tray.h"
+#include "event_stream.h"
+#include "http_server.h"
 #include "system.h"
 #include "connection_broker.h"
 #include "draft_routes.h"
@@ -190,51 +191,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     };
     DraftRoutes drafts(base);
     Server server;
-    server.new_task_queue = [] {
-        return new ThreadPool(5, 5, 24);
-    };
-    server.set_read_timeout(3, 0).set_write_timeout(3, 0).set_keep_alive_max_count(1);
-    server.set_payload_max_length(40 * 1024);
-    server.set_default_headers(
-        {{"X-Content-Type-Options", "nosniff"},
-         {"Referrer-Policy", "no-referrer"},
-         {"Content-Security-Policy",
-          "default-src 'none'; script-src 'nonce-" + nonce +
-              "'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; "
-              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
-    int port = server.bind_to_any_port("127.0.0.1");
-    if (port <= 0) {
-        return 2;
-    }
-    const std::string host = "127.0.0.1:" + std::to_string(port);
-    const std::string origin = "http://" + host;
-    server.set_pre_routing_handler([&](const Request& req, Response& res) {
-        using R = Server::HandlerResponse;
-        if (req.get_header_value_count("Host") != 1 || req.get_header_value("Host") != host ||
-            (req.has_header("Origin") && (req.get_header_value_count("Origin") != 1 ||
-                                          req.get_header_value("Origin") != origin)) ||
-            (req.has_header("Sec-Fetch-Site") && req.get_header_value("Sec-Fetch-Site") != "none" &&
-             req.get_header_value("Sec-Fetch-Site") != "same-origin")) {
-            res.status = 403;
-            return R::Handled;
-        }
-        if (req.path != "/" && (req.get_header_value_count("Authorization") != 1 ||
-                                req.get_header_value("Authorization") != "Bearer " + key)) {
-            res.status = 401;
-            return R::Handled;
-        }
-        if (req.method != "GET" && !(req.method == "POST" && (req.path == "/api/v1/stop" ||
-            req.path == "/api/v1/battle" || req.path == "/api/v1/system" ||
-            req.path == "/api/v1/squads" || req.path == "/api/v1/draft" ||
-            req.path.starts_with("/api/v1/plans/") || req.path.starts_with("/api/v1/runs/")))) {
-            res.status = 405;
-            return R::Handled;
-        }
-        if (req.path != "/") {
-            touch();
-        }
-        return R::Unhandled;
-    });
+    const auto origin = bindLoopback(server, key, nonce, touch);
+    if (origin.empty()) return 2;
     server.Get("/", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
         res.set_content(html, "text/html; charset=utf-8");
@@ -395,65 +353,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         std::error_code error;
         return std::filesystem::last_write_time(index, error) != stamp;
     };
-    server.Get("/api/v1/events", [&](const Request& req, Response& res) {
-        res.set_header("Cache-Control", "no-store");
-        const bool badges = req.get_param_value("badge") == "1";
-        // Leave three workers for short requests. New clients can accept a single
-        // heartbeat instead of treating limited stream capacity as a disconnect.
-        if (streams.fetch_add(1) >= 2) {
-            --streams;
-            if (req.get_param_value("fallback") == "1") {
-                std::string body = indexChanged() ? R"({"changed":true)" : R"({"changed":false)";
-                if (badges) body += std::string(R"(,"badge":")") + Tray::badge(trayState.load()).name + "\"";
-                res.set_content(body + "}", json);
-            } else {
-                res.status = 429;
-            }
-            return;
-        }
-        const bool battle = data.provider && req.get_param_value("battle") == "1";
-        res.set_chunked_content_provider(
-            "text/event-stream",
-            [&, battle, badges, previous = LauncherState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
-                if (offset) {
-                    for (int i = 0; i < (battle ? 3 : 50) && !stopping; ++i) {
-                        std::this_thread::sleep_for(100ms);
-                        if (badges && !battle && previous != trayState.load()) break;
-                        if (!sink.is_writable()) {
-                            return false;
-                        }
-                    }
-                }
-                if (stopping) {
-                    sink.done();
-                    return true;
-                }
-                auto msg = offset ? std::string(": heartbeat\n\n")
-                                  : "event: status\ndata: " + data.status + "\n\n";
-                if (offset && !changed && (!battle || ++ticks % 16 == 0) && indexChanged()) {
-                    changed = true;
-                    msg = "event: index-changed\ndata: {}\n\n";
-                }
-                const auto current = trayState.load();
-                if (badges && (!offset || previous != current)) {
-                    previous = current;
-                    msg += std::string("event: badge\ndata: ") + Tray::badge(current).name + "\n\n";
-                }
-                if (offset && battle) {
-                    try {
-                        const auto snapshot = data.provider->status();
-                        if (!snapshot.empty() && snapshot.find_first_of("\r\n")==std::string::npos)
-                            msg += "event: battle\ndata: " + snapshot + "\n\n";
-                    } catch (...) { /* The client falls back to polling on stale data. */ }
-                }
-                if (!sink.write(msg.data(), msg.size())) {
-                    return false;
-                }
-                touch();
-                return true;
-            },
-            [&](bool) { --streams; });
-    });
+    bindEventStream(server, data.status, data.provider.get(), trayState, stopping, streams, indexChanged, touch);
     server.Post("/api/v1/stop", [&](const Request& req, Response& res) {
         if (req.body.size() > 16384) { res.status = 413; return; }
         connections.close();

@@ -1,6 +1,6 @@
 #pragma once
 #include <ark/runtime_paths.h>
-#include "status_broker.h"
+#include "connection_broker.h"
 #include "../runtime_files.h"
 #include "../app/plugin_policy.h"
 #include "game_window.h"
@@ -57,6 +57,9 @@ public:
                   ",\"observedAtMs\":" + std::to_string(connection.lastFailure.observedAtMs) + "}"
                 : "null") +
             ",\"launcher\":" + std::to_string(static_cast<int>(connection.state())) +
+            ",\"connection\":{\"state\":\"" + connectionKey(s ? LauncherState::Connected : connection.state()) +
+            "\",\"canAuthorize\":" + (!s && missing.empty() && ConnectionBroker::available(connection) ? "true" : "false") +
+            ",\"canCancel\":" + (!s && connection.managedWait() ? "true" : "false") + "}" +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"missingFiles\":[" + missing + "]" +
             ",\"locale\":\"" + locale + "\"" +

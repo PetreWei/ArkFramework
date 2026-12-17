@@ -7,6 +7,23 @@ enum class LauncherState {
     Unavailable = 0, Ready = 1, Running = 2, Connected = 3, Missing = 4, Failed = 5,
     GameOpen = 6, Waiting = 7, RestartRequired = 8, Loading = 9, SessionFailed = 10
 };
+inline constexpr const char* connectionKey(LauncherState state) {
+    switch (state) {
+    case LauncherState::Unavailable: return "web";
+    case LauncherState::Ready: return "closed";
+    case LauncherState::Running: return "starting";
+    case LauncherState::Connected: return "core";
+    case LauncherState::Missing: return "missing";
+    case LauncherState::Failed: return "failed";
+    case LauncherState::GameOpen: return "gameFirst";
+    case LauncherState::Waiting: return "waiting";
+    case LauncherState::RestartRequired: return "restart";
+    case LauncherState::Loading: return "loading";
+    case LauncherState::SessionFailed: return "failed";
+    }
+    return "offline";
+}
+
 inline const char* connectionLabel(LauncherState state) {
     switch (state) {
     case LauncherState::Ready: return "Ready";

@@ -5,6 +5,7 @@ import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 
 export interface RuntimeSnapshot {
+  tick?:number
   runId?:string
   field?:{token:number;frame:number;speed:number;units:{id:string;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
   id?:string

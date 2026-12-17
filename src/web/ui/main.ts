@@ -25,6 +25,7 @@ export interface Snapshot {
 export interface Settings {
   build: string
   pid: number
+  connection: {state:"web"|"closed"|"starting"|"core"|"missing"|"failed"|"gameFirst"|"waiting"|"restart"|"loading"|"offline";canAuthorize:boolean;canCancel:boolean}
   launcher: number
   phase: number
   managed: number

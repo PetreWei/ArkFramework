@@ -131,7 +131,7 @@ function manage(index:number, action:number) {
         <p v-if="waiting && session==='waiting'">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="waiting && session==='restart'">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
         <p v-if="data && waiting && data.phase" id="waitHint">
-          <button v-if="data.managed" id="cancelWait" :disabled="pending" @click="change('cancel-wait')">
+          <button v-if="data.connection.canCancel" id="cancelWait" :disabled="pending" @click="change('cancel-wait')">
             {{ t("停止等待游戏","Stop waiting for game") }}
           </button>
           <template v-else>{{ t("此工作台无法停止外部会话。","This workbench cannot stop external sessions.") }}</template>

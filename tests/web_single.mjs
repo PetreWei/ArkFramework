@@ -27,6 +27,10 @@ await isolated(async(root,launch)=>{
   }
   async function status(phase=0,failed=0,error=0){
     const r=await api.system()
+    assert.deepEqual(r.connection,{
+      state:["closed","starting","waiting","restart","loading","core","failed"][phase],
+      canAuthorize:!phase&&!r.missingFiles.length,canCancel:phase===2||phase===3
+    })
     assert.deepEqual([r.phase,r.launchFailed,r.launchError,r.launcher,r.managed],
       [phase,failed,error,[1,2,7,8,9,3,10][phase],Number(!!phase)])
     if(failed){

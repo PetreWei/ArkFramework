@@ -20,7 +20,10 @@ async page=>{
       return route.fulfill({status:204})
     }
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),lastFailure,launcher,phase,managed,tray,missingFiles,native,launchError,launchFailed:Number(!!launchError)}})
+    const state=native?"core":["web","closed","starting","core","missing","failed","gameFirst","waiting","restart","loading","failed"][launcher]
+    const connection={state,canAuthorize:!native&&!managed&&!phase&&!missingFiles.length&&[1,5,6].includes(launcher),
+      canCancel:!native&&!!managed&&[2,3].includes(phase)}
+    await route.fulfill({response,json:{...await response.json(),connection,lastFailure,launcher,phase,managed,tray,missingFiles,native,launchError,launchFailed:Number(!!launchError)}})
   })
   await page.goto(new URL("/?view=system",page.url()).href)
   await page.locator("#system").waitFor()

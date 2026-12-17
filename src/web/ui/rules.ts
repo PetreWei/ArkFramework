@@ -131,15 +131,10 @@ export function canReturn(status:RuntimeSnapshot|null) {
   return phase === "queued" || (!!status?.owned && (phase === "starting" || phase === "active"));
 }
 
-type SessionStatus = {launcher:number; native:number; phase:number}
+type SessionStatus = Pick<import("./main").Settings,"connection">
 
-// Prefer the live core and session over the tray's cached observation.
 export function sessionState(data?:SessionStatus) {
-  if(!data)return "offline"
-  if(data.native)return "core"
-  const phases = ["offline","starting","waiting","restart","loading","core","failed"] as const
-  const tray = ["web","closed","starting","core","missing","failed","gameFirst","waiting","restart","loading","failed"] as const
-  return (data.phase ? phases[data.phase] : tray[data.launcher]) ?? "offline"
+  return data?.connection?.state ?? "offline"
 }
 
 export function authorizationHint() {
@@ -152,9 +147,8 @@ export function launchTiming(data?:SessionStatus) {
     : t("下次启动时连接","Connect on next launch")
 }
 
-export function canConnect(data:(SessionStatus & {missingFiles:string[];managed:number})|undefined, connected:boolean) {
-  return !!data && !connected && !data.native && !data.managed && !data.phase && !data.missingFiles.length &&
-    ["closed","gameFirst","failed"].includes(sessionState(data))
+export function canConnect(data:SessionStatus|undefined, connected:boolean) {
+  return !connected && !!data?.connection?.canAuthorize
 }
 
 export function companionLabel(data?:SessionStatus) {

@@ -2,15 +2,19 @@
 async page=>{
   await page.evaluate(()=>localStorage.setItem("live.keys.v1",JSON.stringify(["K","N","1","2","3","4","5","6","R","X"])))
   const calls=[]
-  let busy=true
-  const state={connected:true,instance:"fixture",ready:true,phase:0,presetFormations:true,trialOptions:true,training:[]}
+  let busy=true, controlLost=false
+  const state={connected:true,instance:"fixture",tick:100,ready:true,phase:0,presetFormations:true,trialOptions:true,training:[]}
   await page.route("**/api/v1/battle",route=>{
     const req=route.request()
     if(req.method()==="POST"){
       const body=req.postDataJSON()
+      if(body.action==="control"){
+        controlLost=true
+        return route.fulfill({json:{error:"unconfirmed"}})
+      }
       calls.push(body)
       const active=body.action==="start"
-      Object.assign(state,{runId:active?"fixture-run":"",field:active?{token:5,speed:1,frame:42,units:[]}:undefined,ready:!active,owned:active,phase:active?2:0,stage:"tr_01"})
+      Object.assign(state,{runId:active?(calls.length===1?"fixture-run":"retry-run"):"",field:active?{token:5,speed:1,frame:42,units:[]}:undefined,ready:!active,owned:active,phase:active?2:0,stage:"tr_01"})
     }else if(calls.length===2&&busy){
       busy=false
       return route.fulfill({json:{error:"busy"}})
@@ -39,6 +43,23 @@ async page=>{
   if(prompts.join()!=="End this battle?,Retry this battle?")throw Error(JSON.stringify(prompts))
   await page.waitForTimeout(1400)
   if(busy||calls.length!==3||calls[1].action!=="end"||calls[1].runId!=="fixture-run"||JSON.stringify(calls[0])!==JSON.stringify(calls[2])||calls[2].trialOptions.initialCost!==42)throw Error(JSON.stringify(calls))
+  await el("#retry:enabled").waitFor()
+  const poll=()=>page.waitForResponse(r=>r.url().endsWith("/api/v1/battle")&&r.request().method()==="GET")
+  for(const [tick,frame] of [[99,50],[101,41]]){
+    Object.assign(state,{tick,field:{...state.field,frame}})
+    await poll()
+    await poll()
+    if(await el(".liveField output").textContent()!=="Frame 42")throw Error("Stale snapshot replaced the current frame")
+  }
+  state.field.frame=43
+  state.runId="another-tab"
+  await page.waitForFunction(()=>!document.querySelector("#retry:enabled"))
+  state.runId="retry-run"
+  await el("#retry:enabled").waitFor()
+  await el(".liveField button").first().click()
+  await el(".draft-warning button").waitFor()
+  if(!controlLost || !await page.evaluate(()=>sessionStorage.unconfirmed==="1"))throw Error("Lost control was not locked")
+  await el(".draft-warning button").click()
   await el("#retry").click()
   await page.waitForTimeout(1400)
   if(calls.length!==4)throw Error("Retry crossed runtime instances")

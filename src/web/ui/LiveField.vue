@@ -2,12 +2,11 @@
 import LiveKeys from "./LiveKeys.vue"
 import {computed,shallowRef,watch} from "vue"
 import {catalog,session} from "./stores"
-import {json,postBattle} from "./api"
+import {control} from "./runtime"
 import {image} from "./images"
 import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {tiles,coordName,type Intel} from "./intel"
-import {flash} from "./pages"
 import {t} from "./i18n"
 
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
@@ -48,30 +47,6 @@ const range=computed(()=>new Set(selectedUnit.value?.range?.map(([x,y])=>coordNa
 watch(()=>field.value?.token,()=>{selected.value=""})
 const toggle=(id:string)=>selected.value=selected.value===id?"":id
 const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boolean}}){image(el,value.id,value.enemy)}}
-async function control(command:string){
-  const instance=session.live?.instance,token=field.value?.token
-  if(!instance||!token||session.sending||session.uncertain||session.live?.suspended)return
-  session.requestGeneration++
-  session.sending=true
-  try{
-    const reply=await postBattle({action:"control",instance,token,command})
-    if(reply.error||!reply.connected||reply.instance!==instance)throw Error()
-    session.live=reply
-    // A step acknowledges before the next simulation tick. Poll only the result.
-    if(command==="step"&&reply.field){
-      const before=reply.field.frame
-      for(let i=0;i<5;i++){
-        await new Promise(resolve=>setTimeout(resolve,190))
-        const state=await json("battle").catch(()=>null)
-        if(state?.error==="busy")continue
-        if(state?.instance!==instance||state.field?.token!==token)break
-        session.live=state
-        if(state.field.frame!==before&&state.field.speed===0)break
-      }
-    }
-  }catch{flash(t("请求未执行","Request rejected"))}
-  finally{session.sending=false}
-}
 </script>
 <template>
   <section v-if="field" class="liveField">

@@ -2,17 +2,18 @@ import {capability} from "./stages"
 import {catalog, preferences, session, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
-import {json, postBattle} from "./api"
+import {json} from "./api"
+import {applySnapshot,command,unconfirmed} from "./runtime"
 import {t} from "./i18n"
 import {captureRun,storeRun} from "./runContext"
 import {snapshot} from "./training"
 import {analysisPage} from "./analysis"
 import {canReturn, launchBlock, runtimePhase} from "./rules"
 
-type Start=Extract<Parameters<typeof postBattle>[0],{action:"start"}>
-let last:{payload:Start;context:ReturnType<typeof captureRun>}|undefined
+type Start=Extract<Parameters<typeof command>[0],{action:"start"}>
+let last:{runId:string;payload:Start;context:ReturnType<typeof captureRun>}|undefined
 function mayRetry(){
-  return !!last && last.payload.instance===session.live?.instance && last.payload.stage===session.live?.stage
+  return !!last && last.runId===session.live?.runId && last.payload.instance===session.live?.instance && last.payload.stage===session.live?.stage
 }
 export function battleBar() {
   if (preferences.mode === "system") return;
@@ -51,10 +52,10 @@ export async function pollBattle(initial = false) {
     const result = await json("battle");
     if (generation !== session.requestGeneration || result.error === "busy") return;
     const reconnect = !initial && !result.suspended && result.connected && (!session.live?.connected || session.live.instance !== result.instance);
-    session.live = result.suspended ? { ...session.live, ...result, ready: false } : result;
+    if(!applySnapshot(result,"poll",generation))return
     if (reconnect) flash(t("插件已重连，保留当前编队", "Reconnected · Web squad kept"));
   } catch {
-    if (generation === session.requestGeneration) session.live = null;
+    applySnapshot(null,"poll",generation)
   } finally {
     session.reading = false;
   }
@@ -79,7 +80,8 @@ export async function sendBattle(action:"start"|"end",retry=false) {
     if (!canReturn(session.live)) return;
   } else if (launchBlock()) return;
   if (!session.live.instance) return;
-  const previous=retry&&action==="end"&&mayRetry()?last:undefined
+  if(retry && (action!=="end" || !mayRetry()))return
+  const previous=retry?last:undefined
   if(retry&&!previous)return
   const context=action==="start"?captureRun():undefined
   const payload = action==="end" ? { action, instance: session.live.instance, runId:session.live.runId ?? "" }
@@ -94,39 +96,31 @@ export async function sendBattle(action:"start"|"end",retry=false) {
   session.requestGeneration++;
   session.sending = true;
   try {
-    // Reloading mid-request loses the response, so mark the tab before sending.
-    sessionStorage.unconfirmed = "1";
-    let reply = await postBattle(payload);
+    let reply = await command(payload);
     if(previous&&reply.connected&&!reply.error&&!reply.suspended){
-      sessionStorage.removeItem("unconfirmed")
       const until=Date.now()+30000
       while(Date.now()<until){
         await new Promise(resolve=>setTimeout(resolve,350))
-        try{reply=await json("battle")}catch{session.live=null;break}
+        try{reply=await json("battle")}catch{applySnapshot(null);break}
         // Concurrent tabs may hold the status lock during scene transitions.
         if(reply.error==="busy")continue
         if(!reply.connected||reply.error||reply.suspended||reply.instance!==previous.payload.instance||reply.notice==="launch-failed")break
-        session.live=reply
+        if(!applySnapshot(reply))continue
+        if(reply.runId && reply.runId!==previous.runId)break
         if(reply.ready&&!reply.owned&&!reply.queued&&reply.phase===0){
-          sessionStorage.unconfirmed="1"
           action="start"
-          reply=await postBattle(previous.payload)
+          reply=await command(previous.payload)
           break
         }
       }
       if(action==="end"){flash(t("请求未执行","Request rejected"));return}
     }
-    if (reply.error === "unconfirmed" || (!reply.connected && !reply.error && !reply.suspended)) throw Error();
-    sessionStorage.removeItem("unconfirmed");
-    if (reply.suspended) {
-      session.live = { ...session.live, connected:reply.connected, suspended: true, ready: false };
-      return;
-    }
-    if (reply.connected) session.live = reply;
-    else if (reply.error) session.live = null;
+    applySnapshot(reply.connected || reply.suspended ? reply : null,"command")
+    if(reply.suspended)return
     if (reply.connected && !reply.error && action === "start") {
-      if(payload.action==="start")last={payload,context:context??""}
       const run=previous?.context??context
+      const start=previous?.payload ?? (payload.action==="start" ? payload : undefined)
+      last=reply.runId && start && run ? {runId:reply.runId,payload:start,context:run} : undefined
       if(run&&reply.id)void storeRun(reply.id,run).catch(()=>flash(t("未保存布阵记录","Plan snapshot unavailable")))
       preferences.mode = "live";
     }
@@ -138,9 +132,7 @@ export async function sendBattle(action:"start"|"end",retry=false) {
       );
     } else flash(action === "start" ? t("启动请求已接收", "Launch queued") : t("正在返回", "Returning"));
   } catch {
-    session.uncertain = true;
-    session.live = null;
-    flash(t("未确认执行结果，请检查系统页", "No confirmation. Check System."));
+    unconfirmed()
   } finally {
     session.sending = false;
   }

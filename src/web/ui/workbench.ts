@@ -8,13 +8,13 @@ import {parseIndex} from "./contract"
 import {latestOperation} from "./stages"
 import {restoreEditor} from "./startup"
 import {connectSquad,flushSquad} from "./squads"
-import {battleBar, pollBattle, pollDelay, acknowledge} from "./battle"
+import {battleBar, pollBattle, acknowledge} from "./battle"
 import {analysisPage} from "./analysis"
 import {stage} from "./stage"
 import {load} from "./selection"
 import {draftWriter, pendingDraft, readDraft} from "./draft"
-import {visiblePoll} from "./polling"
-import {ref, watch, watchEffect} from "vue"
+import {checkConnection,watchRuntime} from "./runtimeWatch"
+import {watch, watchEffect} from "vue"
 
 document.title = "ArkFramework · Web " + location.port + " · " + document.title.split(" · ").pop();
 export function shellSnapshot() {
@@ -22,9 +22,6 @@ export function shellSnapshot() {
     suspended: !!session.live?.suspended, connected: !!session.live?.connected, owned: !!(session.live?.owned || session.live?.queued),
     ready: !!session.live?.ready, scene: session.live?.scene || "", instance: session.live?.instance || "",
     meter: !!session.live?.damage?.available };
-}
-async function checkConnection() {
-  if(session.info?.details && session.connection==="online")await pollBattle()
 }
 ArkUI.mount({
   checkConnection,
@@ -60,15 +57,6 @@ watch(() => [session.ready, preferences.mode, preferences.locale, catalog.curren
 })
 watch(() => [session.ready, preferences.mode, preferences.locale, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)
 
-function setBadge(name:string) {
-  const link=document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-  if(!link || link.dataset.current===name || !Object.hasOwn(link.dataset,name))return
-  const icon=link.dataset[name]
-  if(!icon?.startsWith("data:image/svg+xml;base64,"))return
-  link.href=icon
-  link.dataset.current=name
-}
-
 export async function start() {
   try {
     const prefs = await json("system");
@@ -100,37 +88,7 @@ export async function start() {
       ?? catalog.stages[0];
     if (first) load(first, true);
     connectSquad();
-    const visible=ref(!document.hidden)
-    const visibility=()=>{visible.value=!document.hidden}
-    document.addEventListener("visibilitychange",visibility)
-    const focus=()=>{if(!session.live?.connected || session.live.suspended)void checkConnection()}
-    window.addEventListener("focus",focus)
-    const streaming=()=>!!(visible.value && preferences.mode==="live" && session.live?.owned &&
-      !session.sending && !session.live.suspended && !session.live.queued && session.live.instance)
-    let received=0
-    const stopPoll = session.info.details ? visiblePoll(async()=>{
-      if (!streaming() || Date.now()-received>1200) await pollBattle()
-    }, pollDelay) : undefined;
-    try {
-      await ArkUI.watchService(connection => {
-        session.connection=connection
-        if(connection==="off" || connection==="expired")setBadge("offline")
-      }, {
-        badge:setBadge,
-        enabled:streaming,
-        subscribe:restart=>watch(streaming,()=>{received=0;restart()},{flush:"sync"}),
-        receive:result=>{
-          if(!streaming() || session.reading || !result?.connected || result.error ||
-             result.instance!==session.live?.instance) return
-          received=Date.now()
-          session.live=result
-        }
-      });
-    } finally {
-      window.removeEventListener("focus",focus)
-      document.removeEventListener("visibilitychange",visibility)
-      stopPoll?.();
-    }
+    await watchRuntime()
     return;
   } catch (error) {
     if (expired(error)) {
