@@ -149,9 +149,12 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     Data data(base);
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
-    auto inspect = [&] { return launcher ? launcher(CompanionAction::Inspect) : LauncherState::Unavailable; };
-    std::atomic<LauncherState> launcherState{inspect()};
-    if (tray) tray->showState(launcherState.load());
+    std::atomic<LauncherState> launcherState{LauncherState::Unavailable};
+    auto publish = [&](Observation current) {
+        launcherState = current.state;
+        if (tray) tray->showState(current);
+    };
+    if (launcher) publish(launcher(CompanionAction::Inspect));
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false}, quitRequested{false};
@@ -436,11 +439,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             }
             if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
                 if (action == Tray::StartNative && (!companionStop || !companionStop->prepare()))
-                    launcherState = LauncherState::Failed;
+                    publish(LauncherState::Failed);
                 else
-                    launcherState = launcher(action == Tray::StartNative ? CompanionAction::Enable :
-                        CompanionAction::Inspect);
-                if (tray) tray->showState(launcherState.load());
+                    publish(launcher(action == Tray::StartNative ? CompanionAction::Enable :
+                        CompanionAction::Inspect));
                 nextCheck = Clock::now() + 1s;
             }
             if (action == Tray::Exit || action == Tray::Restart) {
@@ -448,7 +450,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 code = action == Tray::Restart ? -1 : 0;
                 break;
             }
-            if (action == Tray::OpenPage ||
+            if (action == Tray::OpenSystem) {
+                touch();
+                open(origin + "/?view=system#" + key);
+                lastOpen = Clock::now();
+            } else if (action == Tray::OpenPage ||
                 (activation && WaitForSingleObject(activation, 0) == WAIT_OBJECT_0)) {
                 touch();
                 if (Clock::now() - lastOpen >= 1500ms) {

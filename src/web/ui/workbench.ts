@@ -3,7 +3,7 @@ import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {t,languages} from "./i18n"
 import {localize} from "./localize"
-import {api, json, changeSystem, expired, monitor} from "./api"
+import {api, json, changeSystem, expired, monitor, openSystem} from "./api"
 import {parseIndex} from "./contract"
 import {latestOperation} from "./stages"
 import {restoreEditor} from "./startup"
@@ -82,6 +82,7 @@ export async function start() {
       await pollBattle(true);
       if(monitor) preferences.mode="live"
     }
+    if(openSystem)preferences.mode="system"
     session.ready = true;
     session.connection = "online";
     const first = catalog.stages.find(s => s.id === sessionStorage.stage)

@@ -25,6 +25,7 @@ def stop(url):
 
 with tempfile.TemporaryDirectory() as root:
     subprocess.run([sys.argv[1], root, "window-fixture"], check=True, timeout=5)
+    subprocess.run([sys.argv[1], root, "reminder-fixture"], check=True, timeout=5)
     subprocess.run([sys.argv[1], root, "cancel-fixture"], check=True, timeout=5)
     cmd = [sys.argv[1], root, "single-" + uuid.uuid4().hex]
     children = []

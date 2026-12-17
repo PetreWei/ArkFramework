@@ -9,7 +9,7 @@
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit };
+    enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit, OpenSystem };
 
     explicit Tray(const Launcher& launcher, const std::filesystem::path& root)
         : launcher_(launcher), root_(root) {
@@ -50,8 +50,17 @@ public:
     }
     bool installed() const { return installed_; }
 
-    void showState(LauncherState state) {
+    void showState(Observation current) {
         if (!icon_.hWnd) return;
+        const auto state = current.state;
+        if (installed_ && reminder_.observe(current)) {
+            auto notice = icon_;
+            notice.uFlags = NIF_INFO | NIF_REALTIME;
+            notice.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+            wcscpy_s(notice.szInfoTitle, L"ArkFramework · Game offline");
+            wcscpy_s(notice.szInfo, L"Arknights is running without a connection. Click to review connection details in System.");
+            Shell_NotifyIconW(NIM_MODIFY, &notice);
+        }
         std::wstring tip = L"ArkFramework";
         if (state != LauncherState::Unavailable) tip.append(L" · ").append(label(state));
         if (tip == icon_.szTip) return;
@@ -78,6 +87,7 @@ private:
     const Launcher& launcher_;
     std::filesystem::path root_;
     NOTIFYICONDATAW icon_{};
+    ConnectionReminder reminder_;
     Action action_ = Idle;
     bool installed_ = false;
     ULONGLONG retry_ = 0;
@@ -96,14 +106,16 @@ private:
             if (message == tray->restore_ && message) tray->install();
             if (message == WM_ENDSESSION && w) tray->action_ = Exit;
             if (message == WM_APP + 1) {
+                if (l == NIN_BALLOONUSERCLICK) tray->action_ = OpenSystem;
                 if (l == WM_LBUTTONUP || l == NIN_KEYSELECT) tray->action_ = OpenPage;
                 if (l == WM_RBUTTONUP) {
                     POINT pos{};
                     GetCursorPos(&pos);
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
+                    AppendMenuW(menu, MF_STRING, OpenSystem, L"Connection details");
                     if (tray->launcher_) {
-                        const auto state = tray->launcher_(CompanionAction::Inspect);
+                        const auto state = tray->launcher_(CompanionAction::Inspect).state;
                         if (state != LauncherState::Unavailable)
                             AppendMenuW(menu, MF_STRING | MF_GRAYED, Idle, label(state));
                         if (state == LauncherState::Ready || state == LauncherState::GameOpen ||

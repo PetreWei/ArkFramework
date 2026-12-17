@@ -25,7 +25,7 @@ namespace fs = std::filesystem;
 
 struct Session {
     bool diagnostic_loader = false;
-    bool game = false;
+    DWORD gamePid = 0;
 };
 
 Session current_session() {
@@ -54,7 +54,7 @@ Session current_session() {
             session.diagnostic_loader = true;
             continue;
         }
-        session.game = true;
+        if (!session.gamePid || entry.th32ProcessID < session.gamePid) session.gamePid = entry.th32ProcessID;
     } while (Process32NextW(processes.get(), &entry));
     return session;
 }
@@ -85,7 +85,9 @@ bool open_browser(const std::string& url) {
     const auto start = url.find_last_of(':') + 1;
     const auto port = url.substr(start, url.find('/', start) - start);
     const std::wstring marker = L"ArkFramework · Web " + std::wstring(port.begin(), port.end()) + L" · ";
-    for (HWND w = GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
+    // An explicit diagnostics link must not replace an editor with unsaved changes.
+    const bool diagnostics = url.find("/?view=system#") != std::string::npos;
+    for (HWND w = diagnostics ? nullptr : GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
         wchar_t title[256]{};
         if (!IsWindowVisible(w) || !GetWindowTextW(w, title, 256) ||
             !std::wstring_view(title).starts_with(marker)) continue;
@@ -102,7 +104,7 @@ constexpr wchar_t managedArgs[] = L"--loader --managed";
 // Reuse the native loader entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
-    return [root, retryAt = ULONGLONG{}, failed = false](ark::web::CompanionAction action) mutable {
+    return [root, retryAt = ULONGLONG{}, failed = false](ark::web::CompanionAction action) mutable -> ark::web::Observation {
         try {
             ark::runtime::Channel channel(root, false);
             if (channel.fresh()) return State::Connected;
@@ -123,7 +125,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             if (session.diagnostic_loader) return State::Running;
             if (action == ark::web::CompanionAction::Inspect) {
                 if (failed) return State::Failed;
-                return session.game ? State::GameOpen : State::Ready;
+                return {session.gamePid ? State::GameOpen : State::Ready, session.gamePid};
             }
             if (running_framework_pid()) {
                 notice(ark::ui::alreadyLoaded(), 0);
@@ -154,7 +156,7 @@ int run(bool check, bool managed) {
     ScopedHandle stop(managed && !stopName.empty() ? OpenEventW(SYNCHRONIZE, FALSE, stopName.c_str()) : nullptr);
     if (managed && (!stop.valid() || ark::companion::stopped(stop.get()))) return 6;
     const auto session = current_session();
-    if (session.game && running_framework_pid()) {
+    if (session.gamePid && running_framework_pid()) {
         return notice(ark::ui::coreRunning(), 0);
     }
     if (session.diagnostic_loader) {

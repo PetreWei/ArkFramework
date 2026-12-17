@@ -8,6 +8,19 @@
 #include "../src/loader/scoped_handle.h"
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[2]) == "reminder-fixture") {
+        using State = ark::web::LauncherState;
+        ark::web::ConnectionReminder reminder;
+        if (reminder.observe(State::GameOpen) || reminder.observe(State::Ready)) return 1;
+        if (!reminder.observe({State::GameOpen, 42})) return 2;
+        for (auto state : {State::GameOpen, State::Waiting, State::Running, State::Connected,
+                           State::Failed, State::RestartRequired, State::Missing, State::GameOpen}) {
+            if (reminder.observe({state, 42})) return 3;
+        }
+        if (!reminder.observe({State::GameOpen, 43})) return 4;
+        if (reminder.observe(State::Ready) || !reminder.observe({State::GameOpen, 43})) return 5;
+        return 0;
+    }
     if (argc < 2 || argc > 3) {
         return 1;
     }

@@ -9,6 +9,7 @@ type Edit = {action:"control";instance:string;token:number;command:string}
 type SlotEdit = {slot:number; expected:Squad|null; squad:Squad|null}
 export const apiBase = "/api/v" + apiVersion + "/"
 const token = location.hash.slice(1) || sessionStorage.session;
+export const openSystem=location.search==="?view=system"
 export const monitor=location.search==="?monitor=1"
 history.replaceState(null, "", monitor?"/?monitor=1":"/");
 if (token) sessionStorage.session = token;
