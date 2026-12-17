@@ -131,23 +131,29 @@ export function canReturn(status:RuntimeSnapshot|null) {
   return phase === "queued" || (!!status?.owned && (phase === "starting" || phase === "active"));
 }
 
-export function companionLabel(data?:{launcher:number; native:number; phase:number}) {
-  if(!data)return t("未连接","Offline")
-  if(data.native)return t("核心已连接","Core online")
-  // LauncherState values are also used by older hosts. Prefer live session phases.
-  const phase = [0,2,7,8,9,3,5][data.phase]
-  switch(phase || data.launcher) {
-    case 0: return t("仅 Web","Web only")
-    case 1: return t("游戏未启动","Game closed")
-    case 2: return t("连接中","Connecting")
-    case 3: return t("核心已连接","Core online")
-    case 4: return t("缺少运行文件","Missing files")
-    case 10:
-    case 5: return t("游戏连接失败","Connection failed")
-    case 6: return t("游戏运行中，未连接","Game running · Offline")
-    case 7: return t("等待游戏启动","Waiting for game")
-    case 8: return t("等待游戏重新启动","Waiting for next launch")
-    case 9: return t("正在加载","Loading")
+type SessionStatus = {launcher:number; native:number; phase:number}
+
+// Prefer the live core and session over the tray's cached observation.
+export function sessionState(data?:SessionStatus) {
+  if(!data)return "offline"
+  if(data.native)return "core"
+  const phases = ["offline","starting","waiting","restart","loading","core","failed"] as const
+  const tray = ["web","closed","starting","core","missing","failed","gameFirst","waiting","restart","loading","failed"] as const
+  return (data.phase ? phases[data.phase] : tray[data.launcher]) ?? "offline"
+}
+
+export function companionLabel(data?:SessionStatus) {
+  switch(sessionState(data)) {
+    case "web": return t("仅 Web","Web only")
+    case "closed": return t("游戏未启动","Game closed")
+    case "starting": return t("连接中","Connecting")
+    case "core": return t("核心已连接","Core online")
+    case "missing": return t("缺少运行文件","Missing files")
+    case "failed": return t("游戏连接失败","Connection failed")
+    case "gameFirst": return t("游戏运行中，未连接","Game running · Offline")
+    case "waiting": return t("等待游戏启动","Waiting for game")
+    case "restart": return t("等待游戏重新启动","Waiting for next launch")
+    case "loading": return t("正在加载","Loading")
     default: return t("未连接","Offline")
   }
 }

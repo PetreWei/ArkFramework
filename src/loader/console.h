@@ -9,7 +9,7 @@ void write_console(const std::wstring& text);
 
 std::wstring utf8_to_wide(const std::string& text);
 
-// Prints one `[HH:MM:SS] message` line; `format` follows swprintf conventions.
+// Prints one timestamped line with the process ID; `format` follows swprintf conventions.
 void print_status(const wchar_t* format, ...);
 
 // Prompts and waits for a key press; returns immediately without an attached console.

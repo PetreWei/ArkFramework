@@ -31,21 +31,21 @@ inline constexpr const wchar_t* switchTitle() { return L"ArkFramework · Switch 
 inline constexpr const wchar_t* exiting() { return L"The previous workbench is still closing. Try again shortly."; }
 inline constexpr const wchar_t* openFailed() { return L"Could not start the local service or default browser."; }
 inline constexpr const wchar_t* directoryError() { return L"Could not read the runtime directory or desktop session. Check files and permissions."; }
-inline constexpr const wchar_t* attached() { return L"Connected to running framework (PID %lu)."; }
-inline constexpr const wchar_t* newLogs() { return L"Watching new logs at %ls. Use the launcher from the original directory."; }
-inline constexpr const wchar_t* sessionEnded() { return L"Session ended. Reopen the launcher for the next session."; }
-inline constexpr const wchar_t* missingFile() { return L"Missing %ls. Keep the launcher directory intact."; }
-inline constexpr const wchar_t* notReady() { return L"Framework unavailable. Leave this window open and restart the game for initial setup."; }
-inline constexpr const wchar_t* waitError() { return L"Could not wait for game. %ls (Windows error %lu)."; }
-inline constexpr const wchar_t* found() { return L"Game detected (PID %lu). Loading…"; }
-inline constexpr const wchar_t* loadFailed() { return L"Load failed. %ls (Windows error %lu). No retry for this process."; }
-inline constexpr const wchar_t* loaded() { return L"Loaded. Check System in the workbench."; }
-inline constexpr const wchar_t* gameExit() { return L"Game closed."; }
+inline constexpr const wchar_t* attached() { return L"[INFO][Session] Connected to running framework (PID %lu)."; }
+inline constexpr const wchar_t* newLogs() { return L"[DEBUG][Session] Following %ls"; }
+inline constexpr const wchar_t* sessionEnded() { return L"[INFO][Session] Session ended. Reopen the launcher for the next session."; }
+inline constexpr const wchar_t* missingFile() { return L"[ERROR][Session] Missing %ls. Keep the launcher directory intact."; }
+inline constexpr const wchar_t* notReady() { return L"[WARN][Session] Framework unavailable. Leave this window open and restart the game for initial setup."; }
+inline constexpr const wchar_t* waitError() { return L"[ERROR][Session] Could not wait for game. %ls (Windows error %lu)."; }
+inline constexpr const wchar_t* found() { return L"[INFO][Session] Game detected (PID %lu). Loading…"; }
+inline constexpr const wchar_t* loadFailed() { return L"[ERROR][Session] Connection failed. %ls (Windows error %lu). No retry for this process."; }
+inline constexpr const wchar_t* loaded() { return L"[INFO][Session] Loaded. Check System in the workbench."; }
+inline constexpr const wchar_t* gameExit() { return L"[INFO][Session] Game closed."; }
 inline constexpr const wchar_t* title() { return L"ArkFramework Launcher"; }
-inline constexpr const wchar_t* elevating() { return L"The game runs as administrator. Requesting matching permissions…"; }
-inline constexpr const wchar_t* denied() { return L"Administrator access unavailable (Windows error %lu)."; }
-inline constexpr const wchar_t* directory() { return L"ArkFramework directory · %ls"; }
-inline constexpr const wchar_t* storage() { return L"Plugins, logs, caches and exports stay here, outside the game directory."; }
-inline constexpr const wchar_t* close() { return L"Press any key to close."; }
-inline constexpr const wchar_t* waiting() { return L"Waiting for Arknights. Start the game normally or close this window to exit."; }
+inline constexpr const wchar_t* elevating() { return L"[INFO][Session] Waiting for Windows permission."; }
+inline constexpr const wchar_t* denied() { return L"[ERROR][Session] Administrator access unavailable (Windows error %lu)."; }
+inline constexpr const wchar_t* directory() { return L"[DEBUG][Session] ArkFramework directory · %ls"; }
+inline constexpr const wchar_t* storage() { return L"[DEBUG][Session] Plugins, logs, caches and exports stay here, outside the game directory."; }
+inline constexpr const wchar_t* close() { return L"[INFO][Session] Press any key to close."; }
+inline constexpr const wchar_t* waiting() { return L"[INFO][Session] Waiting for Arknights. Close this window to stop waiting."; }
 } // namespace ark::ui

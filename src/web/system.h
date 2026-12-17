@@ -103,11 +103,21 @@ public:
         if (end <= 0) return {};
         constexpr std::streamoff max = 96 * 1024;
         const auto start = end > max ? end - max : 0;
-        input.seekg(start);
+        bool partial = false;
+        if (start) {
+            input.seekg(start - 1);
+            partial = input.get() != '\n';
+        } else {
+            input.seekg(0);
+        }
         std::string tail(static_cast<size_t>(end - start), '\0');
         input.read(tail.data(), tail.size());
         tail.resize(static_cast<size_t>(input.gcount()));
-        if (start) tail.erase(0, tail.find('\n') + 1);
+        if (partial) {
+            const auto newline = tail.find('\n');
+            if (newline == std::string::npos) return {};
+            tail.erase(0, newline + 1);
+        }
         return tail;
     }
 };

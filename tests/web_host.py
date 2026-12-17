@@ -61,6 +61,16 @@ def run(exe, root, real, offline=False):
         request(system, 401, {})
         request("/api/v1/logs", 401, {})
         assert len(request("/api/v1/logs")[0]) <= 96 * 1024
+        if not real:
+            log = root / "logs" / "ArkFramework.log"
+            log.parent.mkdir(exist_ok=True)
+            boundary = b"x" * (96 * 1024 - 1) + b"\n"
+            log.write_bytes(b"older\n" + boundary)
+            assert request("/api/v1/logs")[0] == boundary
+            log.write_bytes(b"older" + boundary + b"next\n")
+            assert request("/api/v1/logs")[0] == b"next\n"
+            log.write_bytes(b"x" * (96 * 1024 + 1))
+            assert request("/api/v1/logs")[0] == b""
         settings = read("system")
         assert settings["pid"] == proc.pid
         assert [(p["id"], p["name"]) for p in settings["plugins"]] == [(1, "local_battle.dll"), (2, "damage_meter.dll")]

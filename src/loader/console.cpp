@@ -44,14 +44,18 @@ std::wstring utf8_to_wide(const std::string& text) {
 void print_status(const wchar_t* format, ...) {
     SYSTEMTIME now{};
     GetLocalTime(&now);
-    wchar_t line[kStatusLineChars];
-    const int prefix =
-        swprintf(line, kStatusLineChars, L"[%02u:%02u:%02u] ", now.wHour, now.wMinute, now.wSecond);
+    wchar_t line[kStatusLineChars]{};
+    const int prefix = swprintf(line, kStatusLineChars,
+        L"[%04u-%02u-%02u %02u:%02u:%02u.%03u][PID %lu]",
+        unsigned{now.wYear}, unsigned{now.wMonth}, unsigned{now.wDay}, unsigned{now.wHour},
+        unsigned{now.wMinute}, unsigned{now.wSecond}, unsigned{now.wMilliseconds}, GetCurrentProcessId());
+    if (prefix < 0) return;
     va_list args;
     va_start(args, format);
-    vswprintf(line + prefix, kStatusLineChars - prefix, format, args);
+    const int length = _vsnwprintf_s(line + prefix, kStatusLineChars - prefix, _TRUNCATE, format, args);
     va_end(args);
-    write_console(std::wstring(line) + L"\r\n");
+    if (length < 0) write_console(std::wstring(line) + L" [truncated]\r\n");
+    else write_console(std::wstring(line) + L"\r\n");
 }
 
 void wait_for_key_press() {

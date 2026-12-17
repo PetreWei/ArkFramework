@@ -75,8 +75,21 @@ async page=>{
   if(!await page.locator("#gameFirstHint").isVisible())throw Error("Log failure cleared connection status")
   await page.unroute("**/api/v1/logs",failLogs)
   await page.locator(".syslog .launch-error").waitFor({state:"detached"})
+  const logSample=[
+    "Unstructured message",
+    "[2026-12-17 01:02:03.004][PID 42][1] Body contains ][3] text",
+    "[2026-12-17 01:02:03.005][PID 123][ERROR][Session] Failed",
+    "  detail line",
+    "[2026-12-17 01:02:03.006][PID 42][3] Other failure"
+  ]
+  await page.route("**/api/v1/logs",route=>route.fulfill({body:logSample.join("\r\n")}))
+  const logs=page.locator(".syslog")
+  await logs.getByText("Unstructured message").waitFor()
+  await logs.locator("select").selectOption("3")
+  if(await logs.locator(".entry").count()!==2)throw Error("Incorrect log severity")
   launchError=3221225477
   await page.locator(".sysgrid .launch-error[role=alert]").filter({hasText:"access violation"}).waitFor()
+  await page.locator(".launch-error code").filter({hasText:"0xC0000005"}).waitFor()
   launchError=0
   await page.locator(".sysgrid .launch-error[role=alert]").waitFor({state:"detached"})
   const before=reads
@@ -85,6 +98,13 @@ async page=>{
   if(reads<=before || writes)throw Error("Manual check must read status only")
   native=123
   await page.locator("#pluginHint").waitFor()
+  await logs.locator("#logPid").click()
+  await logs.locator(".entry").filter({hasText:"detail line"}).waitFor()
+  if(await logs.locator(".entry").count()!==1)throw Error("PID filter")
+  const exported=page.waitForEvent("download")
+  await logs.getByRole("button",{name:/Export/}).click()
+  const file=await (await exported).path()
+  if(fs.readFileSync(file,"utf8")!=="\ufeff"+logSample.slice(2,4).join("\r\n"))throw Error("Unexpected log export")
   await guide.waitFor({state:"detached"})
   native=0
   await page.locator("#system dd").filter({hasText:"Game running · Offline"}).waitFor()

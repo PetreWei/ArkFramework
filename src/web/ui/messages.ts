@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "显示更多":["顯示更多","さらに表示","더 보기"],
   "请查看下方运行日志":["請查看下方執行日誌", "下の実行ログを確認してください", "아래 실행 로그를 확인하세요"],
   "进程因访问冲突退出":["處理程序因存取違規而結束", "アクセス違反でプロセスが終了しました", "접근 위반으로 프로세스가 종료되었습니다"],
   "等待响应超时":["等待回應逾時", "応答がタイムアウトしました", "응답 시간이 초과되었습니다"],

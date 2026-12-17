@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, toRef } from "vue"
-import {visiblePoll} from "./polling"
+import { computed, ref, toRef } from "vue"
+import RuntimeLog from "./RuntimeLog.vue"
 import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
 
@@ -8,13 +8,17 @@ const props=defineProps<{state:Snapshot;api:Bridge;data?:Settings;failed:boolean
 const {state,api,refresh}=props
 const data=toRef(props,"data")
 import {t} from "./i18n"
-import {companionLabel} from "./rules"
+import {companionLabel, sessionState} from "./rules"
 const version = document.title.split(" · ").pop()
-const logFailed=ref(false)
-const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
+const session=computed(()=>sessionState(data.value))
+const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
+const showGuide=computed(()=>!state.connected && !data.value?.phase &&
+  ["closed","gameFirst","missing","failed"].includes(session.value))
+const errorCode=computed(()=>{
+  const code=(data.value?.launchError ?? 0) >>> 0
+  return code ? code+" (0x"+code.toString(16).toUpperCase().padStart(8,"0")+")" : ""
+})
 const pending = ref(false), feedback = ref("")
-let stopPoll:(()=>void)|undefined
-let reading = false
 const checking=ref(false)
 async function check(){
   if(checking.value)return
@@ -22,19 +26,6 @@ async function check(){
   try { await Promise.all([api.checkConnection(),refresh()]) }
   finally { checking.value=false }
 }
-
-async function readLogs() {
-  if (reading || document.hidden || pause.value) return
-  reading = true
-  try {
-    const text = await api.logs()
-    if (!pause.value) raw.value = text
-    logFailed.value = false
-  } catch { logFailed.value = true }
-  finally { reading = false }
-}
-onMounted(() => { void readLogs(); stopPoll = visiblePoll(readLogs, () => 1500) })
-onUnmounted(() => stopPoll?.())
 
 function failureReason(code:number) {
   switch(code >>> 0){
@@ -47,16 +38,6 @@ function failureReason(code:number) {
   }
 }
 
-const lines = computed(() => raw.value.split(/\r?\n/).filter(line => line &&
-  (!severity.value || line.includes("]["+severity.value+"] ")) &&
-  line.toLowerCase().includes(search.value.trim().toLowerCase())))
-function download() {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(new Blob(["\ufeff"+lines.value.join("\r\n")], {type:"text/plain;charset=utf-8"}))
-  link.download = "ArkFramework-"+Date.now()+".log"
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href),1000)
-}
 const names = computed(() => [t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
 function pluginLabel(index:number) {
   const plugin = data.value!.plugins[index]
@@ -110,20 +91,20 @@ function manage(index:number, action:number) {
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
           </div>
         </dl>
-        <p v-if="data?.launchFailed && !state.connected && !data.native" class="launch-error" role="alert">
+        <p v-if="data?.launchFailed && !state.connected && !data.native" class="launch-error" :class="{previous:waiting}" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
-          <span v-if="data.launchError"> · Windows {{ data.launchError }}</span>
+          <code v-if="errorCode"> · Windows {{ errorCode }}</code>
           <br>{{ failureReason(data.launchError) }}
         </p>
-        <aside id="connectionGuide" v-if="data && !state.connected && !data.native && !data.phase && [1,4,5,6].includes(data.launcher)"
+        <aside id="connectionGuide" v-if="data && showGuide"
                aria-labelledby="guideTitle">
           <h3 id="guideTitle">{{ t("启用游戏连接","Enable game connection") }}</h3>
-          <p v-if="data.launcher===4 || data.missingFiles.length">
+          <p v-if="session==='missing' || data.missingFiles.length">
             {{ t("请先补齐运行文件，再刷新状态。","Restore the missing runtime files, then refresh the status.") }}
           </p>
           <p v-else-if="!data.tray">{{ t("系统托盘不可用，请重新打开工作台。","System tray unavailable. Reopen the workbench.") }}</p>
           <ol v-else>
-            <li id="gameFirstHint" v-if="data.launcher===6">{{ t("没有可重连的会话，请先退出游戏。","No session is available to reconnect to. Close the game first.") }}</li>
+            <li id="gameFirstHint" v-if="session==='gameFirst'">{{ t("没有可重连的会话，请先退出游戏。","No session is available to reconnect to. Close the game first.") }}</li>
             <li>{{ t("右键任务栏托盘中的 ArkFramework，选择「Enable game connection…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") }}</li>
             <li>{{ t("如有 Windows 权限提示，请核对后确认。","If Windows asks for permission, review the prompt before approving.") }}</li>
             <li>{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</li>
@@ -132,9 +113,9 @@ function manage(index:number, action:number) {
         <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
           {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}
         </p>
-        <p v-if="data?.phase===2 && !data.native && !state.connected">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
-        <p v-if="data?.phase===3 && !data.native && !state.connected">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
-        <p v-if="data && !data.native && !state.connected && (data.phase===2 || data.phase===3)" id="waitHint">
+        <p v-if="waiting && session==='waiting'">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
+        <p v-if="waiting && session==='restart'">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
+        <p v-if="data && waiting && data.phase" id="waitHint">
           <button v-if="data.managed" id="cancelWait" :disabled="pending" @click="change('cancel-wait')">
             {{ t("停止等待游戏","Stop waiting for game") }}
           </button>
@@ -163,21 +144,7 @@ function manage(index:number, action:number) {
         <p v-else-if="state.owned">{{ t("战斗结束后可管理插件。","Plugin controls unlock after battle.") }}</p>
       </section>
     </div>
-    <section class="syslog">
-      <div class="logbar">
-        <h2>{{ t("运行日志","Runtime log") }}</h2>
-        <input type="search" v-model="search" :placeholder="t('搜索日志','Search logs')" :aria-label="t('搜索日志','Search logs')">
-        <select v-model="severity" :aria-label="t('日志级别','Severity')">
-          <option value="">{{ t("全部级别","All levels") }}</option>
-          <option value="1">{{t("信息","Info")}}</option><option value="2">{{t("警告","Warning")}}</option><option value="3">{{t("错误","Error")}}</option>
-        </select>
-        <button @click="pause=!pause">{{ pause?t("继续","Resume"):t("暂停","Pause") }}</button>
-        <button @click="download" :disabled="!lines.length">{{ t("导出","Export") }} · {{ lines.length }}</button>
-      </div>
-      <p v-if="logFailed" class="launch-error" role="status">{{ t("无法刷新日志","Log refresh failed") }}</p>
-      <pre tabindex="0">{{ [...lines].reverse().join("\n") || t("暂无匹配记录","No matching entries") }}</pre>
-      <small>{{ t("最近 96 KiB · 新记录在前 · 导出当前筛选结果","Latest 96 KiB · Newest first · Export filtered entries") }}</small>
-    </section>
+    <RuntimeLog :api="api" :pid="data?.native" />
   </main>
 </template>
 <style>
@@ -207,6 +174,7 @@ body.compact :is(button,input,select) {padding:5px 9px}
 #connectionGuide ol {margin:8px 0 0;padding-inline-start:20px;color:var(--soft);font-size:13px;line-height:1.5}
 #connectionGuide li+li {margin-top:6px}
 #connectionGuide li::marker {color:var(--mint)}
+#system .launch-error.previous {color:#ffca74;background:#ffca740a}
 #system .launch-error {color:#ffad99;border-left:3px solid currentColor;padding:6px 12px;background:#ee745310}
 .prefs {border-top:1px solid var(--line);padding-top:10px}
 .prefs label {display:block;cursor:pointer;margin:6px 0}
@@ -216,6 +184,5 @@ body.compact :is(button,input,select) {padding:5px 9px}
 .logbar {flex-wrap:wrap}
 .logbar h2 {margin-right:auto}
 .logbar input {flex:1;max-width:340px;min-width:150px}
-.syslog pre {font:13px/1.75 Consolas,monospace;background:#0e141b;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;height:clamp(185px,28vh,450px);overflow:auto;color:#c5d5e4}
 @media(max-width:800px){.sysgrid {grid-template-columns:1fr}body.compact header .wrap{height:auto}#system section{padding:14px}}
 </style>
