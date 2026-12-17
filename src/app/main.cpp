@@ -205,7 +205,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
             for (int i = 1; i < 26; ++i) empty += ",null";
             return provider->slots() == empty + "]" ? 0 : 4;
         }
-        if (!check) ark::ui::load_language(ark::paths::config(runtime_directory(),"workspace.ini"));
         if (!args || !*args || !wcscmp(args, L"--web")) {
             const auto root = runtime_directory();
             auto result = ark::web::serve_single(root, open_browser,

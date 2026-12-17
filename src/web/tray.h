@@ -12,7 +12,7 @@ public:
     enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit };
 
     explicit Tray(const Launcher& launcher, const std::filesystem::path& root)
-        : launcher_(launcher), root_(root), ini_(ark::paths::config(root,"workspace.ini")) {
+        : launcher_(launcher), root_(root) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -52,7 +52,6 @@ public:
 
     void showState(LauncherState state) {
         if (!icon_.hWnd) return;
-        ark::ui::load_language(ini_);
         std::wstring tip = L"ArkFramework";
         if (state != LauncherState::Unavailable) tip.append(L" · ").append(label(state));
         if (tip == icon_.szTip) return;
@@ -77,7 +76,7 @@ private:
         }
     }
     const Launcher& launcher_;
-    std::filesystem::path root_, ini_;
+    std::filesystem::path root_;
     NOTIFYICONDATAW icon_{};
     Action action_ = Idle;
     bool installed_ = false;
@@ -99,7 +98,6 @@ private:
             if (message == WM_APP + 1) {
                 if (l == WM_LBUTTONUP || l == NIN_KEYSELECT) tray->action_ = OpenPage;
                 if (l == WM_RBUTTONUP) {
-                    ark::ui::load_language(tray->ini_);
                     POINT pos{};
                     GetCursorPos(&pos);
                     auto menu = CreatePopupMenu();

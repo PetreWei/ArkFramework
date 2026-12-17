@@ -70,7 +70,7 @@ async function change(body:string) {
   feedback.value = ""
   try {
     await api.change(body)
-    feedback.value = t("已更新","Updated")
+    feedback.value = body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
   } catch (error) {
     const code = error instanceof HttpError ? error.status : 0
@@ -124,12 +124,13 @@ function manage(index:number, action:number) {
         <p v-if="data?.phase===2 && !data.native && !state.connected">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="data?.phase===3 && !data.native && !state.connected">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
         <p v-if="data && !data.native && !state.connected && (data.phase===2 || data.phase===3)" id="waitHint">
-          {{ data.managed && data.tray
-            ? t("若要取消，请右键托盘图标并选择「停止等待游戏」。","To cancel, right-click the tray icon and choose Stop waiting for game.")
-            : t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}
+          <button v-if="data.managed" id="cancelWait" :disabled="pending" @click="change('cancel-wait')">
+            {{ t("停止等待游戏","Stop waiting for game") }}
+          </button>
+          <template v-else>{{ t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}</template>
         </p>
         <p v-if="data && !data.phase && !state.connected && !data.native && [1,5,6].includes(data.launcher)">
-          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「启用游戏连接…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
+          {{ data.tray ? t("右键任务栏托盘中的 ArkFramework，选择「Enable game connection…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") : t("托盘不可用，可运行 ArkFramework.exe --loader。","Tray unavailable. Run ArkFramework.exe --loader.") }}
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}

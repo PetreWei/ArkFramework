@@ -9,9 +9,14 @@ async page=>{
     else writes++
     return route.fulfill({json:mock})
   })
+  const systemWrites=[]
   let launcher=1,phase=0,managed=0,launchError=0
   await page.route("**/api/v1/system", async route=>{
-    if(route.request().method()!=="GET")return route.continue()
+    if(route.request().method()!=="GET"){
+      if(route.request().postData()==="locale=en")return route.continue()
+      systemWrites.push(route.request().postData())
+      return route.fulfill({status:204})
+    }
     const response=await route.fetch()
     await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native,launchError,launchFailed:Number(!!launchError)}})
   })
@@ -70,9 +75,13 @@ async page=>{
   await notice.filter({hasText:"Waiting for game"}).waitFor()
   await page.locator("#sessionOwner dd").filter({hasText:"Workbench"}).waitFor()
   await page.locator("#waitHint").filter({hasText:"Stop waiting for game"}).waitFor()
+  await page.locator("#cancelWait").click()
+  await page.locator("#system .title").filter({hasText:"Stop requested"}).waitFor()
+  if(systemWrites.join(",")!=="cancel-wait")throw Error("Unexpected system action")
   managed=0
   await page.locator("#sessionOwner dd").filter({hasText:"Separate window"}).waitFor()
   await page.locator("#waitHint").filter({hasText:"Close the diagnostic window"}).waitFor()
+  if(await page.locator("#cancelWait").count())throw Error("Cannot cancel standalone diagnostics")
   const dialog=page.waitForEvent("dialog")
   const click=page.locator("#stop").click()
   const prompt=await dialog

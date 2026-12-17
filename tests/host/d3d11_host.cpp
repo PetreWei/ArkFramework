@@ -49,7 +49,7 @@ constexpr ULONGLONG kShutdownTimeoutMs = 3000;
 constexpr DWORD kMaxPath = 32768;
 
 constexpr wchar_t kWindowClass[] = L"ArkFramework.TestHost";
-constexpr wchar_t kWindowTitle[] = L"ArkFramework Test Host — D3D11 / 插件动态加载卸载测试";
+constexpr wchar_t kWindowTitle[] = L"ArkFramework Test Host — D3D11 / Plugin load and unload test";
 constexpr wchar_t kFrameworkDll[] = L"ArkFramework.dll";
 
 struct Graphics {

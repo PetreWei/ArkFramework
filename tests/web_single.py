@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import contextlib
 import http.client
 import json
 import subprocess
@@ -136,6 +137,35 @@ with tempfile.TemporaryDirectory() as root:
         stop(fresh)
         assert watcher.wait(timeout=4) == 0
         assert restarted.wait(timeout=5) == 0
+
+        # Use an isolated owner so cancellation cannot affect the handoff checks.
+        instance = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+        children.append(instance)
+        address = instance.stdout.readline().strip()
+        endpoint = urllib.parse.urlsplit(address)
+        def cancel(token=endpoint.fragment):
+            with contextlib.closing(http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=4)) as conn:
+                conn.request("POST", "/api/v1/system", body="cancel-wait", headers={
+                    "Authorization": "Bearer " + token, "Content-Type": "text/plain",
+                    "Origin": "http://" + endpoint.netloc})
+                return conn.getresponse().status
+        assert cancel() == 409
+        watcher = observer()
+        fixture = subprocess.Popen([sys.argv[1], root, "status-fixture"],
+                                   stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
+        children.append(fixture)
+        assert fixture.stdout.readline().strip() == "ready"
+        for step in ("load", "connect", "restart"):
+            print(step, file=fixture.stdin, flush=True)
+            assert fixture.stdout.readline().strip() == "ok"
+            assert cancel("invalid") == 401
+            assert cancel() == (204 if step == "restart" else 409)
+        assert watcher.wait(timeout=4) == 0 and instance.poll() is None
+        assert cancel() == 409
+        fixture.stdin.close()
+        assert fixture.wait(timeout=4) == 0
+        stop(address)
+        assert instance.wait(timeout=5) == 0
     finally:
         for proc in children:
             if proc.poll() is None:

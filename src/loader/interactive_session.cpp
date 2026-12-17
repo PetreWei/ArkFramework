@@ -109,7 +109,6 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
 
 int run_interactive_session(const std::filesystem::path& root, HANDLE stop) {
     if (companion::stopped(stop)) return 0;
-    ark::ui::load_language(ark::paths::config(root,"workspace.ini"));
     launcher::Publisher status(root);
     SetConsoleTitleW(ark::ui::title());
     if (resume_session(root, status, stop)) {

@@ -239,6 +239,10 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         const auto& body = req.body;
         if (body.size() > 32) { res.status = 400; return; }
+        if (body == "cancel-wait") {
+            res.status = !stopping && companionStop && companionStop->cancel_wait() ? 204 : 409;
+            return;
+        }
         if (body.starts_with("plugin:") && body.size() >= 12 && body[8] == ':' && body[10] == ':') {
             res.status = system.change(body[7] - '0', body[9] - '0', body.substr(11));
             return;

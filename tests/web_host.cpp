@@ -70,6 +70,9 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[2]) == "status-fixture") {
         using ark::launcher::Phase;
         ark::launcher::Publisher status(argv[1]);
+        ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE,
+            ark::companion::managed_name(argv[1]).c_str()));
+        if (!marker.valid()) return 2;
         std::cout << "ready" << std::endl;
         for (std::string step; std::getline(std::cin, step);) {
             if (step == "wait") status.update(Phase::Waiting);
