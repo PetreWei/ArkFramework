@@ -90,6 +90,12 @@ async page=>{
   launchError=3221225477
   await page.locator(".sysgrid .launch-error[role=alert]").filter({hasText:"access violation"}).waitFor()
   await page.locator(".launch-error code").filter({hasText:"0xC0000005"}).waitFor()
+  const reportDownload=page.waitForEvent("download")
+  await page.locator("#diagnosticReport").click()
+  const summary=fs.readFileSync(await (await reportDownload).path(),"utf8")
+  if(!summary.includes("3221225477 (0xC0000005)") || !summary.includes("Connection = gameFirst") ||
+      !summary.includes("Plugin 1 =") || summary.includes("detail line") || summary.includes("local_battle.dll"))
+    throw Error("Connection diagnostic summary mismatch")
   launchError=0
   await page.locator(".sysgrid .launch-error[role=alert]").waitFor({state:"detached"})
   const before=reads

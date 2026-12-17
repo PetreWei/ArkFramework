@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {resolveObjectURL} from "node:buffer"
-import {visiblePoll} from "../src/web/ui/polling.ts"
+import {snapshotReader,visiblePoll} from "../src/web/ui/polling.ts"
 import {imageCache} from "../src/web/ui/imageCache.ts"
 import {stageCache} from "../src/web/ui/stageCache.ts"
 
@@ -137,3 +137,30 @@ await Promise.resolve()
 assert.equal(resolveObjectURL(firstIcon.src),undefined)
 assert.equal(resolveObjectURL(secondIcon.src).size,1)
 console.log("Image request limit, coalescing, byte budget, stale views and fallback passed")
+
+{
+  const requests=[], published=[]
+  const reader=snapshotReader(signal=>new Promise((resolve,reject)=>{
+    requests.push({signal,resolve,reject})
+  }),value=>published.push(value))
+  const old=reader.poll()
+  assert.equal(reader.poll(),old)
+  const current=reader.refresh()
+  assert.ok(requests[0].signal.aborted)
+  requests[0].resolve("stale")
+  await old
+  assert.equal(reader.poll(),current)
+  requests[1].resolve("new")
+  await current
+  const leaving=reader.poll()
+  reader.invalidate()
+  assert.ok(requests[2].signal.aborted)
+  requests[2].reject(Error("cancelled"))
+  await leaving
+  assert.deepEqual(published,["new"])
+  const failed=reader.poll()
+  requests[3].reject(Error("offline"))
+  await failed
+  assert.deepEqual(published,["new",undefined])
+  console.log("Shared polling, forced refresh and late response isolation passed")
+}

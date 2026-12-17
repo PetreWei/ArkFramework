@@ -25,8 +25,9 @@ function requireSuccess(response:Response) {
   return response
 }
 
-export async function api(path:string, method = "GET") {
-  const r = await fetch(apiBase + path, { headers, method, signal: AbortSignal.timeout(15000) });
+export async function api(path:string, method = "GET", signal?:AbortSignal) {
+  const timeout=AbortSignal.timeout(15000)
+  const r = await fetch(apiBase + path, { headers, method, signal: signal ? AbortSignal.any([signal,timeout]) : timeout });
   return requireSuccess(r);
 }
 type SlotReply = (Squad|null|false)[] | {error:string; slots?:(Squad|null|false)[]}

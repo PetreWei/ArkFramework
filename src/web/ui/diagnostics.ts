@@ -1,3 +1,5 @@
+import type {Settings,Snapshot} from "./main"
+
 interface LogRecord {
   raw:string
   time:string
@@ -26,4 +28,29 @@ export function parseLog(text:string):LogRecord[] {
     }
   }
   return rows
+}
+
+export function windowsCode(code:number){
+  const value=code >>> 0
+  return value ? value+" (0x"+value.toString(16).toUpperCase().padStart(8,"0")+")" : ""
+}
+
+// Allowlist fields. Never serialize raw status, log lines, paths or game content.
+export function diagnosticSummary(data:Settings,state:Snapshot,session:string){
+  const status=state.suspended?"minimized":state.connected?"connected":session
+  const owner=data.managed?"workbench":data.phase?"standalone":"none"
+  const plugins=["unknown","active","unloaded","failed","pending"]
+  return [
+    "ArkFramework diagnostics · "+new Date().toISOString(),
+    "Build = "+data.build,
+    "Workbench PID = "+data.pid,
+    "Tray = "+(data.tray?"active":"unavailable"),
+    "Connection = "+status,
+    "Session = "+session,
+    "Owner = "+owner,
+    "Core PID = "+(data.native||"none"),
+    "Last Windows error = "+(data.launchFailed ? windowsCode(data.launchError)||"unspecified" : "none"),
+    "Missing runtime files = "+data.missingFiles.length,
+    ...data.plugins.map(p=>"Plugin "+p.id+" = "+(p.state ? plugins[p.state]||"unknown" : p.installed?"installed":"missing"))
+  ].join("\r\n")+"\r\n"
 }

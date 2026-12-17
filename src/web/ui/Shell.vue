@@ -6,7 +6,7 @@ import Analysis from "./Analysis.vue"
 
 import StagePage from "./StagePage.vue"
 import System from "./System.vue"
-import {visiblePoll} from "./polling"
+import {snapshotReader,visiblePoll} from "./polling"
 import type { Bridge, Snapshot, Settings } from "./main"
 
 const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
@@ -23,17 +23,12 @@ const companion=ref<Settings>()
 const settingsFailed=ref(false)
 const needsSettings=computed(()=>state.mode==="system" ||
   (state.connection==="online" && state.details && !state.connected))
-let inFlight:Promise<void>|undefined
-function refreshSettings():Promise<void>{
-  if(!needsSettings.value || document.hidden)return Promise.resolve()
-  return inFlight ??= api.read().then(settings=>{
-    if(!needsSettings.value)return
-    companion.value=settings
-    settingsFailed.value=false
-  }).catch(()=>{
-    companion.value=undefined
-    settingsFailed.value=true
-  }).finally(()=>{inFlight=undefined})
+const settings=snapshotReader(api.read,value=>{
+  companion.value=value
+  settingsFailed.value=!value
+})
+function refreshSettings(){
+  return needsSettings.value && !document.hidden ? settings.refresh() : Promise.resolve()
 }
 watch(needsSettings,(active,_,cleanup)=>{
   if(!active){
@@ -41,8 +36,9 @@ watch(needsSettings,(active,_,cleanup)=>{
     settingsFailed.value=false
     return
   }
-  void refreshSettings()
-  cleanup(visiblePoll(refreshSettings,()=>state.mode==="system"?1500:2000))
+  if(!document.hidden)void settings.poll()
+  const stop=visiblePoll(settings.poll,()=>state.mode==="system"?1500:2000)
+  cleanup(()=>{stop();settings.invalidate()})
 },{immediate:true})
 // Recheck immediately when a core appears or the battle plugin becomes active.
 watch(()=>[companion.value?.native,companion.value?.plugins.find(p=>p.id===1)?.state].join("/"),()=>{

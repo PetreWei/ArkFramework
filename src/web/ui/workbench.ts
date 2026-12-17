@@ -46,7 +46,7 @@ ArkUI.mount({
       session.connection = "off";
     } catch { flash(t("关闭失败", "Could not stop service")); }
   },
-  read: () => json("system"),
+  read: async signal => (await api("system","GET",signal)).json(),
   logs: async () => (await api("logs")).text(),
   change: changeSystem,
 }, shellSnapshot);

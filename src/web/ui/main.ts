@@ -43,7 +43,7 @@ export interface Bridge {
   navigate: (name: string) => void
   language: (code:string) => void
   stop: () => void
-  read: () => Promise<Settings>
+  read: (signal:AbortSignal) => Promise<Settings>
   logs: () => Promise<string>
   change: (body: string) => Promise<void>
 }

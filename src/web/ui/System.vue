@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from "vue"
+import {diagnosticSummary,windowsCode} from "./diagnostics"
 import RuntimeLog from "./RuntimeLog.vue"
 import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
@@ -14,10 +15,16 @@ const session=computed(()=>sessionState(data.value))
 const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
 const showGuide=computed(()=>!state.connected && !data.value?.phase &&
   ["closed","gameFirst","missing","failed"].includes(session.value))
-const errorCode=computed(()=>{
-  const code=(data.value?.launchError ?? 0) >>> 0
-  return code ? code+" (0x"+code.toString(16).toUpperCase().padStart(8,"0")+")" : ""
-})
+const errorCode=computed(()=>windowsCode(data.value?.launchError ?? 0))
+function exportDiagnostics(){
+  if(!data.value)return
+  const link=document.createElement("a")
+  const text=diagnosticSummary(data.value,state,session.value)
+  link.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}))
+  link.download="ArkFramework-diagnostics-"+Date.now()+".txt"
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
 const pending = ref(false), feedback = ref("")
 const checking=ref(false)
 async function check(){
@@ -60,7 +67,7 @@ async function change(body:string) {
       : code === 504 ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
       : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
   }
-  finally { pending.value = false; await refresh() }
+  finally { await refresh(); pending.value = false }
 }
 function manage(index:number, action:number) {
   if (!data.value?.native || state.owned || state.suspended || pending.value) return
@@ -80,12 +87,14 @@ function manage(index:number, action:number) {
       <section>
         <div class="logbar">
           <h2>{{ t("连接状态","Connection") }}</h2>
+          <button id="diagnosticReport" :disabled="!data || pending" @click="exportDiagnostics"
+            :title="t('仅导出连接和插件状态，不含日志或游戏数据','Connection and plugin status only. Excludes logs and game data.')">{{ t("导出诊断","Export diagnostics") }}</button>
           <button v-if="state.details && !state.connected" id="checkConnection" :disabled="checking" @click="check">{{ checking ? t("连接中","Connecting") : t("刷新","Refresh") }}</button>
         </div>
         <dl>
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
-          <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
-          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
+          <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ !data?"—":data.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
+          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : failed ? t("无法读取系统状态","System unavailable") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
           <div v-if="data && (data.managed || data.phase)" id="sessionOwner">
             <dt>{{ t("监视会话","Monitoring") }}</dt>
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>

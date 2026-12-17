@@ -25,3 +25,27 @@ export function visiblePoll(read:()=>Promise<void>, delay:()=>number) {
     document.removeEventListener("visibilitychange", visibility)
   }
 }
+
+// Background reads share a request. Explicit checks and writes need a fresh
+// response even when a poll was already running before the action.
+export function snapshotReader<T>(read:(signal:AbortSignal)=>Promise<T>, publish:(value:T|undefined)=>void) {
+  let active:AbortController|undefined
+  let pending:Promise<void>|undefined
+  function invalidate(){
+    active?.abort()
+    active=undefined
+    pending=undefined
+  }
+  function poll(){
+    if(pending)return pending
+    const request=active=new AbortController()
+    pending=read(request.signal).then(
+      result=>{if(active===request)publish(result)},
+      ()=>{if(active===request)publish(undefined)}
+    ).finally(()=>{
+      if(active===request){ active=undefined; pending=undefined }
+    })
+    return pending
+  }
+  return {poll,invalidate,refresh(){invalidate();return poll()}}
+}
