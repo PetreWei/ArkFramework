@@ -58,22 +58,32 @@ async page=>{
   await page.locator("#gameFirstHint").filter({hasText:"No session"}).waitFor()
   const guide=page.locator("#connectionGuide")
   await guide.getByRole("heading",{name:"Enable game connection"}).waitFor()
-  await guide.getByText(/Right-click the ArkFramework tray icon/).waitFor()
+  await guide.getByText(/Select Enable game connection below/).waitFor()
+  await guide.getByText(/If Windows asks for permission/).waitFor()
+  await guide.getByText(/Start the game from the official launcher/).waitFor()
+  await guide.locator("#enableConnection").waitFor()
+  if(systemWrites.length || writes)throw Error("Setup guide issued a command")
   launcher=4
   missingFiles=["ArkBootstrap.dll"]
   await guide.getByText(/Restore the missing runtime files/).waitFor()
   await page.locator(".launch-error code").filter({hasText:"ArkBootstrap.dll"}).waitFor()
-  if(await guide.locator("ol").count())throw Error("Setup shown without runtime files")
+  if(await guide.locator("ol").count()||await guide.locator("#enableConnection").count())
+    throw Error("Setup shown without runtime files")
   launcher=1
   missingFiles=[]
   tray=0
-  await guide.getByText(/System tray unavailable/).waitFor()
-  tray=1
   await guide.locator("ol").waitFor()
   if(await guide.locator("li").count()!==3)throw Error("Unexpected game-closed instructions")
+  if(!await guide.locator("#enableConnection").isEnabled())
+    throw Error("Connection disabled without a tray icon")
+  tray=1
   launcher=6
   await page.locator("#gameFirstHint").waitFor()
-  if(systemWrites.length || writes)throw Error("Setup guide issued a command")
+  await guide.locator("#enableConnection").click()
+  await page.locator("#system .title").filter({hasText:"Connection requested"}).waitFor()
+  if(systemWrites.join(",")!=="connect")throw Error("Unexpected connection request: "+systemWrites.join(","))
+  if(writes)throw Error("Connection request sent a game command")
+  systemWrites.length=0
   const failLogs=route=>route.fulfill({status:503})
   await page.route("**/api/v1/logs",failLogs)
   await page.locator(".syslog .launch-error").waitFor()

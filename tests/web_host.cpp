@@ -1,14 +1,29 @@
 #include <iostream>
 #include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <string>
 
 #include "host.h"
 #include "game_window.h"
 #include "status_broker.h"
 #include "../src/launcher_status.h"
 #include "../src/companion_stop.h"
+#include "../src/loader/console.h"
 #include "../src/loader/scoped_handle.h"
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[2]) == "log-fixture") {
+        const std::filesystem::path root(argv[1]);
+        ark::loader::set_status_log(root / "logs" / "ArkFramework.log");
+        ark::loader::print_status(L"%ls", L"[INFO][Session] Waiting for Arknights. Use Stop waiting in System to cancel.");
+        std::ifstream input(root / "logs" / "ArkFramework.log");
+        std::string line;
+        if (!std::getline(input, line) || line.find("[PID ") == std::string::npos ||
+            line.find("[INFO][Session] Waiting for Arknights. Use Stop waiting in System to cancel.") ==
+                std::string::npos) return 1;
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[2]) == "reminder-fixture") {
         using State = ark::web::LauncherState;
         ark::web::ConnectionReminder reminder;
@@ -41,6 +56,10 @@ int main(int argc, char** argv) {
         if (closed.state() != State::Ready || closed.session.failed || closed.session.error ||
             closed.lastFailure.code != ERROR_TIMEOUT || closed.managedWait()) return 5;
         if (ark::web::StatusBroker(argv[1]).snapshot().lastFailure.observedAtMs) return 6;
+        broker.recordFailure(ERROR_ACCESS_DENIED);
+        const auto hostFailure = broker.snapshot().lastFailure;
+        if (!hostFailure.observedAtMs || hostFailure.code != ERROR_ACCESS_DENIED) return 8;
+        if (broker.publish(State::Ready).lastFailure.observedAtMs != hostFailure.observedAtMs) return 9;
         if (broker.publish(State::Connected).lastFailure.observedAtMs) return 7;
         return 0;
     }
@@ -124,6 +143,25 @@ int main(int argc, char** argv) {
             std::cout << "ok" << std::endl;
         }
         return 0;
+    }
+    if (argc == 3 && std::string_view(argv[2]) == "connect-fixture") {
+        using State = ark::web::LauncherState;
+        auto attempts = std::make_shared<int>(0);
+        auto state = std::make_shared<State>(State::Ready);
+        const auto event = L"Local\\ArkFramework.Test.Connect." +
+            std::to_wstring(GetCurrentProcessId());
+        return ark::web::serve_single(argv[1], [](const std::string& url) {
+            std::cout << url << std::endl;
+            return true;
+        }, event.c_str(), [attempts, state](ark::web::CompanionAction action) {
+            if (action == ark::web::CompanionAction::Inspect) return ark::web::Observation{*state};
+            if ((*attempts)++ == 0) {
+                *state = State::Failed;
+                return ark::web::Observation{State::Failed, 0, ERROR_ACCESS_DENIED};
+            }
+            *state = State::Connected;
+            return ark::web::Observation{*state};
+        });
     }
     if (argc == 3 && std::string_view(argv[2]).starts_with("single-")) {
         std::string id(argv[2]);

@@ -43,13 +43,16 @@ class StatusBroker {
     mutable FailureObservation lastFailure_;
     mutable bool failureActive_{};
 
+    static std::int64_t nowMs() {
+        using namespace std::chrono;
+        return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+    }
+
     ConnectionSnapshot readLocked() const {
         const auto session = launcher::read(root_);
         if (session.failed) {
             if (!failureActive_ || lastFailure_.code != session.error) {
-                using namespace std::chrono;
-                lastFailure_ = {session.error, duration_cast<milliseconds>(
-                    system_clock::now().time_since_epoch()).count()};
+                lastFailure_ = {session.error, nowMs()};
             }
         } else if (session.phase == launcher::Phase::Connected) {
             lastFailure_ = {};
@@ -71,6 +74,14 @@ public:
     ConnectionSnapshot snapshot() const {
         const std::lock_guard lock(mutex_);
         return readLocked();
+    }
+
+    // Record a failure observed before a session exists, such as a denied UAC
+    // prompt. Only an explicit launch attempt calls this, so polling cannot
+    // advance the timestamp. The broker still performs no action itself.
+    void recordFailure(std::uint32_t code) {
+        const std::lock_guard lock(mutex_);
+        lastFailure_ = {code, nowMs()};
     }
 };
 } // namespace ark::web

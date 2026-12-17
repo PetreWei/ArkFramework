@@ -12,7 +12,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 Open `ArkFramework.exe` to browse stages, filter operators and prepare squads. See the [workbench guide](docs/browser.md) for the differences between the public and companion builds.
 
-Closing the tab leaves ArkFramework in the Windows tray. The companion checks the current Windows session for the game without launching it or asking for elevation. Hover over the icon for connection status or click it to reopen the workbench. System shows connection details, plugin controls and searchable, exportable logs. Node.js and npm are build dependencies only.
+Closing the tab leaves ArkFramework in the Windows tray. The companion checks the current Windows session for the game without launching it or asking for elevation. Hover over the icon for connection status or click it to reopen the workbench. System is the single management interface for connection status, errors, diagnostics, cancellation, plugin controls and settings. Node.js and npm are build dependencies only.
 
 The workbench shares connections across tabs where supported and caches stage details. Companion builds store squad slots in Windows SQLite. Tabs navigate independently and detect conflicting draft saves. Battle commands pause while minimized and the last damage snapshot stays visible until the window returns. See [architecture](docs/architecture.md) and [migration](docs/browser.md#migration). The release includes an initial `SHA256SUMS` manifest.
 
@@ -148,9 +148,9 @@ Migration preserves originals and verifies SHA-256 per file. Squads stay in `wor
 
 Native menus and diagnostic messages always use English. The language selector changes the Web interface and game data only.
 
-Open **System → Enable game connection** for setup instructions and missing file checks. To start the connection, right-click the tray icon and choose **Enable game connection…**. This is an explicit local action. The browser can read connection status but cannot request elevation. The standalone diagnostic command remains `ArkFramework.exe --loader`.
+Open **System → Enable game connection** for setup instructions and missing file checks. Choose **Enable game connection** in System to start the managed session. This is an explicit local action: the host asks Windows for permission with its fixed elevated loader mode, and you review the UAC prompt. The browser cannot supply an executable, arguments or elevation; the Web service, SQLite access and configuration stay unprivileged. See [privileged loader responsibilities](docs/loader-privileges.md).
 
-Accept the Windows permission prompt if appropriate, leave the status window open and launch the game through Hypergryph Launcher. While waiting for the game or its next launch, choose **Stop waiting for game** in System or the tray to keep the workbench open. For a standalone diagnostic session, close its status window. Quitting the workbench also cancels a session started from its tray. Closing a browser tab, restarting the web service or updating in place does not cancel that session. Independently started diagnostics and the game stay open.
+Accept the Windows permission prompt if appropriate and launch the game through Hypergryph Launcher. While waiting for the game or its next launch, choose **Stop waiting for game** in System to keep the workbench open. A workbench-managed session has no console window: status, errors and session log lines are in System. Quitting the workbench cancels a managed session it started. Closing a browser tab or updating in place does not cancel that session. The standalone developer diagnostic `ArkFramework.exe --loader` keeps its own console; close that window to stop it. Independently started diagnostics and the game stay open.
 
 Releases use `runtime` for plugins, logs and settings. Development builds use the output directory directly.
 

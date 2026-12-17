@@ -35,7 +35,7 @@ bool resume_session(const std::filesystem::path& root, launcher::Publisher& stat
     print_status(ark::ui::newLogs(), path.c_str());
     const auto ready = framework_object_name(L"Ready", pid);
     for (;;) {
-        log.pump();
+        if (!stop) log.pump();
         Sleep(kLogPumpIntervalMs);
         if (companion::stopped(stop)) return true;
         // Drop the handle between polls so we never keep a departed session alive.
@@ -44,7 +44,7 @@ bool resume_session(const std::filesystem::path& root, launcher::Publisher& stat
             break;
         }
     }
-    log.pump();
+    if (!stop) log.pump();
     print_status(ark::ui::sessionEnded());
     return true;
 }
@@ -86,7 +86,7 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
     ScopedHandle process(OpenProcess(SYNCHRONIZE, FALSE, target.pid));
     report = load_framework(target, root, LoadMethod::RemoteThread,
                             GetTickCount64() + kInteractiveLoadTimeoutMs);
-    log.pump();
+    if (!stop) log.pump();
     if (!report.success) {
         status.update(Phase::Failed, report.error);
         print_status(ark::ui::loadFailed(),
@@ -95,12 +95,21 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
     }
     status.update(Phase::Connected);
     print_status(ark::ui::loaded());
-    while (process.valid() &&
-           WaitForSingleObject(process.get(), kLogPumpIntervalMs) == WAIT_TIMEOUT) {
-        if (companion::stopped(stop)) return false;
-        log.pump();
+    if (process.valid() && stop) {
+        // Managed sessions have no console to mirror. Wait for the game or
+        // cancellation without polling the shared log file every 250 ms.
+        const HANDLE handles[] = {process.get(), stop};
+        if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
+            return false;
+        }
+    } else {
+        while (process.valid() &&
+               WaitForSingleObject(process.get(), kLogPumpIntervalMs) == WAIT_TIMEOUT) {
+            if (companion::stopped(stop)) return false;
+            log.pump();
+        }
+        if (!stop) log.pump();
     }
-    log.pump();
     print_status(ark::ui::gameExit());
     return true;
 }
@@ -109,6 +118,11 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
 
 int run_interactive_session(const std::filesystem::path& root, HANDLE stop) {
     if (companion::stopped(stop)) return 0;
+    if (stop) {
+        // A managed session is headless. Its status lines go to the same log
+        // that System already reads; no separate Loader window is needed.
+        set_status_log(root / L"logs" / L"ArkFramework.log");
+    }
     launcher::Publisher status(root);
     SetConsoleTitleW(ark::ui::title());
     if (resume_session(root, status, stop)) {

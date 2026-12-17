@@ -128,7 +128,7 @@ ScanResult scan_for_new_process(const std::vector<DWORD>& baseline, Target& targ
 
 void announce_armed(const Target& target, const WatchOptions& options) {
     if (options.unbounded) {
-        print_status(ark::ui::waiting());
+        print_status(options.stop ? ark::ui::waitingManaged() : ark::ui::waiting());
         return;
     }
     std::printf("Startup watcher armed; only a new %ls process is eligible. Launch the game "

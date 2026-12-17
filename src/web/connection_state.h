@@ -8,10 +8,14 @@ enum class LauncherState {
     GameOpen = 6, Waiting = 7, RestartRequired = 8, Loading = 9, SessionFailed = 10
 };
 // The observed PID is used only for deduplicating local tray notifications.
+// The optional error carries a failed launch attempt to the host; it is not
+// stored in the tray reminder state.
 struct Observation {
     LauncherState state;
     std::uint32_t gamePid;
-    constexpr Observation(LauncherState value, std::uint32_t pid = 0) : state(value), gamePid(pid) {}
+    std::uint32_t error;
+    constexpr Observation(LauncherState value, std::uint32_t pid = 0, std::uint32_t code = 0)
+        : state(value), gamePid(pid), error(code) {}
 };
 
 class ConnectionReminder {

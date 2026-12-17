@@ -157,6 +157,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false}, quitRequested{false};
+    // 0 = idle, 1 = queued by an authenticated System request, 2 = starting.
+    std::atomic_int connectionRequest{0};
     std::atomic_int streams{0};
     std::atomic<Clock::duration::rep> last{Clock::now().time_since_epoch().count()};
     auto touch = [&] {
@@ -241,6 +243,24 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         }
         const auto& body = req.body;
         if (body.size() > 32) { res.status = 400; return; }
+        if (body == "connect") {
+            if (!launcher || !companionStop) { res.status = 503; return; }
+            const auto view = status.snapshot();
+            if (stopping || view.managed ||
+                view.session.phase != launcher::Phase::Offline ||
+                (view.observed != LauncherState::Ready && view.observed != LauncherState::GameOpen &&
+                 view.observed != LauncherState::Failed)) {
+                res.status = 409;
+                return;
+            }
+            int expected = 0;
+            if (!connectionRequest.compare_exchange_strong(expected, 1)) {
+                res.status = 409;
+                return;
+            }
+            res.status = 202;
+            return;
+        }
         if (body == "cancel-wait") {
             res.status = !stopping && companionStop && companionStop->cancel_wait() ? 204 : 409;
             return;
@@ -432,21 +452,25 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             if (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0) break;
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
-            if (action == Tray::StopWaiting && companionStop) {
-                companionStop->cancel_wait();
-                nextCheck = Clock::now();
-            }
-            if (launcher && (action == Tray::StartNative || Clock::now() >= nextCheck)) {
-                if (action == Tray::StartNative && (!companionStop || !companionStop->prepare()))
-                    publish(LauncherState::Failed);
-                else
-                    publish(launcher(action == Tray::StartNative ? CompanionAction::Enable :
-                        CompanionAction::Inspect));
+            if (launcher && (connectionRequest.load() == 1 || Clock::now() >= nextCheck)) {
+                const bool start = connectionRequest.load() == 1;
+                if (start) connectionRequest.store(2);
+                if (!start) {
+                    publish(launcher(CompanionAction::Inspect));
+                } else if (!companionStop || !companionStop->prepare()) {
+                    status.recordFailure(ERROR_BUSY);
+                    publish({LauncherState::Failed, 0, ERROR_BUSY});
+                } else {
+                    const auto observation = launcher(CompanionAction::Enable);
+                    if (observation.error) status.recordFailure(observation.error);
+                    publish(observation);
+                }
                 nextCheck = Clock::now() + 1s;
+                if (start) connectionRequest.store(0);
             }
-            if (action == Tray::Exit || action == Tray::Restart) {
-                if (action == Tray::Exit) quitRequested = true;
-                code = action == Tray::Restart ? -1 : 0;
+            if (action == Tray::Exit) {
+                quitRequested = true;
+                code = 0;
                 break;
             }
             if (action == Tray::OpenSystem) {
@@ -533,12 +557,8 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         if (launcher) companionStop.prepare();
         StatusBroker status(root);
         Tray tray(status);
-        int result;
-        do {
-            result = serve_impl(root, open, 60, status, activation.get(), &tray, launcher,
-                                handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop);
-        } while (result == -1);
-        return result;
+        return serve_impl(root, open, 60, status, activation.get(), &tray, launcher,
+                          handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop);
     }
 }
 } // namespace ark::web

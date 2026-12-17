@@ -8,7 +8,7 @@
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit, OpenSystem };
+    enum Action { Idle, OpenPage, Exit, OpenSystem };
 
     explicit Tray(const StatusBroker& status) : status_(status) {
         WNDCLASSW wc{};
@@ -112,15 +112,6 @@ private:
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
                     AppendMenuW(menu, MF_STRING, OpenSystem, L"Connection details");
                     const auto view = tray->status_.snapshot();
-                    const auto state = view.state();
-                    if (state != LauncherState::Unavailable)
-                        AppendMenuW(menu, MF_STRING | MF_GRAYED, Idle, label(state));
-                    if (state == LauncherState::Ready || state == LauncherState::GameOpen ||
-                        state == LauncherState::Failed)
-                        AppendMenuW(menu, MF_STRING, StartNative, ark::ui::launch());
-                    if (view.managedWait())
-                        AppendMenuW(menu, MF_STRING, StopWaiting, ark::ui::stopWaiting());
-                    AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(menu, MF_STRING, Exit, view.managed ?
                         ark::ui::exitManaged() : ark::ui::exitService());

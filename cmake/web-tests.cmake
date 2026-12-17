@@ -8,7 +8,7 @@ add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-
 add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_stage_search.mjs")
 add_executable(web_host_tests tests/web_host.cpp)
-target_link_libraries(web_host_tests PRIVATE ark_web ark_headers)
+target_link_libraries(web_host_tests PRIVATE ark_web ark_loader ark_headers)
 ark_output_directory("${ARK_TEST_DIRECTORY}" web_host_tests)
 set(ARK_TEST_COMPANION "" CACHE FILEPATH "Optional independently built workspace DLL for integration tests")
 if(ARK_TEST_COMPANION)
@@ -36,7 +36,9 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_host.py" "$<TARGET_FILE:web_host_tests>")
   add_test(NAME offline_catalog COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/offline_catalog.py" "$<TARGET_FILE:web_host_tests>")
   add_test(NAME web_single COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_single.py" "$<TARGET_FILE:web_host_tests>")
+  add_test(NAME web_connect COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_connect.py" "$<TARGET_FILE:web_host_tests>")
   set_tests_properties(web_host web_single PROPERTIES TIMEOUT 35)
+  set_tests_properties(web_connect PROPERTIES TIMEOUT 20)
   if(ARK_TEST_COMPANION AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
     add_test(NAME workspace_mock COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace_mock.py" "${companion_host}" "${CMAKE_CURRENT_BINARY_DIR}")

@@ -1,12 +1,18 @@
 # Workbench 8.9
 
-See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks.
+See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged loader responsibilities](loader-privileges.md) for the elevation boundary.
 
 ## Build and runtime boundaries
 
 The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Workspace protocol 6 requires the host, Web client and provider to agree on slot semantics. The local packaging check runs the staged pair against a disposable empty database. A matching provider can decline to open when external data is missing. A mismatched provider triggers the incompatible workspace screen. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
 
 The SDK callback table is ABI 2. Metadata and frame structures keep their own versions. The render callback is a scheduling opportunity and cannot establish simulation time.
+
+### Workbench management boundary
+
+One `ArkFramework.exe` distribution runs one unprivileged workbench process, one Windows tray icon and one loopback Web client. System is the single management surface for connection status, errors, diagnostics, cancellation, plugin controls and settings. The tray only opens the workbench or System, shows the status tooltip and offline notification, and quits.
+
+Connection starts are requested from System with the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own `--loader --managed` mode. The UAC prompt is the explicit authorization. The elevated loader performs only the game-process watch and core load, runs without a console window, publishes its phase through shared memory and appends its status lines to the runtime log. `StatusBroker` remains an observation-only projection inside the unprivileged host; it has no command or elevation capability. The Web service, SQLite provider and configuration writes never elevate. See [loader-privileges.md](loader-privileges.md).
 
 ### Plugin boundary
 
@@ -37,7 +43,7 @@ The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeSc
 | Live state | Native session | Refresh snapshots without replaying commands |
 | History | History repository | Original trial JSON and rebuildable SQLite index |
 
-System status uses shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action.
+System status uses the read-only status broker and shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action. System owns connection start, cancellation, error history and the shared log view; the standalone `--loader` developer path is outside workbench ownership.
 
 ## Startup and localization
 

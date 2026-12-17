@@ -79,6 +79,7 @@ def run(exe, root, real, offline=False):
         request(system, 403, dict(form, Origin="https://example.org"), "POST", "english=1")
         for invalid in ("plugin:9:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1", "locale=../../test", "locale=xx"):
             request(system, 400, form, "POST", invalid)
+        request(system, 503, form, "POST", "connect")
         if not real:
             assert settings["missingFiles"] == ["ArkFramework.dll", "ArkBootstrap.dll"]
             for legacy in ("browser=0", "browser=1", "plugin:0:1:1"):

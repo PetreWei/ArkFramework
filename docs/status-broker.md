@@ -2,34 +2,42 @@
 
 ## Current scope
 
-The in-process status broker runs in the ordinary Web host. It supplies read-only diagnostics to the Windows tray and System page. It does not replace the separate Loader. The existing manual approval flow and diagnostic window remain. No service, new dependency, new privileged endpoint or database migration is required.
+The in-process status broker runs in the ordinary, unprivileged Web host. It supplies read-only connection diagnostics to the Windows tray and the System page. System is the single management surface for a managed game connection: it shows status, errors and the shared runtime log, requests the fixed elevated launcher, and cancels a managed wait. The tray only opens the workbench or System and quits. No service, new dependency, database migration or Windows Service is required.
+
+See [privileged loader responsibilities](loader-privileges.md) for the separate elevated boundary.
 
 ## Ownership
 
 - [Connection state](../src/web/connection_state.h) contains the numeric states, observations and notification deduplication. The observed game PID stays local to notification handling.
-- [StatusBroker](../src/web/status_broker.h) combines the host observation with live session status and ownership. Its header has no dependency on the host callback interface. A short lock serializes updates and snapshot reads. No UI work occurs under this lock.
-- [Host](../src/web/host.cpp) owns one broker per workbench instance across Web service restarts. It passes the published state to the tray. Opening the menu reads a snapshot without dispatching another inspection.
-- [System](../src/web/system.h) reports the snapshot through authenticated GET requests. Cancellation remains a separate operation that checks live ownership and waiting state. Standalone sessions are excluded.
-- [System.vue](../src/web/ui/System.vue) shows current connection state separately from the last observed failure. [diagnostics.ts](../src/web/ui/diagnostics.ts) builds a local text report from a field allowlist. Raw log export remains a separate user action.
+- [StatusBroker](../src/web/status_broker.h) combines the host observation with live session status, ownership and failure history. Its header has no dependency on the host callback interface. A short lock serializes updates and snapshot reads. No UI work occurs under this lock. The broker has no launcher callback, command channel or elevation capability; `recordFailure` only stores an observation reported by the host.
+- [Host](../src/web/host.cpp) owns one broker per workbench process and passes the published state to the tray. Opening the tray menu reads a snapshot without dispatching another inspection. The host loop is the only owner of the `Launcher` callback. The authenticated same-origin `POST /api/v1/system` handler accepts the exact body `connect` only when the broker shows an idle closed, game-first or failed state, queues one request atomically, and lets the host loop start the fixed managed loader. It never passes browser data to the process launcher. The Windows UAC prompt is the explicit authorization step.
+- [System](../src/web/system.h) reports the snapshot through authenticated GET requests. Cancellation remains a separate same-origin request that checks live ownership and waiting state. Standalone developer sessions are excluded from managed cancellation.
+- [System.vue](../src/web/ui/System.vue) shows connection state, the last observed failure, the **Enable game connection** action, the session owner and cancellation. [diagnostics.ts](../src/web/ui/diagnostics.ts) builds a local text report from a field allowlist. Raw log export remains a separate user action.
+- [Tray](../src/web/tray.h) owns one icon, the status tooltip, the offline-game notification, the workbench/System links and Quit. It no longer repeats connection commands or status menu items.
+
+## Managed session
+
+The host launches its own executable elevated with the fixed `--loader --managed` arguments only after an authenticated System request. The elevated process has no console window. It publishes the phase to the existing shared memory, writes its session lines to `logs/ArkFramework.log`, and observes the one-way stop event. System reads those status lines and the last failure in the same place as core diagnostics. A workbench-managed session is identified as **Workbench** in System; a standalone `--loader` developer diagnostic remains a **Separate window** and is controlled by closing it.
 
 ## Failure semantics
 
-The existing phase, launchFailed and launchError fields still describe the publisher. The optional lastFailure field is null or an object with code and observedAtMs. The timestamp is UTC Unix milliseconds when the host first saw the failure. Zero is a valid error code when Windows supplied no further detail.
+The existing phase, launchFailed and launchError fields still describe the publisher. The optional lastFailure field is null or an object with code and observedAtMs. The timestamp is UTC Unix milliseconds when the host first saw the failure. Zero is a valid error code when Windows supplied no further detail. A failed launch attempt before a session exists, such as a denied UAC prompt, is recorded by the host loop once per explicit attempt; polling the same observation does not advance its timestamp.
 
-The host retains only one observation in memory. Polling the same failure does not advance its timestamp. The record survives loss of the publisher and Web service restart in the same process. A successful connection clears it. A new workbench process starts with no history. A failure that starts and ends entirely between observations can be missed. Two identical failures without an observed transition can be indistinguishable.
+The host retains only one observation in memory. The record survives loss of the publisher in the same process. A successful connection clears it. A new workbench process starts with no history. A failure that starts and ends entirely between observations can be missed. Two identical failures without an observed transition can be indistinguishable for a live publisher; each new explicit launch attempt is a distinct observation.
 
 ## Verification
 
 Build ArkFrameworkApp and web_host_tests using the repository Windows build instructions. Use a compatible workspace provider for integration tests. From the configured build directory run
 
 ```powershell
-ctest --output-on-failure -R '^(web_rules|web_transport|app_modes|web_host|web_single|browser_connection|browser_settings)$'
+ctest --output-on-failure -R '^(web_rules|web_transport|app_modes|web_runtime|runtime_layout|web_host|web_single|web_connect|browser_connection|browser_settings)$'
 ```
 
-The web_single fixtures cover owner separation, cancellation, publisher exit, timestamp stability and recovery. The browser_connection fixture checks the historical label, current state, UTC export and recovery without sending game commands.
+`web_connect` covers the authenticated `connect` command, same-origin checks, a failed launch attempt, stable failure timestamps, retry success, rejection after connection and the headless status-log sink. The `web_single` fixtures cover owner separation, cancellation, publisher exit, timestamp stability and recovery. `browser_connection` checks the historical label, current state, UTC export, Setup guide, action feedback and recovery without sending game commands.
 
 ## Remaining acceptance checks
 
 - On Windows, verify notification delivery under the current notification settings and confirm that opening System leaves an existing editor intact.
+- On Windows, confirm that System's **Enable game connection** shows one UAC prompt, produces no console window, reports a declined prompt as a Windows error, and writes the managed session status lines to the System log viewer.
 - Compare the installed build identifier in System with the deployed executable after switching versions. A running process can still serve the previous build.
 - Keep test reports local. The regression suite uses disposable workspaces and does not verify a live game session or a Windows consent prompt.

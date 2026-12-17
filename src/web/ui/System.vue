@@ -15,8 +15,12 @@ const session=computed(()=>sessionState(data.value))
 const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
 const showGuide=computed(()=>!state.connected && !data.value?.phase &&
   ["closed","gameFirst","missing","failed"].includes(session.value))
+const canEnable=computed(()=>!!data.value && !data.value.native && !data.value.phase &&
+  !state.connected && data.value.missingFiles.length===0 &&
+  ["closed","gameFirst","failed"].includes(session.value))
 const failure=computed(()=>state.connected ? null : lastFailure(data.value))
-const previous=computed(()=>!data.value?.launchFailed || waiting.value || session.value==="loading")
+const previous=computed(()=>session.value==="failed" ? false :
+  !data.value?.launchFailed || waiting.value || session.value==="loading")
 const errorCode=computed(()=>windowsCode(failure.value?.code ?? 0))
 function exportDiagnostics(){
   if(!data.value)return
@@ -42,6 +46,7 @@ function failureReason(code:number) {
     case 5: return t("访问被拒绝","Access denied")
     case 2: case 3: return t("找不到文件或路径","File or path not found")
     case 1460: case 258: return t("等待响应超时","Response timed out")
+    case 170: return t("上一个会话仍在关闭","The previous session is still closing")
     case 0xc0000005: return t("进程因访问冲突退出","Process exited after an access violation")
     default: return t("请查看下方运行日志","See the runtime log below")
   }
@@ -60,14 +65,20 @@ async function change(body:string) {
   feedback.value = ""
   try {
     await api.change(body)
-    feedback.value = body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
+    feedback.value = body==="connect"
+      ? t("已请求连接，请确认 Windows 权限提示","Connection requested. Approve the Windows permission prompt.")
+      : body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
   } catch (error) {
     const code = error instanceof HttpError ? error.status : 0
-    feedback.value = code === 409 ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
-      : code === 503 ? t("原生核心未连接","Core unavailable")
-      : code === 504 ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
-      : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
+    feedback.value = body==="connect"
+      ? code === 409 ? t("当前状态无法启用连接，请检查最新状态","Connection cannot start in the current state. Check current status.")
+        : code === 503 ? t("无法启动原生加载器","Native loader unavailable")
+        : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
+      : code === 409 ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
+        : code === 503 ? t("原生核心未连接","Core unavailable")
+        : code === 504 ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
+        : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
   }
   finally { await refresh(); pending.value = false }
 }
@@ -114,13 +125,14 @@ function manage(index:number, action:number) {
           <p v-if="session==='missing' || data.missingFiles.length">
             {{ t("请先补齐运行文件，再刷新状态。","Restore the missing runtime files, then refresh the status.") }}
           </p>
-          <p v-else-if="!data.tray">{{ t("系统托盘不可用，请重新打开工作台。","System tray unavailable. Reopen the workbench.") }}</p>
           <ol v-else>
             <li id="gameFirstHint" v-if="session==='gameFirst'">{{ t("没有可重连的会话，请先退出游戏。","No session is available to reconnect to. Close the game first.") }}</li>
-            <li>{{ t("右键任务栏托盘中的 ArkFramework，选择「Enable game connection…」。", "Right-click the ArkFramework tray icon and choose Enable game connection…") }}</li>
+            <li>{{ t("选择下方按钮启用连接。","Select Enable game connection below.") }}</li>
             <li>{{ t("如有 Windows 权限提示，请核对后确认。","If Windows asks for permission, review the prompt before approving.") }}</li>
             <li>{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</li>
           </ol>
+          <button id="enableConnection" v-if="!data.missingFiles.length" :disabled="pending || checking || !canEnable"
+            @click="change('connect')">{{ t("启用游戏连接","Enable game connection") }}</button>
         </aside>
         <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
           {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}

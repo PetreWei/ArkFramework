@@ -104,7 +104,8 @@ constexpr wchar_t managedArgs[] = L"--loader --managed";
 // Reuse the native loader entry point. No path or arguments come from the browser.
 ark::web::Launcher native_launcher(const fs::path& root) {
     using State = ark::web::LauncherState;
-    return [root, retryAt = ULONGLONG{}, failed = false](ark::web::CompanionAction action) mutable -> ark::web::Observation {
+    return [root, retryAt = ULONGLONG{}, failed = false, failure = DWORD{}](
+               ark::web::CompanionAction action) mutable -> ark::web::Observation {
         try {
             ark::runtime::Channel channel(root, false);
             if (channel.fresh()) return State::Connected;
@@ -124,21 +125,28 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             const auto session = current_session();
             if (session.diagnostic_loader) return State::Running;
             if (action == ark::web::CompanionAction::Inspect) {
-                if (failed) return State::Failed;
+                if (failed) return {State::Failed, 0, failure};
                 return {session.gamePid ? State::GameOpen : State::Ready, session.gamePid};
             }
             if (running_framework_pid()) {
-                notice(ark::ui::alreadyLoaded(), 0);
+                failed = false;
+                failure = 0;
                 return State::Running;
             }
-            const auto exe = module_path(nullptr);
-            const auto result = ShellExecuteW(nullptr, L"open", exe.c_str(), managedArgs,
-                                              root.c_str(), SW_SHOWNORMAL);
-            failed = reinterpret_cast<INT_PTR>(result) <= 32;
-            if (!failed) retryAt = GetTickCount64() + 5000;
-            return failed ? State::Failed : State::Running;
+            DWORD error = ERROR_SUCCESS;
+            if (!relaunch_elevated(error, managedArgs)) {
+                failed = true;
+                failure = error;
+                return {State::Failed, 0, failure};
+            }
+            failed = false;
+            failure = 0;
+            retryAt = GetTickCount64() + 5000;
+            return State::Running;
         } catch (...) {
-            return State::Failed;
+            failed = true;
+            failure = ERROR_GEN_FAILURE;
+            return {State::Failed, 0, failure};
         }
     };
 }
@@ -148,6 +156,7 @@ int run(bool check, bool managed) {
     const auto files = ark::runtime::inspect_files(root);
     if (check) return files.missing.empty() ? 0 : 2;
     if (!files.missing.empty()) {
+        if (managed) return 2;
         std::wstring message = ark::ui::missingFiles();
         for (const auto& file : files.missing) message += L"\n" + (root / file).wstring();
         return notice(message, 2);
@@ -157,9 +166,11 @@ int run(bool check, bool managed) {
     if (managed && (!stop.valid() || ark::companion::stopped(stop.get()))) return 6;
     const auto session = current_session();
     if (session.gamePid && running_framework_pid()) {
+        if (managed) return 0;
         return notice(ark::ui::coreRunning(), 0);
     }
     if (session.diagnostic_loader) {
+        if (managed) return 0;
         return notice(ark::ui::loaderRunning(), 0);
     }
 
@@ -167,12 +178,15 @@ int run(bool check, bool managed) {
     // original UAC caller must not block its replacement.
     constexpr auto name = L"Local\\ArkFramework.Interactive";
     if (!is_elevated()) {
+        // The Web host asks Windows for elevation before starting managed mode.
+        // A managed process therefore never prompts again or opens a console.
+        if (managed) return 1;
         ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, name));
         if (existing.valid() || GetLastError() == ERROR_ACCESS_DENIED) {
             return notice(ark::ui::checkTray(), 0);
         }
         DWORD error = 0;
-        if (relaunch_elevated(error, managed ? managedArgs : L"--loader")) {
+        if (relaunch_elevated(error, L"--loader")) {
             return 0;
         }
         return notice(std::wstring(ark::ui::launchError()) + std::to_wstring(error), 3);
@@ -180,13 +194,18 @@ int run(bool check, bool managed) {
     ScopedHandle lock(CreateMutexW(nullptr, FALSE, name));
     const DWORD status = GetLastError();
     if (!lock.valid()) {
+        if (managed) return 1;
         return notice(ark::ui::unknown(), 4);
     }
     if (status == ERROR_ALREADY_EXISTS) {
+        if (managed) return 0;
         return notice(ark::ui::alreadyRunning(), 0);
     }
-    if (const DWORD error = ensure_status_console()) {
-        return notice(std::wstring(ark::ui::windowError()) + std::to_wstring(error), 5);
+    if (!managed) {
+        const DWORD error = ensure_status_console();
+        if (error) {
+            return notice(std::wstring(ark::ui::windowError()) + std::to_wstring(error), 5);
+        }
     }
     ScopedHandle marker(managed ? CreateEventW(nullptr, TRUE, FALSE,
         ark::companion::managed_name(root).c_str()) : nullptr);
