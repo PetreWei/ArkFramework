@@ -20,22 +20,29 @@ const size=new ResizeObserver(([entry])=>{
 onMounted(()=>size.observe(header.value!))
 onUnmounted(()=>size.disconnect())
 const companion=ref<Settings>()
-watch(()=>state.connection==="online" && state.details && !state.connected && state.mode!=="system", (active,_,cleanup)=>{
-  if(!active)return
-  let disposed=false
-  let busy=false
-  async function refresh(){
-    if(document.hidden || busy)return
-    busy=true
-    try {
-      const settings=await api.read()
-      if(!disposed)companion.value=settings
-    } catch { if(!disposed)companion.value=undefined }
-    finally { busy=false }
+const settingsFailed=ref(false)
+const needsSettings=computed(()=>state.mode==="system" ||
+  (state.connection==="online" && state.details && !state.connected))
+let inFlight:Promise<void>|undefined
+function refreshSettings():Promise<void>{
+  if(!needsSettings.value || document.hidden)return Promise.resolve()
+  return inFlight ??= api.read().then(settings=>{
+    if(!needsSettings.value)return
+    companion.value=settings
+    settingsFailed.value=false
+  }).catch(()=>{
+    companion.value=undefined
+    settingsFailed.value=true
+  }).finally(()=>{inFlight=undefined})
+}
+watch(needsSettings,(active,_,cleanup)=>{
+  if(!active){
+    companion.value=undefined
+    settingsFailed.value=false
+    return
   }
-  void refresh()
-  const stop=visiblePoll(refresh,()=>2000)
-  cleanup(()=>{disposed=true;stop()})
+  void refreshSettings()
+  cleanup(visiblePoll(refreshSettings,()=>state.mode==="system"?1500:2000))
 },{immediate:true})
 // Recheck immediately when a core appears or the battle plugin becomes active.
 watch(()=>[companion.value?.native,companion.value?.plugins.find(p=>p.id===1)?.state].join("/"),()=>{
@@ -65,8 +72,10 @@ const status = computed(() => ({
     </nav>
     <div class="tools">
       <div class="connection" role="status">
-        <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
-        <button v-if="notice && !monitor && !state.connected && state.mode!=='system'" id="connectionNotice"
+        <button v-if="!notice && !monitor && state.connection==='online' && state.mode!=='system'" id="status"
+          :title="t('查看连接状态','View connection details')" @click="api.navigate('system')">{{ status }}</button>
+        <span v-else id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
+        <button v-if="notice && !monitor && state.mode!=='system'" id="connectionNotice"
           :title="t('查看连接状态','View connection details')" @click="api.navigate('system')">{{ notice }}</button>
         <span v-else-if="notice" id="connectionNotice">{{ notice }}</span>
       </div>
@@ -98,7 +107,7 @@ const status = computed(() => ({
         ? t("无法读取本地草稿，已暂停自动保存。","Cannot read the local draft. Autosave paused.")
         : t("草稿未写入磁盘，请先备份编队。","Draft not saved to disk. Back up your squad.") }}
   </div>
-  <System @settings="companion=$event" v-if="state.mode==='system'" :state="state" :api="api" />
+  <System :data="companion" :failed="settingsFailed" :refresh="refreshSettings" v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
       <StagePage v-if="page.view" :view="page.view"/>
@@ -112,8 +121,8 @@ const status = computed(() => ({
 
 <style scoped>
 .connection{display:flex;align-items:center;gap:8px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
-button#connectionNotice{font:inherit;padding:0;min-height:0;height:auto;background:none;border:0;border-radius:0;cursor:pointer}
-button#connectionNotice:hover{text-decoration:underline}
+button:is(#connectionNotice,#status){font:inherit;padding:0;min-height:0;height:auto;background:none;border:0;border-radius:0;cursor:pointer}
+button:is(#connectionNotice,#status):hover{text-decoration:underline}
 header #connectionNotice{color:#ffca74;border-inline-start:1px solid var(--soft);padding-inline-start:8px;white-space:nowrap}
 .connection:has(#connectionNotice) #status{white-space:nowrap}
 @media(max-width:1250px){

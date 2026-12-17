@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue"
+import { computed, onMounted, onUnmounted, ref, toRef } from "vue"
 import {visiblePoll} from "./polling"
 import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
 
-const {state,api} = defineProps<{state:Snapshot;api:Bridge}>()
+const props=defineProps<{state:Snapshot;api:Bridge;data?:Settings;failed:boolean;refresh:()=>Promise<void>}>()
+const {state,api,refresh}=props
+const data=toRef(props,"data")
 import {t} from "./i18n"
 import {companionLabel} from "./rules"
-const emit=defineEmits<{settings:[value:Settings|undefined]}>()
 const version = document.title.split(" · ").pop()
-const data = ref<Settings>()
+const logFailed=ref(false)
 const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
-const pending = ref(false), error = ref(""), feedback = ref("")
+const pending = ref(false), feedback = ref("")
 let stopPoll:(()=>void)|undefined
 let reading = false
 const checking=ref(false)
@@ -22,20 +23,29 @@ async function check(){
   finally { checking.value=false }
 }
 
-async function refresh() {
-  if (reading || document.hidden) return
+async function readLogs() {
+  if (reading || document.hidden || pause.value) return
   reading = true
   try {
-    data.value = await api.read()
-    if (!pause.value) raw.value = await api.logs()
-    error.value = ""
-  } catch {
-    data.value = undefined
-    error.value = t("无法读取系统状态","System unavailable")
-  } finally { reading = false; emit("settings",data.value) }
+    const text = await api.logs()
+    if (!pause.value) raw.value = text
+    logFailed.value = false
+  } catch { logFailed.value = true }
+  finally { reading = false }
 }
-onMounted(() => { void refresh(); stopPoll = visiblePoll(refresh, () => 1500) })
+onMounted(() => { void readLogs(); stopPoll = visiblePoll(readLogs, () => 1500) })
 onUnmounted(() => stopPoll?.())
+
+function failureReason(code:number) {
+  switch(code >>> 0){
+    case 1223: return t("操作已取消","Request cancelled")
+    case 5: return t("访问被拒绝","Access denied")
+    case 2: case 3: return t("找不到文件或路径","File or path not found")
+    case 1460: case 258: return t("等待响应超时","Response timed out")
+    case 0xc0000005: return t("进程因访问冲突退出","Process exited after an access violation")
+    default: return t("请查看下方运行日志","See the runtime log below")
+  }
+}
 
 const lines = computed(() => raw.value.split(/\r?\n/).filter(line => line &&
   (!severity.value || line.includes("]["+severity.value+"] ")) &&
@@ -83,11 +93,14 @@ function manage(index:number, action:number) {
   <main id="system" class="wrap">
     <div class="title">
       <h1>{{ t("系统","System") }} <small>{{ version }}</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
-      <span role="status">{{ error || feedback }}</span>
+      <span role="status">{{ failed ? t("无法读取系统状态","System unavailable") : feedback }}</span>
     </div>
     <div class="sysgrid">
       <section>
-        <h2>{{ t("运行状态","Runtime") }}</h2>
+        <div class="logbar">
+          <h2>{{ t("连接状态","Connection") }}</h2>
+          <button v-if="state.details && !state.connected" id="checkConnection" :disabled="checking" @click="check">{{ checking ? t("连接中","Connecting") : t("刷新","Refresh") }}</button>
+        </div>
         <dl>
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ data?.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
@@ -97,13 +110,10 @@ function manage(index:number, action:number) {
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
           </div>
         </dl>
-        <p v-if="state.details && !state.connected && data">
-          <button id="checkConnection" :disabled="checking" @click="check">{{ checking ? t("连接中","Connecting") : t("检查连接","Check connection") }}</button>
-        </p>
-        <p v-if="data?.launchFailed" class="launch-error" role="alert">
+        <p v-if="data?.launchFailed && !state.connected && !data.native" class="launch-error" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
           <span v-if="data.launchError"> · Windows {{ data.launchError }}</span>
-          <br>{{ t("请查看加载器窗口中的详细信息。","Check the launcher window for details.") }}
+          <br>{{ failureReason(data.launchError) }}
         </p>
         <p id="gameFirstHint" v-if="data?.launcher===6 && !data.phase && !data.native && !state.connected">
           {{ t("游戏已先启动，未检测到可重连的会话。请先退出游戏，启用连接后再从官方启动器打开游戏。","The game started first. No session is available to reconnect to. Close the game, enable the connection, then reopen the game from the official launcher.") }}
@@ -111,9 +121,9 @@ function manage(index:number, action:number) {
         <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
           {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}
         </p>
-        <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
+        <p v-if="data?.phase===2 && !data.native && !state.connected">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
         <p v-if="data?.phase===3 && !data.native && !state.connected">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
-        <p v-if="data && (data.phase===2 || data.phase===3)" id="waitHint">
+        <p v-if="data && !data.native && !state.connected && (data.phase===2 || data.phase===3)" id="waitHint">
           {{ data.managed && data.tray
             ? t("若要取消，请右键托盘图标并选择「停止等待游戏」。","To cancel, right-click the tray icon and choose Stop waiting for game.")
             : t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}
@@ -155,6 +165,7 @@ function manage(index:number, action:number) {
         <button @click="pause=!pause">{{ pause?t("继续","Resume"):t("暂停","Pause") }}</button>
         <button @click="download" :disabled="!lines.length">{{ t("导出","Export") }} · {{ lines.length }}</button>
       </div>
+      <p v-if="logFailed" class="launch-error" role="status">{{ t("无法刷新日志","Log refresh failed") }}</p>
       <pre tabindex="0">{{ [...lines].reverse().join("\n") || t("暂无匹配记录","No matching entries") }}</pre>
       <small>{{ t("最近 96 KiB · 新记录在前 · 导出当前筛选结果","Latest 96 KiB · Newest first · Export filtered entries") }}</small>
     </section>

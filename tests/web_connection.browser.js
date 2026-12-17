@@ -9,11 +9,11 @@ async page=>{
     else writes++
     return route.fulfill({json:mock})
   })
-  let launcher=1,phase=0,managed=0
+  let launcher=1,phase=0,managed=0,launchError=0
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET")return route.continue()
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native}})
+    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native,launchError,launchFailed:Number(!!launchError)}})
   })
   await page.reload()
   await page.locator("header #connectionNotice").waitFor()
@@ -46,6 +46,16 @@ async page=>{
   await blocked("Game running · Offline")
   await notice.click()
   await page.locator("#gameFirstHint").filter({hasText:"No session"}).waitFor()
+  const failLogs=route=>route.fulfill({status:503})
+  await page.route("**/api/v1/logs",failLogs)
+  await page.locator(".syslog .launch-error").waitFor()
+  if(!await page.locator("#gameFirstHint").isVisible())throw Error("Log failure cleared connection status")
+  await page.unroute("**/api/v1/logs",failLogs)
+  await page.locator(".syslog .launch-error").waitFor({state:"detached"})
+  launchError=3221225477
+  await page.locator(".sysgrid .launch-error[role=alert]").filter({hasText:"access violation"}).waitFor()
+  launchError=0
+  await page.locator(".sysgrid .launch-error[role=alert]").waitFor({state:"detached"})
   const before=reads
   await page.locator("#checkConnection").click()
   await page.waitForFunction(()=>!document.querySelector("#checkConnection")?.disabled)
@@ -82,6 +92,8 @@ async page=>{
   mock={connected:true,instance:"second",ready:true,training:[]}
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await notice.waitFor({state:"detached",timeout:1800})
+  await page.locator("button#status").click()
+  await page.locator("#system dd").filter({hasText:"Ready"}).waitFor()
   if(writes)throw Error("Recovery must never replay a command")
   return "Header diagnostics, session recovery and launch guards passed"
 }
