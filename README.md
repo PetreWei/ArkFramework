@@ -4,7 +4,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 - **Core** `ArkFramework.dll` manages plugin loading, unloading, hot reload and shared services.
 - **Launcher** `ArkFramework.exe` opens the local workbench in your browser.
-- **Damage meter** `plugins/damage_meter.dll` collects damage events and produces operator statistics.
+- **Optional Analytics plugin** `plugins/damage_meter.dll` collects damage events and produces operator statistics.
 
 > For study and research. Third-party tools may violate a game's terms of service. Use at your own risk.
 
@@ -33,7 +33,8 @@ src/resources/          Resource catalog and portrait decoding
 src/broker/             Headless connection broker and startup checks
 src/bootstrap/          Window message bootstrap
 plugins/common/         Shared IL2CPP runtime helpers
-plugins/damage_meter/   Damage statistics
+../ArkAnalytics/        Optional telemetry and CSV export (separate checkout)
+../ArkOperation/        Optional local provider and plugin (separate checkout)
 tests/                  Unit, lifecycle and native hook tests
 third_party/            cpp-httplib、MinHook 1.3.4
 cmake/                  Build, test and packaging rules
@@ -53,7 +54,7 @@ cmake --build --preset daily
 
 The daily preset installs into `build/msvc-daily/release`. It leaves the running workspace and its data untouched. Use the browser preset for tests and verified releases.
 
-Build the core, SDK fixtures and bundled plugin without installing Node.js:
+Build the core and SDK fixtures without installing Node.js:
 
 ```sh
 cmake --preset core
@@ -63,14 +64,14 @@ ctest --preset core
 
 ### Local integration tests
 
-The optional integration preset uses an independent local provider checkout at `plugins/local_battle`. The public browser and release presets remain independent of that checkout. Use a matching Playwright installation resolvable by Node, Chromium (or set `ARK_CHROMIUM` to its executable), a prepared `runtime/data/resource-index.tsv` and a sibling `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`.
+The optional integration preset uses sibling ArkOperation and ArkAnalytics checkouts. The public browser and release presets remain independent of that checkout. Use a matching Playwright installation resolvable by Node, Chromium (or set `ARK_CHROMIUM` to its executable), a prepared `runtime/data/resource-index.tsv` and a sibling `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`.
 
 Run from the repository root. The browser fixtures use disposable workspaces and a mock service.
 
 ```sh
-cmake -S plugins/local_battle --preset release
-cmake --build plugins/local_battle/out/msvc -j 4
-ctest --test-dir plugins/local_battle/out/msvc --output-on-failure
+cmake -S ../ArkOperation --preset release
+cmake --build ../ArkOperation/out/msvc -j 4
+ctest --test-dir ../ArkOperation/out/msvc --output-on-failure
 cmake --preset integration
 cmake --build --preset integration
 ctest --preset integration
@@ -126,7 +127,7 @@ ctest --preset browser
 
 Find outputs in `build/msvc-browser/dist`. The [web preset](docs/browser.md#standalone-build) builds the browser host and a subset of tests.
 
-After a full build, run `cmake --build --preset browser --target damage_meter` for just the meter. Back up installed DLLs before updating. Builds do not deploy or back up plugins.
+To include Analytics, configure with `cmake --preset browser -DARK_ANALYTICS_SOURCE:PATH=../ArkAnalytics` before building. Leave the path empty for a framework-only build. Back up installed DLLs before updating. Builds do not deploy or back up plugins.
 
 ## Usage
 
@@ -136,7 +137,7 @@ Keep this release layout together when moving the installation.
 ArkFramework.exe
 runtime\ArkFramework.dll
 runtime\ArkBootstrap.dll
-runtime\plugins\damage_meter.dll
+runtime\plugins\
 runtime\data\
 runtime\config\
 runtime\logs\
@@ -175,7 +176,7 @@ Releases use `runtime` for plugins, logs and settings. Development builds use th
 
 `ctest --preset browser` includes the following checks.
 
-- `damage_meter_tests` covers event history, statistics and stage name indexing.
+- With Analytics enabled, `damage_meter_tests` covers event history, statistics and stage name indexing.
 - `lifecycle_tests` checks real DLLs, dependencies, services and shutdown.
 - `native_hook_tests` checks shared chains, enable and disable operations and cross-thread teardown.
 

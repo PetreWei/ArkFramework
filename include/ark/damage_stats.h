@@ -47,28 +47,35 @@ struct ActorRow {
     std::array<DamageTotals, kDamageTypeCount> types{};
 };
 
+// Only accepted damage and healing contribute to the corresponding timeline.
+struct AppliedEvent {
+    enum Kind { Ignored, Started, Damage, Healing, Other } kind = Ignored;
+    double amount = 0;
+};
+
 // Per-actor totals of one battle, rebuilt by replaying the event history.
 class BattleStats {
 public:
     // Applies one event. Events at or below the last consumed sequence are ignored, so
     // replaying the same history is idempotent.
-    void consume(const ArkEventV1& event) {
+    AppliedEvent consume(const ArkEventV1& event) {
         if (event.sequence && event.sequence <= sequence) {
-            return;
+            return {};
         }
-        sequence = event.sequence;
+        if (event.sequence) sequence = event.sequence; // Unsequenced samples do not rewind the cursor.
         if (event.kind == ARK_BATTLE_START) {
             start_battle(event);
-            return;
+            return {AppliedEvent::Started};
         }
         game_time = std::max(game_time, event.game_time);
         if (event.kind == ARK_BATTLE_END) {
             ended = true;
-            return;
+            return {AppliedEvent::Other};
         }
         if (event.kind == ARK_DAMAGE || event.kind == ARK_ELEMENTAL) {
-            add_damage(event);
+            return add_damage(event);
         }
+        return {AppliedEvent::Other};
     }
 
     double duration() const { return std::max(0.0, game_time - start_time); }
@@ -116,27 +123,27 @@ private:
         ended = false;
     }
 
-    void add_damage(const ArkEventV1& event) {
+    AppliedEvent add_damage(const ArkEventV1& event) {
         if (!event.actor_id[0] || !std::isfinite(event.calculated_damage) ||
             !std::isfinite(event.actual_damage)) {
-            return;
+            return {};
         }
         if (event.kind == ARK_DAMAGE && event.damage_type == ARK_DAMAGE_HEAL) {
             ActorRow& actor = rows[event.actor_id];
             actor.id = event.actor_id;
             actor.healing += std::abs(event.actual_damage);
-            return;
+            return {AppliedEvent::Healing, std::abs(event.actual_damage)};
         }
         const int type = damage_type_index(event.damage_type);
         if (event.kind == ARK_DAMAGE && type < 0) {
-            return;
+            return {};
         }
         ActorRow& row = rows[event.actor_id];
         row.id = event.actor_id;
         // Elemental buildup is tracked separately and never counts as HP damage.
         if (event.kind == ARK_ELEMENTAL) {
             row.elemental_buildup += std::abs(event.calculated_damage);
-            return;
+            return {AppliedEvent::Other};
         }
         const double calculated = std::abs(event.calculated_damage);
         const double actual = std::abs(event.actual_damage);
@@ -145,6 +152,7 @@ private:
         DamageTotals& totals = row.types[static_cast<std::size_t>(type)];
         totals.calculated += calculated;
         totals.actual += actual;
+        return {AppliedEvent::Damage, actual};
     }
 };
 

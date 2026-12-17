@@ -24,8 +24,10 @@ else()
 endif()
 
 set(expected ArkFramework.exe LICENSE licenses/MinHook.txt licenses/VUE-LICENSE.txt
-    licenses/cpp-httplib.txt runtime/ArkBootstrap.dll runtime/ArkFramework.dll
-    runtime/plugins/damage_meter.dll)
+    licenses/cpp-httplib.txt runtime/ArkBootstrap.dll runtime/ArkFramework.dll)
+if(EXISTS "${output}/runtime/plugins/damage_meter.dll")
+    list(APPEND expected runtime/plugins/damage_meter.dll)
+endif()
 if(release_layout STREQUAL "local")
     list(APPEND expected ArkWorkspace.dll runtime/plugins/local_battle.dll runtime/data/resource-index.tsv
         runtime/data/enemy-index.json)

@@ -15,7 +15,7 @@ function(run)
     execute_process(COMMAND ${ARGV} WORKING_DIRECTORY "${root}" COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 # Public verification runs independently of local integration fixtures.
-run("${CMAKE_COMMAND}" --preset browser "-DARK_TEST_COMPANION:FILEPATH=")
+run("${CMAKE_COMMAND}" --preset browser "-DARK_ANALYTICS_SOURCE:PATH=" "-DARK_TEST_COMPANION:FILEPATH=")
 run("${CMAKE_COMMAND}" --build --preset browser)
 run("${CMAKE_CTEST_COMMAND}" --preset browser)
 run("${CMAKE_COMMAND}" --install "${root}/build/msvc-browser" --prefix "${output}")

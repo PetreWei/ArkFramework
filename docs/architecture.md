@@ -20,7 +20,7 @@ The standalone [SDK](plugin-sdk.md#standalone-sdk) exposes two headers through `
 
 The manager validates safe DLL leaf names before consulting the host policy. The application supplies `permitted_plugin` and `open_plugin_control` at link time. The worker owns the control object and polls it after queued requests. If the worker exits with an exception, the manager rejects further requests and the core transitions to failed on its next health check. Neither function is part of the public SDK.
 
-`src/app/plugin_policy.h` reserves the retired workspace DLL and assigns the two Web management IDs. Discovery still accepts other SDK plugins. `src/runtime_status.h` defines the fixed Status8 layout, with slot zero reserved. Both the Web service and the worker use the same management list. The worker accepts management requests only for recognized slots it has observed. Web control tests run only in Web builds and use an isolated fixture in place of an installed plugin.
+The core publishes PluginStatus1 for each runtime directory. Slot zero stays retired. Slots 1 and 2 retain the original built-in IDs. Slots 3 through 127 are allocated on first active observation and never recycled within a session. A core restart requires a fresh System snapshot. Upgrade the host and core together. The plugin ABI remains unchanged.
 
 Review ABI and frame changes together with the runtime and fixture migration. The previous ABI included ImGui context and input callbacks. Existing ABI 1 plugins cannot consume the ABI 2 table. Browser features, application-specific services and release packaging can be reviewed separately.
 
@@ -100,15 +100,19 @@ Configure a browser build with `-DARK_TEST_COMPANION=<absolute DLL path>` to sta
 
 ## Module boundaries in 8.9
 
-The application uses stable plugin keys for presentation. The legacy file and slot mappings live in `src/app/plugin_policy.h`. Only the entries in this allowlist can receive management commands. Other DLLs with ordinary ASCII filenames appear as files in System. Discovery never loads those files or grants them control IDs. The retired workspace plugin stays hidden.
+System identifies other plugins by file key. Disk inventory alone confers no control privileges. Only the core owns the mapping from command IDs to plugin files. Commands carry the current PID, numeric slot and action. The worker never reads a path from the browser or the shared name table. Unregistered, excess and unsupported entries cannot receive commands.
 
-| Key | Display name | Existing file | Status8 slot |
+| Key | Display name | Existing file | Management slot |
 | --- | --- | --- | --- |
 | `ark.operation` | Operation | `local_battle.dll` | 1 |
 | `ark.analytics` | Analytics | `damage_meter.dll` | 2 |
 
 The workbench loads an optional Operation provider from `ArkWorkspace.dll`. The provider table in `include/ark/provider_api.h` defines the lifetime and callback shape. The operation contract in `include/ark/workspace.h` binds the query IDs and protocol version. The export remains `ark_workspace_open_v1`. Existing data directories, storage keys, wire fields and service names remain valid.
 
-Analytics builds with the framework or from its own CMake entry point. With the MSVC environment active, run `cmake -S plugins/damage_meter -B build/analytics -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build build/analytics`. This build uses the public checkout's headers and shared plugin sources. It requires no Operation sources.
+Analytics builds from a sibling checkout, independently or through ARK_ANALYTICS_SOURCE. With the MSVC environment active, run `cmake -S ../ArkAnalytics -B build/analytics -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build build/analytics`. This build uses the public checkout's headers and shared plugin sources. It requires no Operation sources.
 
-The analytics consumer owns export statistics. Operation reads the event stream with a separate cursor for a local battle. Sharing a mutable accumulator would couple their reset and unload lifetimes. The two readers use the same statistics implementation.
+## Session ownership and statistics
+
+Operation owns its endpoint, configuration, catalog, action scheduler and live metrics. Commands receive the session context explicitly. The native callback boundary owns the context for the module lifetime. Closing the endpoint invalidates its cached identity. Analytics owns the event history and meter in one backend. It releases both after callbacks drain and capture stops.
+
+The shared BattleStats model accepts events once by sequence and returns the applied kind and amount. Operation builds the HUD and history series from these results. Analytics sorts rows only when exporting a completed battle. The two consumers have independent cursors so reading a live snapshot never consumes events needed for export.

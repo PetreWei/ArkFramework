@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 root = Path(__file__).resolve().parents[1]
-plugin = root / "plugins/local_battle"
+plugin = root.parent / "ArkOperation"
 ui = (root / "src/web/ui/capacity.ts").read_text(encoding="utf8")
 storage = (plugin / "web/SquadRepository.h").read_text(encoding="utf8")
 model = (plugin / "src/Model.h").read_text(encoding="utf8")

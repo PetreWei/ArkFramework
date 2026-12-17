@@ -31,7 +31,7 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_release.py" "${CMAKE_COMMAND}")
   add_test(NAME install_layout COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/install_layout.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "$<CONFIG>")
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/install_layout.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "$<CONFIG>" "$<TARGET_EXISTS:damage_meter>")
   add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/migrate_runtime.py" "${CMAKE_COMMAND}")
   add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
   add_test(NAME runtime_layout COMMAND "${Python3_EXECUTABLE}"

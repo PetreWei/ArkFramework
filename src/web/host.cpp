@@ -1,3 +1,4 @@
+#include <charconv>
 #include <ark/runtime_paths.h>
 #include "host.h"
 
@@ -241,8 +242,15 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             res.status = !stopping && connectionStop && connectionStop->cancel_wait() ? 204 : 409;
             return;
         }
-        if (body.starts_with("plugin:") && body.size() >= 12 && body[8] == ':' && body[10] == ':') {
-            res.status = system.change(body[7] - '0', body[9] - '0', body.substr(11));
+        if (body.starts_with("plugin:")) {
+            res.status = 400;
+            const auto end = body.find(':', 7);
+            if (end == std::string::npos || end + 3 >= body.size() || body[end+2] != ':' || body[7] == '0') return;
+            size_t id{};
+            const auto parsed = std::from_chars(body.data()+7, body.data()+end, id);
+            if (parsed.ec != std::errc{} || parsed.ptr != body.data()+end ||
+                body.find_first_not_of("0123456789", end+3) != std::string::npos) return;
+            res.status = system.change(id, body[end+1] - '0', body.substr(end+3));
             return;
         }
         auto sep = body.find('=');

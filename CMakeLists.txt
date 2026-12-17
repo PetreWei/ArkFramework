@@ -102,7 +102,10 @@ endif()
 if(ARK_WEB)
   include(cmake/workbench.cmake)
 endif()
-add_subdirectory(plugins/damage_meter)
+set(ARK_ANALYTICS_SOURCE "" CACHE PATH "Optional ArkAnalytics checkout")
+if(ARK_ANALYTICS_SOURCE)
+  add_subdirectory("${ARK_ANALYTICS_SOURCE}" analytics)
+endif()
 
 # Only the daily entry point and the runtime are distributed. Test hosts,
 # diagnostic utilities and any third-party plugins stay in the build tree.
@@ -111,7 +114,10 @@ install(FILES "$<TARGET_FILE:ArkFramework>"
 foreach(dir IN ITEMS data config logs cache)
   install(DIRECTORY DESTINATION "runtime/${dir}")
 endforeach()
-install(FILES "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
+install(DIRECTORY DESTINATION runtime/plugins)
+if(TARGET damage_meter)
+  install(FILES "$<TARGET_FILE:damage_meter>" DESTINATION runtime/plugins)
+endif()
 install(FILES LICENSE DESTINATION . COMPONENT Web)
 install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.txt)
 
@@ -125,6 +131,9 @@ if(BUILD_TESTING)
   add_executable(sdk_contract_tests tests/sdk_contract.cpp)
   target_link_libraries(sdk_contract_tests PRIVATE Ark::PluginSDK)
   add_test(NAME sdk_contract COMMAND sdk_contract_tests)
+  add_executable(battle_stats_tests tests/battle_stats.cpp)
+  target_link_libraries(battle_stats_tests PRIVATE ark_headers)
+  add_test(NAME battle_stats COMMAND battle_stats_tests)
   add_executable(workspace_pipe_tests tests/workspace_pipe.cpp)
   target_link_libraries(workspace_pipe_tests PRIVATE ark_headers user32)
   add_test(NAME workspace_pipe COMMAND workspace_pipe_tests)
@@ -139,8 +148,6 @@ if(BUILD_TESTING)
   add_executable(portrait_tests tests/portrait_tests.cpp)
   target_link_libraries(portrait_tests PRIVATE ark_resources)
   add_test(NAME portrait_decode COMMAND portrait_tests)
-  add_executable(damage_meter_tests tests/damage_meter_tests.cpp)
-  target_link_libraries(damage_meter_tests PRIVATE ark_headers ark_csv)
 
   add_executable(lifecycle_tests tests/lifecycle_tests.cpp
     $<TARGET_OBJECTS:ark_plugin_runtime> $<TARGET_OBJECTS:ark_native_hooks>)
@@ -175,7 +182,7 @@ if(BUILD_TESTING)
     target_link_libraries(${fixture_target} PRIVATE Ark::PluginSDK)
   endforeach()
   ark_output_directory("${ARK_TEST_DIRECTORY}"
-    sdk_contract_tests workspace_pipe_tests resource_catalog_tests portrait_tests damage_meter_tests
+    sdk_contract_tests battle_stats_tests workspace_pipe_tests resource_catalog_tests portrait_tests
     lifecycle_tests native_hook_tests ${ark_fixtures})
 
   if(ARK_WEB)
@@ -184,15 +191,20 @@ if(BUILD_TESTING)
     set_tests_properties(web_plugin_control PROPERTIES TIMEOUT 40)
     add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
   endif()
-  add_test(NAME damage_meter_model COMMAND damage_meter_tests)
+  if(TARGET damage_meter_tests)
+    ark_output_directory("${ARK_TEST_DIRECTORY}" damage_meter_tests)
+    add_test(NAME damage_meter_model COMMAND damage_meter_tests)
+    set_tests_properties(damage_meter_model PROPERTIES LABELS regression)
+    set(analytics_test damage_meter_tests)
+  endif()
   if(ARK_WEB AND ARK_INTEGRATION)
-    set(native_default "${CMAKE_SOURCE_DIR}/plugins/local_battle/out/msvc")
-    if(NOT EXISTS "${native_default}/CMakeCache.txt" AND EXISTS "${CMAKE_SOURCE_DIR}/build/sys-native/CMakeCache.txt")
-      set(native_default "${CMAKE_SOURCE_DIR}/build/sys-native")
+    set(native_default "${CMAKE_SOURCE_DIR}/../ArkOperation/out/msvc")
+    if(NOT EXISTS "${native_default}/CMakeCache.txt" AND EXISTS "${CMAKE_SOURCE_DIR}/build/operation/CMakeCache.txt")
+      set(native_default "${CMAKE_SOURCE_DIR}/build/operation")
     endif()
     set(ARK_NATIVE_TEST_BUILD "${native_default}" CACHE PATH "Configured local battle test build")
     set_tests_properties(app_modes web_single web_connect workspace_mock web_transport
-      web_metrics damage_meter_model verify_battle PROPERTIES LABELS regression)
+      web_metrics verify_battle PROPERTIES LABELS regression)
     add_custom_target(regression
       COMMAND "${CMAKE_COMMAND}" --build "${ARK_NATIVE_TEST_BUILD}" --config "$<CONFIG>"
         --target battle_session_tests application_tests
@@ -201,13 +213,15 @@ if(BUILD_TESTING)
         --no-tests=error --output-on-failure -R "^battle_session$"
       COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${ARK_NATIVE_TEST_BUILD}" -C "$<CONFIG>"
         --no-tests=error --output-on-failure -R "^application$"
-      DEPENDS ArkFrameworkApp workspace_fixture damage_meter_tests
+      DEPENDS ArkFrameworkApp workspace_fixture ${analytics_test}
       USES_TERMINAL VERBATIM)
   endif()
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME plugin_reload_queue COMMAND lifecycle_tests --reload-check "$<TARGET_FILE:fixture>")
   set_tests_properties(plugin_reload_queue PROPERTIES TIMEOUT 40)
   add_test(NAME native_hook_lifetime COMMAND native_hook_tests "${ARK_TEST_DIRECTORY}")
-  add_test(NAME graphical_plugin_lifecycle COMMAND ArkFrameworkHost --self-test)
-  set_tests_properties(graphical_plugin_lifecycle PROPERTIES TIMEOUT 75 RUN_SERIAL TRUE)
+  if(TARGET damage_meter)
+    add_test(NAME graphical_plugin_lifecycle COMMAND ArkFrameworkHost --self-test)
+    set_tests_properties(graphical_plugin_lifecycle PROPERTIES TIMEOUT 75 RUN_SERIAL TRUE)
+  endif()
 endif()

@@ -4,6 +4,7 @@
 #include "../runtime_files.h"
 #include "../app/plugin_policy.h"
 #include "game_window.h"
+#include <algorithm>
 #include <fstream>
 #include <set>
 #include <mutex>
@@ -31,7 +32,7 @@ public:
     std::string describe(bool tray, const ConnectionSnapshot& connection, const std::string& build) const {
         const auto& session = connection.session;
         runtime::Channel channel(root_, false);
-        const auto* s = channel.fresh() ? channel.get() : nullptr;
+        auto* s = channel.fresh() ? channel.get() : nullptr;
         const auto files = runtime::inspect_files(root_);
         std::string missing;
         for (const auto& file : files.missing) {
@@ -76,8 +77,7 @@ public:
                    std::to_string(installed) + ",\"state\":" +
                    std::to_string(s ? s->states[i] : 0) + "}";
         }
-        // Files outside the control allowlist are inventory only. Never load them
-        // for metadata and never map a browser-provided name to a command.
+        // Disk inventory alone grants no control rights.
         std::set<std::string> extras;
         std::error_code ec;
         for (fs::directory_iterator it(root_/"plugins",ec), end; !ec && it!=end; it.increment(ec)) {
@@ -92,6 +92,21 @@ public:
                 if (!managed) extras.insert(name);
             }
         }
+        if (s) for (size_t i = std::size(app::registry); i < runtime::slot_count; ++i) {
+            const auto state = InterlockedCompareExchange(&s->states[i], 0, 0);
+            if (!state) continue;
+            const auto& leaf = s->names[i];
+            std::string name(leaf, strnlen_s(leaf, sizeof leaf));
+            if (!app::manageable(name)) continue;
+            auto it = std::find_if(extras.begin(), extras.end(), [&](const auto& f) {
+                return !_stricmp(f.c_str(), name.c_str());
+            });
+            const bool installed = it != extras.end();
+            if (installed) extras.erase(it);
+            out += ",{\"id\":" + std::to_string(i) + ",\"key\":\"file:" + name +
+                   "\",\"name\":\"" + name + "\",\"installed\":" + std::to_string(installed) +
+                   ",\"state\":" + std::to_string(state) + "}";
+        }
         for (const auto& name:extras)
             out += ",{\"id\":0,\"key\":\"file:"+name+"\",\"name\":\""+name+"\",\"installed\":1,\"state\":0}";
         return out + "]}";
@@ -100,7 +115,7 @@ public:
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
         if (id == 0) return 400;
-        if (id >= std::size(app::registry) || action < runtime::Load || action > runtime::Reload)
+        if (id >= runtime::slot_count || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);
         if (!lock) return 409;

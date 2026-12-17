@@ -103,11 +103,6 @@ std::shared_ptr<Plugin> PluginManager::create_plugin(const std::filesystem::path
     plugin->source = root_ / "plugins" / leaf;
     plugin->key = path_key(leaf);
     plugin->name = to_utf8(leaf);
-    // A unique shadow copy per generation keeps the source file replaceable
-    // while the module is mapped.
-    plugin->shadow = root_ / "cache" /
-                     (leaf.stem().wstring() + L"-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
-                      std::to_wstring(++shadow_generation_) + L".dll");
     std::lock_guard lock(mutex_);
     plugins_.push_back(plugin);
     return plugin;
@@ -118,10 +113,22 @@ std::shared_ptr<Plugin> PluginManager::create_plugin(const std::filesystem::path
 bool PluginManager::map_plugin(Plugin& plugin, ArkPluginInitialize& initialize,
                                std::vector<std::filesystem::path>& dependencies,
                                std::string& reason) {
-    std::error_code error;
-    if (!std::filesystem::copy_file(plugin.source, plugin.shadow,
-                                    std::filesystem::copy_options::none, error)) {
+    // A recycled PID can leave an earlier session's generation in the cache.
+    // Claim a path only after exclusive creation so rollback cannot delete a foreign file.
+    const auto prefix = plugin.source.stem().wstring() + L"-" + std::to_wstring(GetCurrentProcessId()) + L"-";
+    for (unsigned attempt = 0; attempt < 128; ++attempt) {
+        auto candidate = root_ / "cache" / (prefix + std::to_wstring(++shadow_generation_) + L".dll");
+        std::error_code error;
+        if (std::filesystem::copy_file(plugin.source, candidate, std::filesystem::copy_options::none, error)) {
+            plugin.shadow = std::move(candidate);
+            break;
+        }
+        if (error == std::errc::file_exists) continue;
         reason = "Copy failed: " + error.message();
+        return false;
+    }
+    if (plugin.shadow.empty()) {
+        reason = "No unused cache generation available";
         return false;
     }
     plugin.module =
@@ -277,7 +284,7 @@ bool PluginManager::fail_load(const std::shared_ptr<Plugin>& plugin, const std::
         std::lock_guard lock(plugin->mutex);
         plugin->shutdown_complete = true;
     }
-    if (!plugin->module) {
+    if (!plugin->module && !plugin->shadow.empty()) {
         std::error_code error;
         std::filesystem::remove(plugin->shadow, error);
     }

@@ -32,7 +32,8 @@
       "binaryDir": "${sourceDir}/build/msvc-integration",
       "cacheVariables": {
         "ARK_INTEGRATION": "ON",
-        "ARK_TEST_COMPANION": "${sourceDir}/plugins/local_battle/out/msvc/web/ArkWorkspace.dll",
+        "ARK_ANALYTICS_SOURCE": "${sourceDir}/../ArkAnalytics",
+        "ARK_TEST_COMPANION": "${sourceDir}/../ArkOperation/out/msvc/web/ArkWorkspace.dll",
         "ARK_BROWSER_TEST_DATA": "${sourceDir}/runtime/data"
       }
     },

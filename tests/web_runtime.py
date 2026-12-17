@@ -41,7 +41,9 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     runtime = root / "runtime" if (root / "runtime").is_dir() else root
     targets = [root / "ArkFramework.exe", runtime / "ArkFramework.dll",
-               runtime / "ArkBootstrap.dll", runtime / "plugins/damage_meter.dll"]
+               runtime / "ArkBootstrap.dll"]
+    if (runtime / "plugins/damage_meter.dll").exists():
+        targets.append(runtime / "plugins/damage_meter.dll")
     if (runtime / "plugins/local_battle.dll").exists():
         targets.append(runtime / "plugins/local_battle.dll")
     if (root / "ArkWorkspace.dll").exists():

@@ -12,16 +12,29 @@ class WorkbenchControl final : public PluginControl {
     PluginManager& manager_;
     runtime::Channel channel_;
     std::array<bool, runtime::slot_count> known_{};
+    // Never resolve command targets from the writable status mapping.
+    std::array<std::string, runtime::slot_count> files_{};
+    size_t count_ = std::size(app::registry);
+
+    void discover(const std::string& file) {
+        if (count_ == files_.size() || !app::manageable(file)) return;
+        for (size_t i = 1; i < count_; ++i)
+            if (!_stricmp(files_[i].c_str(), file.c_str())) return;
+        files_[count_] = file;
+        strcpy_s(channel_.get()->names[count_], file.c_str());
+        ++count_;
+    }
     ULONGLONG next_update_ = 0;
 
     void publish() {
         auto* status = channel_.get();
         if (!status) return;
         const auto snapshot = manager_.views();
-        for (size_t i = 1; i < known_.size(); ++i) {
+        for (const auto& view : snapshot) if (view.active) discover(view.file);
+        for (size_t i = 1; i < count_; ++i) {
             auto state = known_[i] ? runtime::Inactive : runtime::Missing;
             for (const auto& view : snapshot) {
-                if (_stricmp(view.file.c_str(), app::registry[i].file)) continue;
+                if (_stricmp(view.file.c_str(), files_[i].c_str())) continue;
                 known_[i] = true;
                 state = view.active ? runtime::Active :
                         view.state == PluginState::Failed ? runtime::Failed :
@@ -37,7 +50,10 @@ class WorkbenchControl final : public PluginControl {
 
 public:
     WorkbenchControl(PluginManager& manager, const std::filesystem::path& root)
-        : manager_(manager), channel_(root, true) { publish(); }
+        : manager_(manager), channel_(root, true) {
+        for (size_t i = 1; i < count_; ++i) files_[i] = app::registry[i].file;
+        publish();
+    }
 
     void poll() override {
         auto* status = channel_.get();
@@ -48,7 +64,7 @@ public:
             const auto action = cmd % 10;
             bool ok = false;
             if (channel_.fresh() && index > 0 && index < known_.size() && known_[index]) {
-                const auto* file = app::registry[index].file;
+                const auto* file = files_[index].c_str();
                 if (action == runtime::Reload) ok = manager_.reload_now(file);
                 if (action == runtime::Unload) ok = manager_.unload_now(file);
                 if (action == runtime::Load) ok = manager_.load_now(file);

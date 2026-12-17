@@ -8,8 +8,8 @@
 
 // Fixed local control surface. No paths, arbitrary plugin names or code from the client.
 namespace ark::runtime {
-// Status8 slot zero is retired. Keep the remaining command IDs stable.
-inline constexpr std::size_t slot_count = 3;
+// Slot zero is retired. Keep the remaining command IDs stable.
+inline constexpr std::size_t slot_count = 128;
 enum State : LONG { Missing, Active, Inactive, Failed, Busy };
 enum Action : LONG { Load = 1, Unload, Reload };
 
@@ -17,9 +17,10 @@ struct Snapshot {
     volatile LONG64 tick;
     volatile LONG pid, reserved, command, result;
     volatile LONG states[slot_count];
+    char names[slot_count][256]; // Immutable after first state publication.
 };
 
-static_assert(sizeof(Snapshot) == 40 && offsetof(Snapshot, states) == 24);
+static_assert(offsetof(Snapshot, states) == 24);
 
 class Channel {
     HANDLE mapping_ = nullptr;
@@ -28,7 +29,7 @@ public:
     Channel(const std::filesystem::path& root, bool owner) {
         const auto suffix = directory_id(root);
         if (suffix.empty()) return;
-        const auto key = L"Local\\ArkFramework.Status8." + suffix;
+        const auto key = L"Local\\ArkFramework.PluginStatus1." + suffix;
         if (owner) {
             mapping_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                                           sizeof(Snapshot), key.c_str());

@@ -781,7 +781,7 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
 
 void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
     fs::create_directory(root / "plugins");
-    const auto leaf = web ? fs::path("damage_meter.dll") : file.filename();
+    const auto leaf = web ? fs::path("extra_test.dll") : file.filename();
     fs::copy_file(file, root / "plugins" / leaf);
     const auto name = leaf.string();
     const auto stem = leaf.stem().wstring();
@@ -805,10 +805,15 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
     static_assert(std::string_view(ark::app::registry[1].file) == "local_battle.dll");
     static_assert(std::string_view(ark::app::registry[2].file) == "damage_meter.dll");
     bool verified = false;
-    for (size_t i = 1; i < std::size(ark::app::registry); ++i) {
-        if (name != ark::app::registry[i].file) continue;
+    for (size_t i = 1; i <= std::size(ark::app::registry); ++i) {
+        if (name != (i == std::size(ark::app::registry) ? "extra_test.dll" : ark::app::registry[i].file)) continue;
         ark::web::System console(root);
         const auto pid = std::to_string(GetCurrentProcessId());
+        if (web) {
+            const auto report = console.describe(false, {}, "test");
+            ARK_CHECK(report.find(R"("id":3,"key":"file:extra_test.dll")") != std::string::npos);
+            ARK_CHECK(console.change(4, ark::runtime::Load, pid) == 409);
+        }
         ARK_CHECK(console.change(0, ark::runtime::Load, pid) == 400);
         ARK_CHECK(console.change(ark::runtime::slot_count, ark::runtime::Load, pid) == 400);
         ARK_CHECK(console.change(i, ark::runtime::Unload, "0") == 409);
@@ -882,7 +887,13 @@ void run_all(const Environment& env) {
     manager.log(1, "snapshot second");
     ARK_CHECK(snapshot.lines.size() == 1);
     ARK_CHECK(manager.refresh_logs(snapshot) && snapshot.lines.size() == 2);
+    const auto stale = env.root / "cache" / ("bad_abi-" + std::to_string(GetCurrentProcessId()) + "-1.dll");
+    const bool created = !fs::exists(stale);
+    if (created) std::ofstream(stale) << "reserved";
+    const auto size = fs::file_size(stale);
     test_abi_rejection(manager);
+    ARK_CHECK(fs::exists(stale) && fs::file_size(stale) == size);
+    if (created) fs::remove(stale);
     test_frame_callback_drain(manager, env);
     test_shutdown_refusal(manager, env);
     test_game_task_drain(manager, env);
