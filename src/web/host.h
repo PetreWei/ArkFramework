@@ -8,7 +8,7 @@ namespace ark::web {
 // Open is invoked on startup and reactivation. Never persist or log the URL.
 using Open = std::function<bool(const std::string&)>;
 int serve(const std::filesystem::path& root, const Open& open, int idleSeconds = 60);
-// Only the local tray dispatches this callback. HTTP can read readiness only.
+// The host loop owns the callback. HTTP and the tray read status through StatusBroker.
 // Stable values exposed by /api/v1/system.
 enum class LauncherState {
     Unavailable = 0, Ready = 1, Running = 2, Connected = 3, Missing = 4, Failed = 5,

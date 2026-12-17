@@ -3,6 +3,7 @@
 
 #include "host.h"
 #include "game_window.h"
+#include "status_broker.h"
 #include "../src/launcher_status.h"
 #include "../src/companion_stop.h"
 #include "../src/loader/scoped_handle.h"
@@ -28,20 +29,24 @@ int main(int argc, char** argv) {
         using namespace ark::companion;
         using ark::launcher::Phase;
         const std::filesystem::path root(argv[1]);
+        ark::web::StatusBroker broker(root);
+        broker.publish(ark::web::LauncherState::Ready);
         StopSignal signal(root);
         ark::launcher::Publisher status(root);
         status.update(Phase::Waiting);
+        const auto standalone = broker.snapshot();
+        if (standalone.state() != ark::web::LauncherState::Waiting || standalone.managedWait()) return 9;
         if (!signal.prepare() || waiting(root) || signal.cancel_wait()) return 2;
         {
             ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
             if (!marker.valid() || !managed(root) || !waiting(root)) return 3;
             for (auto phase : {Phase::Loading, Phase::Connected, Phase::Failed, Phase::Starting}) {
                 status.update(phase);
-                if (waiting(root) || signal.cancel_wait()) return 4;
+                if (broker.snapshot().managedWait() || waiting(root) || signal.cancel_wait()) return 4;
             }
             for (auto phase : {Phase::Waiting, Phase::RestartRequired}) {
                 status.update(phase);
-                if (!signal.prepare()) return 5;
+                if (!broker.snapshot().managedWait() || !signal.prepare()) return 5;
                 ark::loader::ScopedHandle observer(OpenEventW(SYNCHRONIZE, FALSE, stop_name(root).c_str()));
                 if (!observer.valid() || stopped(observer.get()) || !signal.cancel_wait()) return 6;
                 if (!stopped(observer.get()) || signal.prepare()) return 7;

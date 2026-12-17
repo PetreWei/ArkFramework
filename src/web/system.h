@@ -1,6 +1,6 @@
 #pragma once
 #include <ark/runtime_paths.h>
-#include "../companion_stop.h"
+#include "status_broker.h"
 #include "../runtime_files.h"
 #include "../app/plugin_policy.h"
 #include "game_window.h"
@@ -27,8 +27,8 @@ public:
                                           std::wstring(value.begin(),value.end()).c_str(), config().c_str());
     }
 
-    std::string describe(bool tray, int launcher = 0, const std::string& build = {}) const {
-        const auto session = ark::launcher::read(root_);
+    std::string describe(bool tray, const ConnectionSnapshot& connection, const std::string& build) const {
+        const auto& session = connection.session;
         runtime::Channel channel(root_, false);
         const auto* s = channel.fresh() ? channel.get() : nullptr;
         const auto files = runtime::inspect_files(root_);
@@ -49,10 +49,10 @@ public:
             ",\"build\":\"" + build + "\"" +
             ",\"tray\":" + std::to_string(tray) +
             ",\"phase\":" + std::to_string(static_cast<DWORD>(session.phase)) +
-            ",\"managed\":" + std::to_string(companion::managed(root_)) +
+            ",\"managed\":" + std::to_string(connection.managed) +
             ",\"launchFailed\":" + std::to_string(session.failed) +
             ",\"launchError\":" + std::to_string(session.error) +
-            ",\"launcher\":" + std::to_string(launcher) +
+            ",\"launcher\":" + std::to_string(static_cast<int>(connection.state())) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"missingFiles\":[" + missing + "]" +
             ",\"locale\":\"" + locale + "\"" +

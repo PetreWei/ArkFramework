@@ -1,6 +1,6 @@
 #pragma once
 #include "../native_ui.h"
-#include "../companion_stop.h"
+#include "status_broker.h"
 #include <windows.h>
 #include <shellapi.h>
 #include "host.h"
@@ -11,8 +11,7 @@ class Tray {
 public:
     enum Action { Idle, OpenPage, StartNative, StopWaiting, Restart, Exit, OpenSystem };
 
-    explicit Tray(const Launcher& launcher, const std::filesystem::path& root)
-        : launcher_(launcher), root_(root) {
+    explicit Tray(const StatusBroker& status) : status_(status) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -52,8 +51,8 @@ public:
 
     void showState(Observation current) {
         if (!icon_.hWnd) return;
-        const auto state = current.state;
-        if (installed_ && reminder_.observe(current)) {
+        const auto state = status_.snapshot().state();
+        if (installed_ && reminder_.observe({state, current.gamePid})) {
             auto notice = icon_;
             notice.uFlags = NIF_INFO | NIF_REALTIME;
             notice.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
@@ -84,8 +83,7 @@ private:
         default: return running();
         }
     }
-    const Launcher& launcher_;
-    std::filesystem::path root_;
+    const StatusBroker& status_;
     NOTIFYICONDATAW icon_{};
     ConnectionReminder reminder_;
     Action action_ = Idle;
@@ -114,20 +112,18 @@ private:
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
                     AppendMenuW(menu, MF_STRING, OpenSystem, L"Connection details");
-                    if (tray->launcher_) {
-                        const auto state = tray->launcher_(CompanionAction::Inspect).state;
-                        if (state != LauncherState::Unavailable)
-                            AppendMenuW(menu, MF_STRING | MF_GRAYED, Idle, label(state));
-                        if (state == LauncherState::Ready || state == LauncherState::GameOpen ||
-                            state == LauncherState::Failed)
-                            AppendMenuW(menu, MF_STRING, StartNative, ark::ui::launch());
-                        if ((state == LauncherState::Waiting || state == LauncherState::RestartRequired) &&
-                            companion::waiting(tray->root_))
-                            AppendMenuW(menu, MF_STRING, StopWaiting, ark::ui::stopWaiting());
-                    }
+                    const auto view = tray->status_.snapshot();
+                    const auto state = view.state();
+                    if (state != LauncherState::Unavailable)
+                        AppendMenuW(menu, MF_STRING | MF_GRAYED, Idle, label(state));
+                    if (state == LauncherState::Ready || state == LauncherState::GameOpen ||
+                        state == LauncherState::Failed)
+                        AppendMenuW(menu, MF_STRING, StartNative, ark::ui::launch());
+                    if (view.managedWait())
+                        AppendMenuW(menu, MF_STRING, StopWaiting, ark::ui::stopWaiting());
                     AppendMenuW(menu, MF_STRING, Restart, ark::ui::restart());
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                    AppendMenuW(menu, MF_STRING, Exit, companion::managed(tray->root_) ?
+                    AppendMenuW(menu, MF_STRING, Exit, view.managed ?
                         ark::ui::exitManaged() : ark::ui::exitService());
                     SetForegroundWindow(hwnd);
                     const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,

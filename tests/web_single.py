@@ -50,7 +50,10 @@ with tempfile.TemporaryDirectory() as root:
             try:
                 c.request("GET", "/api/v1/system", headers={"Authorization": "Bearer " + parts.fragment})
                 result = json.loads(c.getresponse().read())
-                return result["phase"], result["launchFailed"], result["launchError"]
+                phase = result["phase"]
+                assert result["launcher"] == [1, 2, 7, 8, 9, 3, 10][phase], result
+                assert result["managed"] == int(phase != 0), result
+                return phase, result["launchFailed"], result["launchError"]
             finally:
                 c.close()
 

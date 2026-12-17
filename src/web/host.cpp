@@ -136,7 +136,7 @@ auto static_json(const std::string& body) {
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
-                      HANDLE activation, Tray* tray, const Launcher& launcher = {},
+                      StatusBroker& status, HANDLE activation, Tray* tray, const Launcher& launcher = {},
                       HANDLE handoff = nullptr, HANDLE closing = nullptr, companion::StopSignal* companionStop = nullptr) {
     auto key = secret();
     auto nonce = secret();
@@ -149,9 +149,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     Data data(base);
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
-    std::atomic<LauncherState> launcherState{LauncherState::Unavailable};
     auto publish = [&](Observation current) {
-        launcherState = current.state;
+        status.publish(current.state);
         if (tray) tray->showState(current);
     };
     if (launcher) publish(launcher(CompanionAction::Inspect));
@@ -228,7 +227,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
-        res.set_content(system.describe(trayReady.load(), static_cast<int>(launcherState.load()), build_id().substr(0, 10)), json);
+        res.set_content(system.describe(trayReady.load(), status.snapshot(), build_id().substr(0, 10)), json);
     });
     server.Get("/api/v1/logs", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
@@ -478,7 +477,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
 }
 
 int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
-    return serve_impl(root, open, idleSeconds, nullptr, nullptr);
+    StatusBroker status(root);
+    return serve_impl(root, open, idleSeconds, status, nullptr, nullptr);
 }
 
 int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName,
@@ -531,10 +531,11 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         // Preserve the same event across Web restarts and same-directory handoffs.
         companion::StopSignal companionStop(root);
         if (launcher) companionStop.prepare();
-        Tray tray(launcher, root);
+        StatusBroker status(root);
+        Tray tray(status);
         int result;
         do {
-            result = serve_impl(root, open, 60, activation.get(), &tray, launcher,
+            result = serve_impl(root, open, 60, status, activation.get(), &tray, launcher,
                                 handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop);
         } while (result == -1);
         return result;
