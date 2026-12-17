@@ -8,8 +8,21 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
+import type {LiveCard} from "./workspace"
 
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
+const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])
+const facing=(ordinal?:number)=>ordinal==null?"":(["↑","→","↓","←"][ordinal]??"")
+function cardHint(card:LiveCard){
+  switch(card.status){
+    case "ready":return t("可部署","Ready to deploy")
+    case "cost":return t("费用不足","Insufficient DP")
+    case "cooldown":return t("再部署","Redeploy")+" "+Math.ceil(card.cooldown??0)+"s"
+    case "slots":return t("部署位已满","Deployment limit reached")
+    case "blocked":return t("不可部署","Unavailable")
+    default:return t("手牌信息不完整","Incomplete hand data")
+  }
+}
 const data=shallowRef<Intel>()
 watch(()=>field.value&&session.live?.stage,async(id,_,cleanup)=>{
   data.value=undefined
@@ -36,7 +49,8 @@ const units=computed(()=>{
     stacks.set(key,offset+1)
     const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:nameOf(u.id)
     const hp=Math.min(1,u.hp)
-    return [{...u,hp,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    const direction=facing(u.facing)
+    return [{...u,hp,direction,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
@@ -70,6 +84,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
+        <text v-if="u.direction" class="direction" x="28" y="33">{{u.direction}}</text>
         <rect width="36" y="38" height="4" fill="#111"/>
         <rect v-if="u.hp>=0" :width="36*u.hp" y="38" height="4" :fill="u.enemy?'#ff856b':'#53e5d1'"/>
       </g>
@@ -82,7 +97,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <template v-for="u in units" :key="u.identity">
         <button v-if="!u.enemy" :aria-pressed="selected===u.identity" @click="toggle(u.identity)">
-          <strong>{{nameOf(u.id)}}</strong>
+          <strong>{{nameOf(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
           <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP full")}}</small>
           <template v-if="u.maxSp&&u.sp!=null&&u.sp>=0">
@@ -93,6 +108,28 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </template>
     </aside>
     </div>
+    <section v-if="field.cardsComplete!=null" class="hand">
+      <header>
+        <strong>{{t("待部署","In hand")}} · {{hand.length}}</strong>
+        <span v-if="field.hud && field.hud.dp>=0">DP {{field.hud.dp}}</span>
+        <span v-if="field.hud && field.hud.slots>=0">{{t("剩余部署位","Slots left")}} {{field.hud.slots}}</span>
+        <small v-if="!field.cardsComplete">{{t("手牌信息不完整","Incomplete hand data")}}</small>
+      </header>
+      <div class="handGrid">
+        <div v-for="c in hand" :key="c.id+':'+c.uid" class="liveCard" :data-status="c.status"
+          tabindex="0" :title="cardHint(c)" :aria-label="nameOf(c.id)+' · DP '+(c.cost??'?')+' · '+cardHint(c)">
+          <div class="portrait">
+            <img v-portrait="{id:c.id,enemy:false}" alt="">
+            <b>{{c.cost??"?"}}</b>
+            <span v-if="c.status==='cooldown' && c.cooldown!=null">{{Math.ceil(c.cooldown)}}s</span>
+            <span v-else-if="c.status==='ready'" class="check">✓</span>
+            <span v-else-if="c.status==='slots' || c.status==='blocked'">×</span>
+            <span v-else-if="c.status!=='cost'">?</span>
+          </div>
+          <small>{{nameOf(c.id)}}</small>
+        </div>
+      </div>
+    </section>
   </section>
 </template>
 <style scoped>
@@ -111,4 +148,21 @@ progress{grid-column:1;width:100%;height:8px;accent-color:var(--mint)}
 .enemy{grid-template-columns:1fr;color:#ffba9f}
 @media(max-width:720px){.fieldBody{grid-template-columns:1fr}}
 img{pointer-events:none}
+.direction{font:bold 19px system-ui;fill:white;stroke:#12171c;stroke-width:3;paint-order:stroke;text-anchor:middle}
+.hand{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+.hand header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.hand header span{color:var(--mint)}
+.hand header small{color:#ffd587}
+.handGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:230px;overflow:auto}
+.liveCard{background:#19222c;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.liveCard[data-status=ready]{border-color:var(--mint)}
+.portrait{position:relative;aspect-ratio:1;background:#293846}
+.portrait img{width:100%;height:100%;object-fit:cover;display:block}
+.liveCard:not([data-status=ready]) img{opacity:.55}
+.portrait b,.portrait span{position:absolute;background:#0e161ee6;padding:1px 4px;font:600 13px/1.4 system-ui}
+.portrait b{inset:0 auto auto 0}
+[data-status=cost] b{color:#ffba9f}
+.portrait span{inset:auto 0 0 auto;color:#ffd587}
+.portrait .check{color:var(--mint)}
+.liveCard small{font-size:11px;overflow-wrap:anywhere;display:block;padding:3px 4px;text-align:center}
 </style>

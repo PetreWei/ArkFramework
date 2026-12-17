@@ -63,6 +63,20 @@ async page=>{
   await page.waitForFunction(()=>!document.querySelector("#retry:enabled"))
   state.runId="retry-run"
   await el("#retry:enabled").waitFor()
+  const fang={id:"char_123_fang",uid:2,cost:8,visible:true,inHand:true,status:"ready",cooldown:0}
+  const ghost={id:"token_ghost",uid:17,cost:10,visible:false,inHand:false,status:"hidden"}
+  Object.assign(state.field,{cardsComplete:true,hud:{dp:10,slots:8},cards:[fang,ghost]})
+  const card=el(".liveCard")
+  await el(".liveCard[data-status=ready]").waitFor()
+  if(await card.count()!==1 || await card.locator("b").textContent()!=="8")throw Error("Unexpected hand")
+  Object.assign(fang,{inHand:false,visible:false,status:"hidden"})
+  state.field.units=[{id:fang.id,instance:1,cardUid:2,enemy:false,x:1,y:1,hp:1,facing:1}]
+  await card.waitFor({state:"detached"})
+  await el(".liveField .direction").filter({hasText:"→"}).waitFor()
+  Object.assign(fang,{visible:true,inHand:true,status:"cooldown",cost:12,cooldown:59.57})
+  state.field.units=[]
+  await el(".liveCard[data-status=cooldown]").waitFor()
+  if(await card.locator("b").textContent()!=="12" || await card.locator(".portrait span").textContent()!=="60s")throw Error("Redeployment info")
   state.field.playable=false
   await el(".liveField output").filter({hasText:"Starting"}).waitFor()
   await page.keyboard.press("K")

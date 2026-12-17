@@ -4,6 +4,19 @@ import type {Stage} from "./stages"
 import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 
+export interface LiveCard {
+  id:string
+  uid?:number
+  inHand?:boolean
+  visible?:boolean
+  ready?:boolean
+  available?:boolean
+  cost?:number
+  cooldown?:number
+  ignoresSlots?:boolean
+  status?:"hidden"|"ready"|"cost"|"cooldown"|"slots"|"blocked"|"unknown"
+}
+
 export interface RuntimeSnapshot {
   tick?:number
   runId?:string
@@ -12,9 +25,10 @@ export interface RuntimeSnapshot {
     token:number;frame:number;speed:number;playable?:boolean;paused?:boolean;wallMs?:number;battleTime?:number
     unitsComplete?:boolean
     hud?:{life:number;dp:number;slots:number;remaining:number;kills:number;leaks:number;total:number}
-    cards?:{id:string;available?:boolean;cost?:number;cooldown?:number}[]
+    cardsComplete?:boolean
+    cards?:LiveCard[]
     tiles?:{x:number;y:number;terrain?:string;occupied?:boolean;deployable?:boolean}[]
-    units:{id:string;instance?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
+    units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
   id?:string
   customSquad?:boolean
   enemyRules?:boolean

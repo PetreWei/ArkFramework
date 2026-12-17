@@ -36,6 +36,8 @@ The native owner callback advances at most one pending action before serving the
 
 Field data is sampled on demand. An owner callback shares a read-only detailed observation until a mutation invalidates it. A torn sample is discarded. Unit instance numbers are scoped to the field token. A card in the squad does not imply availability. Missing cooldown, cost, facing and placement permission are unknown. Static terrain and observed occupancy can rule out a tile but cannot authorize placement.
 
+The Live hand uses the local player's deck. The formation stays in `members`. Each observed card carries a run-scoped `uid`, an operator or summon ID, visibility and hand membership, current DP cost, remaining redeployment seconds and the game's availability and readiness flags. Only entries with both `visible` and `inHand` are shown. The hand status distinguishes cooldown, insufficient DP, exhausted deployment slots, blocked, ready and unknown. An incomplete deck cannot authorize deployment. Match a deployed operator by `cardUid` when present. The optional facing ordinal uses clockwise order from north (0 up, 1 right, 2 down, 3 left).
+
 A control can include the run ID alongside the runtime instance and field token. The response includes the most recent `actionResult` with its request ID. Clients must match the ID before consuming an outcome. An accepted step waits for a subsequent paused frame. If no confirmation arrives, the client locks commands for review. End completion requires return to the settled home scene. The scheduler and simulated operator actions are internal. The public API continues to expose start, end and live controls only.
 
 ## Local transport
