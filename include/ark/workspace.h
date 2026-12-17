@@ -5,7 +5,7 @@
 
 namespace ark::web {
 // C++ facade local to the host. Only the plain function table crosses the DLL boundary.
-inline constexpr unsigned workspace_version = 5;
+inline constexpr unsigned workspace_version = 6;
 // Wire IDs are stable. ID 3 was the retired aggregate training query.
 enum class Query : unsigned { Metadata = 0, Slots = 1, Save = 2, History = 4, Status = 5, Edit = 6, Detail = 7 };
 using Sink = bool (*)(void*, const char*, size_t) noexcept;
@@ -15,6 +15,7 @@ struct ProviderApi {
     void (*destroy)(void*) noexcept;
     bool (*invoke)(void*, Query, const char*, size_t, unsigned, void*, Sink) noexcept;
 };
+// On a matching version with unavailable data, return false and set only version.
 using OpenProvider = bool (*)(unsigned, const wchar_t*, ProviderApi*) noexcept;
 struct StageProvider {
     virtual unsigned version() const noexcept = 0;

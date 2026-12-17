@@ -29,7 +29,7 @@ export async function api(path:string, method = "GET") {
   const r = await fetch(apiBase + path, { headers, method, signal: AbortSignal.timeout(15000) });
   return requireSuccess(r);
 }
-type SlotReply = (Squad|null)[] | {error:string; slots?:(Squad|null)[]}
+type SlotReply = (Squad|null|false)[] | {error:string; slots?:(Squad|null|false)[]}
 export function saveSlot(payload:SlotEdit):Promise<SlotReply> {
   return post("squads", payload);
 }

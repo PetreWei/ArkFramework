@@ -2,7 +2,7 @@
 
 ## Build and runtime boundaries
 
-The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
+The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Workspace protocol 6 requires the host, Web client and provider to agree on slot semantics. The local packaging check runs the staged pair against a disposable empty database. A matching provider can decline to open when external data is missing. A mismatched provider triggers the incompatible workspace screen. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
 
 The SDK callback table is ABI 2. Metadata and frame structures keep their own versions. The render callback is a scheduling opportunity and cannot establish simulation time.
 
@@ -10,7 +10,7 @@ The SDK callback table is ABI 2. Metadata and frame structures keep their own ve
 
 The standalone [SDK](plugin-sdk.md#standalone-sdk) exposes two headers through `Ark::PluginSDK`. Test plugins compile against that same restricted include directory. The SDK contract test checks Windows x64 layout and field offsets. The core owns the implementation and links MinHook in the native hook and frame paths. The plugin manager object library compiles independently of MinHook headers.
 
-The manager validates safe DLL leaf names before consulting the host policy. The application supplies `permitted_plugin` and `open_plugin_control` at link time. The worker owns the control object and polls it after queued requests. Neither function is part of the public SDK.
+The manager validates safe DLL leaf names before consulting the host policy. The application supplies `permitted_plugin` and `open_plugin_control` at link time. The worker owns the control object and polls it after queued requests. If the worker exits with an exception, the manager rejects further requests and the core transitions to failed on its next health check. Neither function is part of the public SDK.
 
 `src/app/plugin_policy.h` reserves the retired workspace DLL and assigns the two Web management IDs. Discovery still accepts other SDK plugins. `src/runtime_status.h` defines the fixed Status8 layout, with slot zero reserved. Both the Web service and the worker use the same management list. The worker accepts management requests only for recognized slots it has observed. Web control tests run only in Web builds and use an isolated fixture in place of an installed plugin.
 
@@ -18,7 +18,7 @@ Review ABI and frame changes together with the runtime and fixture migration. Th
 
 ## Local transport
 
-A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. A busy pipe may be opened again before submission. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.
+A local message-mode Windows pipe is scoped by the canonical runtime directory. Protocol 1 messages carry a request ID and a monotonic deadline. A run uses its start request ID. End commands must match both the runtime instance and the queued or active run. Live controls carry the field token. The provider rejects concurrent requests on an occupied channel with `busy`. A busy pipe may be opened again before submission. The channel reuses one lazily allocated receive buffer with a 4 MiB limit. A lost response after submission leaves the outcome unconfirmed. The server has one client, bounded messages, overlapped I/O and explicit cancellation during shutdown.
 
 Squad writes carry both the previous and proposed document, with a 40 KiB envelope and a 16 KiB limit per stored record. Other HTTP writes retain the 16 KiB limit.
 
@@ -36,8 +36,6 @@ The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeSc
 | History | History repository | Original trial JSON and rebuildable SQLite index |
 
 System status uses shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action.
-
-The legacy development migration requires an explicit local marker. With service, launcher and game stopped it checks the expected `package/ArkFramework-Web/runtime` link. It skips caches and transient files, verifies copies and retains the old directory and backup link. Unknown links and conflicts stop migration. Normal releases omit the marker.
 
 ## Startup and localization
 
@@ -59,9 +57,9 @@ The legacy development migration requires an explicit local marker. With service
 
 The companion provider uses Windows `winsqlite3.dll`. Schema 3 stores squads A–Z in one table with a slot constraint of 1–26. The first access upgrades schema 1 or 2 in one transaction, preserving raw bodies in that range and discarding higher slots. Failed upgrades roll back. Fresh databases start empty.
 
-The API returns 26 entries and checks the expected value on each write. Invalid JSON protects the affected slot against overwrite. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
+The API returns 26 entries and checks the expected value on each write. A null entry is available. A false entry is reserved because its stored body is damaged. Allocation skips reserved slots. An edit during a metadata write waits for that write, and a stale completion cannot reset a newer local edit. Names, notes, tags and favorites remain local. Catalog reads use ETags and squad reads disable caching.
 
-`GET /api/v1/history` returns the newest 50 records. Append `/50` for the next page or filter with `stage` by full ID. `history-index.db` tracks filename, modification time and size. Removed files disappear on the next query. JSON is the fallback. When replacing files without changing size or modification time, stop the service and move the old index aside. Compute counts and estimates at display time.
+`GET /api/v1/history` returns the newest 50 records. Append `/50` for the next page or filter with `stage` by full ID. `history-index.db` tracks filename, modification time and size. A directory change notification invalidates the index. The next query reconciles it. Unchanged pages query SQLite directly. Reconciliation also runs on the first query after 30 seconds and on every query if notifications are unavailable. JSON is the fallback. When replacing files without changing size or modification time, stop the service and move the old index aside. Compute counts and estimates at display time.
 
 `series` stores team damage by second and `operatorSeries` stores sparse per-operator buckets. Timeline entries contain game seconds, cost, life, counted kills and counted leaks. Negative values mean missing data. Beyond 1,800 points, 6,000 operator buckets or 64 sources, `timelineTruncated` suppresses incomplete individual curves. Older snapshots display available fields only.
 

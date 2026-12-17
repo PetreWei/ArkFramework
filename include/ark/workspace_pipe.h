@@ -1,6 +1,7 @@
 #pragma once
 #include <ark/directory_id.h>
 #include <array>
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -22,9 +23,10 @@ struct Handle {
 // Message clients never need FILE_CREATE_PIPE_INSTANCE (included in GENERIC_WRITE).
 inline constexpr DWORD clientAccess = FILE_GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES;
 enum class Result { Ok, Offline, Busy, Unconfirmed };
+using ReplyBuffer = std::unique_ptr<std::array<char, replyLimit>>;
 // A client sends once. A timeout after dispatch is never a reason to resend.
 inline Result exchange(const std::wstring& name, std::string_view request, std::string& response,
-                       DWORD timeout = 1900) {
+                       ReplyBuffer& buffer, DWORD timeout = 1900) {
     if (name.empty() || request.empty() || request.size() > requestLimit) return Result::Offline;
     Handle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
     if (!event.value) return Result::Offline;
@@ -37,9 +39,10 @@ inline Result exchange(const std::wstring& name, std::string_view request, std::
     OVERLAPPED io{};
     io.hEvent = event.value;
     DWORD bytes{};
-    response.resize(replyLimit);
+    // The pipe may return a full message. Only initialize the bytes we receive.
+    if (!buffer) buffer = std::make_unique_for_overwrite<std::array<char, replyLimit>>();
     if (!TransactNamedPipe(pipe.value, const_cast<char*>(request.data()), static_cast<DWORD>(request.size()),
-                           response.data(), replyLimit, &bytes, &io)) {
+                           buffer->data(), replyLimit, &bytes, &io)) {
         if (GetLastError() != ERROR_IO_PENDING) return Result::Unconfirmed;
         if (WaitForSingleObject(event.value, timeout) != WAIT_OBJECT_0) {
             CancelIoEx(pipe.value, &io);
@@ -48,8 +51,14 @@ inline Result exchange(const std::wstring& name, std::string_view request, std::
         }
         if (!GetOverlappedResult(pipe.value, &io, &bytes, FALSE)) return Result::Unconfirmed;
     }
-    response.resize(bytes);
+    response.assign(buffer->data(), bytes);
     return Result::Ok;
+}
+
+inline Result exchange(const std::wstring& name, std::string_view request, std::string& response,
+                       DWORD timeout = 1900) {
+    ReplyBuffer buffer;
+    return exchange(name, request, response, buffer, timeout);
 }
 
 // All operations run on the owner thread. No worker survives plugin unload.

@@ -1,4 +1,4 @@
-#include <ark/workspace.h>
+#include "provider.h"
 #include <windows.h>
 #include <stdexcept>
 
@@ -44,9 +44,13 @@ std::unique_ptr<StageProvider> loadProvider(const std::filesystem::path& root) {
     if (!provider->library) throw std::runtime_error("Cannot load workspace companion");
     auto open = reinterpret_cast<OpenProvider>(GetProcAddress(provider->library, "ark_workspace_open_v1"));
     auto& api = provider->api;
-    if (!open || !open(workspace_version, root.c_str(), &api)) return {};
+    if (!open) throw IncompatibleProvider();
+    if (!open(workspace_version, root.c_str(), &api)) {
+        if (api.version == workspace_version) return {};
+        throw IncompatibleProvider();
+    }
     if (api.size != sizeof(api) || api.version != workspace_version || !api.context || !api.destroy || !api.invoke)
-        throw std::runtime_error("Incompatible workspace companion");
+        throw IncompatibleProvider();
     return provider;
 }
 }

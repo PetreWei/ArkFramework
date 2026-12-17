@@ -28,6 +28,7 @@ interface Roster {
   limits:{cap:number;max:number}|null
   classes:Record<string,string>
   presets:(SquadInfo & {stage:string; label:string; members:Member[]}|null)[]
+  reservedSlots:number[]
   slotIndex:number
   savingSlot:boolean
   unsaved:boolean

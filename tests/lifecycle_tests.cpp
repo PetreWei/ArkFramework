@@ -312,7 +312,6 @@ void test_reject_legacy_workspace(const Environment& env) {
     ARK_CHECK(manager.load_now("fixture.dll"));
     ARK_CHECK(!manager.load_now("workspace.dll"));
     ARK_CHECK(!manager.load_now(root / "plugins" / "WoRkSpAcE.DLL"));
-    ARK_CHECK(!manager.request_ui_reload("WORKSPACE.dll"));
     ARK_CHECK(!manager.reload_now("workspace.dll"));
     ARK_CHECK(!manager.load_now("retired_dependency.dll"));
     manager.start();
@@ -362,11 +361,8 @@ void test_queued_reload_batch(const Environment& env) {
 
     // Queue before the worker starts so these requests form one deterministic batch.
     manager.request("reload", "consumer.dll");
-    using State = ark::core::ReloadNotice::State;
-    ARK_CHECK(!manager.request_ui_reload("../indirect.dll"));
-    ARK_CHECK(manager.request_ui_reload("indirect.dll"));
-    ARK_CHECK(!manager.request_ui_reload("INDIRECT.DLL"));
-    ARK_CHECK(manager.reload_notice().state == State::Pending);
+    manager.request("reload", "indirect.dll");
+    manager.request("reload", "INDIRECT.DLL");
     manager.request("reload", "provider.dll");
     manager.request("reload", "consumer.dll");
     manager.request("unload", "fixture.dll");
@@ -374,19 +370,12 @@ void test_queued_reload_batch(const Environment& env) {
     wait_until([&] { return !GetModuleHandleW(marker.c_str()); }, 5000);
     ARK_CHECK(!GetModuleHandleW(marker.c_str()));
 
-    ARK_CHECK(manager.reload_notice().state == State::Failed);
-    ARK_CHECK(manager.reload_notice().file == "indirect.dll");
-    ARK_CHECK(manager.reload_notice().serial == 1);
-
     // A provider veto must also cover the queued consumer reloads.
     ARK_CHECK(chain_paths(root) == old);
     expect_no_chain_shutdowns(root);
     expect_functioning_chain(manager, root, env.frame, kServiceInitialValue);
     refuse_preflight(loaded_module(root, L"provider"), false);
-    ARK_CHECK(manager.request_ui_reload("provider.dll"));
-    wait_until([&] { return manager.reload_notice().state != State::Pending; }, 5000);
-    ARK_CHECK(manager.reload_notice().state == State::Succeeded);
-    ARK_CHECK(manager.reload_notice().serial == 2);
+    ARK_CHECK(manager.reload_now("provider.dll"));
     ARK_CHECK(chain_paths(root) != old);
     expect_functioning_chain(manager, root, env.frame, kServiceInitialValue);
     manager.stop();
@@ -791,7 +780,6 @@ void test_process_lifetime_provider(PluginManager& manager, const Environment& e
 }
 
 void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
-    using State = ark::core::ReloadNotice::State;
     fs::create_directory(root / "plugins");
     const auto leaf = web ? fs::path("damage_meter.dll") : file.filename();
     fs::copy_file(file, root / "plugins" / leaf);
@@ -804,10 +792,10 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
         auto before = loaded_module(root, stem.c_str());
         ARK_CHECK(before);
         const auto previous = module_path(before);
-        ARK_CHECK(manager.request_ui_reload(name));
-        wait_until([&] { return manager.reload_notice().state != State::Pending; }, 5000);
-        const auto result = manager.reload_notice();
-        ARK_CHECK(result.serial == cycle && result.state == State::Succeeded);
+        manager.request("reload", name);
+        wait_until([&] {
+            return !GetModuleHandleW(previous.c_str()) && loaded_module(root, stem.c_str());
+        }, 5000);
         ARK_CHECK(!GetModuleHandleW(previous.c_str()));
         ARK_CHECK(loaded_module(root, stem.c_str()));
     }
@@ -866,6 +854,19 @@ Environment make_environment(int argc, wchar_t** argv) {
 }
 
 void run_all(const Environment& env) {
+    {
+        struct BrokenControl final : ark::core::PluginControl {
+            void poll() override { throw std::runtime_error("fixture failure"); }
+        };
+        PluginManager manager(env.root / "broken-control", true);
+        manager.start([](PluginManager&, const fs::path&) -> std::unique_ptr<ark::core::PluginControl> {
+            return std::make_unique<BrokenControl>();
+        });
+        wait_until([&] { return manager.worker_failed(); }, 5000);
+        ARK_CHECK(manager.worker_failed());
+        manager.request("scan", "");
+        manager.stop();
+    }
     test_reject_legacy_workspace(env);
     test_scan_recovery(env);
     test_queued_reload_batch(env);

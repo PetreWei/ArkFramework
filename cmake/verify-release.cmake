@@ -61,6 +61,11 @@ else()
     execute_process(COMMAND python "${CMAKE_CURRENT_LIST_DIR}/../tests/web_runtime.py" "${output}"
                     COMMAND_ERROR_IS_FATAL ANY)
     execute_process(COMMAND "${output}/ArkFramework.exe" --check COMMAND_ERROR_IS_FATAL ANY)
+    if(release_layout STREQUAL "local")
+        execute_process(COMMAND python "${CMAKE_CURRENT_LIST_DIR}/../tests/workspace_pair.py"
+            "${output}/ArkFramework.exe" "${output}/ArkWorkspace.dll" "${output}/runtime/data"
+            COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     file(WRITE "${sums}" "${manifest}")
 endif()
 message(STATUS "Verified ${release_layout} release at ${output}")

@@ -9,7 +9,11 @@ import {type DuelRules,type Stage} from "./stages"
 import type {Member,Training} from "./roster"
 import type {RecordEntry} from "./metrics"
 
-type Slots = (RecordEntry["squad"] | null)[]
+type Slots = (RecordEntry["squad"] | null | false)[]
+export function unpackSlots(slots:Slots) {
+  squad.reservedSlots=slots.flatMap((slot,i)=>slot===false?[i]:[])
+  return slots.map(slot=>slot===false?null:slot)
+}
 function isRecord(value:unknown):value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
 }
@@ -75,7 +79,7 @@ export function parseCatalog(raw:unknown, stages:Stage[]) {
 
 function slotList(value:unknown):value is Slots {
   return Array.isArray(value) && value.length === squadLimit && value.every(slot =>
-    slot === null || (typeof slot?.stage === "string" && typeof slot.label === "string" &&
+    slot === false || slot === null || (typeof slot?.stage === "string" && typeof slot.label === "string" &&
       Array.isArray(slot.members) && slot.members.every((m:unknown) => isRecord(m) && typeof m.id === "string")))
 }
 
@@ -197,7 +201,7 @@ export async function restoreEditor(info:WorkspaceInfo) {
         catalog.presetBuilds[id]=rows
     }
   }
-  if (slotList(slots)) squad.presets = slots
+  if (slotList(slots)) squad.presets = unpackSlots(slots)
   else if (info.details) squad.storageIssue = true
 
   try {

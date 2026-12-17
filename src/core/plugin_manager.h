@@ -17,6 +17,7 @@
 #include <vector>
 
 #include <ark/plugin.h>
+#include "plugin_control.h"
 
 #include "native_hooks.h"
 
@@ -87,13 +88,6 @@ struct LogSnapshot {
     std::vector<LogEntry> lines;
 };
 
-struct ReloadNotice {
-    enum class State { None, Pending, Succeeded, Failed };
-    State state = State::None;
-    std::string file;
-    uint64_t serial = 0;
-};
-
 struct PluginView {
     PluginState state = PluginState::Loading;
     std::string file;
@@ -113,14 +107,13 @@ public:
     PluginManager(const PluginManager&) = delete;
     PluginManager& operator=(const PluginManager&) = delete;
 
-    void start();
+    using ControlFactory = decltype(&open_plugin_control);
+    void start(ControlFactory factory = open_plugin_control);
+    bool worker_failed() const noexcept { return worker_failed_.load(); }
     void stop();
 
     // Queues "scan", "load", "unload" or "reload" for the worker thread.
     void request(std::string operation, std::string filename);
-    // One interactive transaction at a time. Automatic reloads keep their own queue.
-    bool request_ui_reload(const std::string& filename);
-    ReloadNotice reload_notice();
     bool load_now(const std::filesystem::path& path);
     bool unload_now(const std::string& filename, uint32_t timeout_ms = 3000);
     // Reloads `filename` together with every transitive consumer. `affected`
@@ -166,7 +159,6 @@ private:
     struct Request {
         std::string operation;
         std::string filename;
-        bool interactive = false;
     };
 
     std::shared_ptr<Plugin> find_plugin(void* owner);
@@ -213,7 +205,7 @@ private:
     void erase_registrations(const std::shared_ptr<Plugin>& plugin);
 
     // Worker thread.
-    void run();
+    void run(ControlFactory factory);
     void scan();
     void process_requests();
     size_t process_reload_batch(const std::deque<Request>& requests, size_t begin);
@@ -232,7 +224,7 @@ private:
     std::vector<Callback> callbacks_;
     std::vector<Service> services_;
     std::deque<Request> requests_;
-    ReloadNotice reload_notice_;
+    std::atomic<bool> worker_failed_{false};
     std::deque<LogEntry> logs_;
     uint64_t log_revision_ = 0;
     std::atomic<bool> running_{false};

@@ -26,6 +26,7 @@ def check(exe, root):
     proc = subprocess.Popen([exe, root, "180"], stdout=subprocess.PIPE, text=True)
     stop = threading.Event()
     seen = []
+    entered, release = threading.Event(), threading.Event()
 
     def respond():
         import ctypes as c
@@ -52,6 +53,9 @@ def check(exe, root):
                 msg = json.loads(data.raw[:n.value])
                 assert msg["protocol"] == 1
                 seen.append(msg["action"])
+                if msg["action"] == "start":
+                    entered.set()
+                    release.wait(3)
                 if msg["action"] != "start":
                     body = json.dumps(dict(protocol=1, id=msg["id"], connected=True,
                                            instance="fixture", ready=True)).encode()
@@ -84,7 +88,7 @@ def check(exe, root):
                 c.close()
 
         status = call("status")
-        assert status["details"] and status["workspaceVersion"] == 5
+        assert status["details"] and status["workspaceVersion"] == 6
         assert call("history") == []
         history = root / "trial-history"
         history.mkdir()
@@ -93,9 +97,15 @@ def check(exe, root):
             (history / f"{1700000000000+i}.json").write_text(json.dumps(row))
         (history / "1700000000099.json").write_text("not json")
         (history / "1700000000098.json").write_text('{"rows":[],"squad":{"members":[]},"series":[],"time":"bad"}')
+        (history / "1700000000097.json").write_text(json.dumps(dict(stage="s", code=7, rows=[], series=[], time=97)))
         assert [r["time"] for r in call("history")] == list(range(51, 1, -1))
         assert [r["time"] for r in call("history/50")] == [1,0]
         assert call("history/100") == []
+        newest = history / "1700000000100.json"
+        newest.write_text(json.dumps(dict(time=100, rows=[], series=[], squad=dict(members=[]))))
+        assert call("history")[0]["time"] == 100
+        newest.unlink()
+        assert call("history")[0]["time"] == 51
         assert (root / "history-index.db").exists()
         trial = history / "1700000000051.json"
         def replay(life, remaining, partial=False, **fields):
@@ -187,7 +197,7 @@ def check(exe, root):
         expected[5] = None
         assert call("squads", dict(slot=6, expected=expanded, squad=None)) == expected
         assert call("squads", dict(slot=7, expected=empty, squad=None)) == winner
-        remaining = [winner[0]] + [None] * 25
+        remaining = [winner[0], None, False] + [None] * 23
         assert call("squads", dict(slot=2, expected=squad, squad=None)) == remaining
         assert call("squads") == remaining
         trusted = dict(squad, members=[dict(member, trust=2)])
@@ -203,12 +213,19 @@ def check(exe, root):
             con.execute("update squads set body='broken' where slot=1")
         con.close()
         assert save("C")["error"] == "slot-corrupt"
-        assert call("squads")[0] is None
+        assert call("squads")[0] is False
         assert call("catalog") == catalog
         assert call("battle")["instance"] == "fixture"
         call("battle", dict(action="sync", instance="fixture", stage=squad["stage"], members=[member["id"]]), expect=400)
-        assert call("battle", dict(action="start", instance="fixture", stage=squad["stage"],
-                                   members=[member["id"]]))["error"] == "unconfirmed"
+        start = dict(action="start", instance="fixture", stage=squad["stage"], members=[member["id"]])
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(call, "battle", start)
+            try:
+                assert entered.wait(2)
+                assert call("battle", start)["error"] == "busy"
+            finally:
+                release.set()
+            assert first.result()["error"] == "unconfirmed"
         assert call("battle")["ready"] and seen == ["status", "start", "status"]
         call("battle", dict(action="end", instance="fixture"), expect=400)
         assert seen == ["status", "start", "status"]
@@ -241,7 +258,7 @@ def check(exe, root):
                     timings["battle"].append((time.perf_counter() - before) * 1000)
                     if i % 20 == 0:
                         before = time.perf_counter()
-                        assert call("squads")[0] is None
+                        assert call("squads")[0] is False
                         timings["squads"].append((time.perf_counter() - before) * 1000)
                 samples.append(usage(proc)[0])
             from statistics import median, quantiles

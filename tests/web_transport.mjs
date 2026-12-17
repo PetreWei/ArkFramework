@@ -13,6 +13,7 @@ const index = parseIndex(info, [entry], [op])
 assert.equal(index.stages[0].id, entry.id)
 assert.equal(index.ops[0].rarity, 5)
 assert.equal(parseIndex({...info, version:99}, [], []), "incompatible")
+assert.equal(parseIndex({...info, workspaceVersion:5}, [], []), "incompatible")
 assert.equal(parseIndex({...info, workspaceVersion:99}, [], []), "incompatible")
 for (const bad of [null, {}, {...info, catalog:"yes"}, {...info, stages:0}, {...info, loaded:false},
                    {...info, catalog:false, details:true}]) {

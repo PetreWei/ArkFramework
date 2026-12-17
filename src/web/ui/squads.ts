@@ -4,6 +4,7 @@ import {catalog, preferences, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"
 import {t, roles} from "./i18n"
+import {unpackSlots} from "./startup"
 import {saveSlot} from "./api"
 import {image} from "./images"
 import {save, snapshot, restore} from "./training"
@@ -91,20 +92,25 @@ function activate(index:number) {
   squad.unsaved=false
   conflict=false
 }
+function availableSlot(except=-1) {
+  return squad.presets.findIndex((p,i)=>!p && i!==except && !squad.reservedSlots.includes(i))
+}
 export function connectSquad() {
   if(!squad.presets.length || !catalog.catalogReady || !catalog.current)return
   if(!squad.team.every(id=>catalog.training[id])){squad.unsaved=true;return}
   const members=snapshot().members
   const previous=Number(sessionStorage.squadSlot)
   const matches=(p:Preset|null)=>p ? matchesSquad(p,members) : !members.length
-  const index=Number.isInteger(previous) && previous>=0 && previous<squad.presets.length && matches(squad.presets[previous])
+  const index=Number.isInteger(previous) && previous>=0 && !squad.reservedSlots.includes(previous) && previous<squad.presets.length && matches(squad.presets[previous])
     ? previous : squad.presets.findIndex(p=>p && matches(p))
-  const unused=squad.presets.indexOf(null)
+  const unused=availableSlot()
   activate(index>=0 ? index : unused>=0 ? unused : -1)
   squad.unsaved=index<0 && members.length>0
 }
 
 // Serialize writes and keep only the latest formation while a request is in flight.
+let revision=0
+let inFlight:Promise<boolean>|null=null
 let conflict=false
 let pending:Preset|null=null
 let writer:Promise<void>|null=null
@@ -113,6 +119,7 @@ function edited(){
   autosave()
 }
 function autosave(){
+  ++revision
   squad.unsaved=true
   if(!squad.presets.length || !catalog.current || !catalog.catalogReady)return
   if(conflict || !squad.team.every(id=>catalog.training[id]))return
@@ -122,9 +129,11 @@ function autosave(){
 async function drain(){
   try {
     while(pending){
+      if(inFlight)await inFlight
+      if(conflict){pending=null;break}
       const next=pending
       pending=null
-      const index=squad.slotIndex<0 ? squad.presets.indexOf(null) : squad.slotIndex
+      const index=squad.slotIndex<0 ? availableSlot() : squad.slotIndex
       if(!await writeSlot(index,{...squad.presets[index],...next})){
         pending=null
         break
@@ -138,7 +147,7 @@ async function drain(){
   }
 }
 export async function flushSquad(){
-  while(writer)await writer
+  while(writer || inFlight)await (writer ?? inFlight)
   return !squad.unsaved
 }
 async function canSwitch(){
@@ -175,23 +184,30 @@ export async function deleteSlot(index:number) {
   if(active && !await canSwitch())return false
   const name=squad.presets[index]?.name || defaultSquadName(index)
   if(!confirm(t("删除编队","Delete squad")+" · "+name+"?"))return false
+  const before=revision
   if(!await writeSlot(index,null))return false
+  if(active && before!==revision)return true
   if(active){
     squad.unsaved=false
     const next=squad.presets.findIndex(p=>p!==null)
-    if(next<0 || !await selectSlot(next))resetLineup(next<0 ? 0 : -1)
+    if(next<0 || !await selectSlot(next))resetLineup(next<0 ? availableSlot() : -1)
   }
   return true
 }
 export async function newSlot() {
   if(!catalog.current || !await canSwitch())return false
-  const index=squad.presets.findIndex((p,i)=>!p && i!==squad.slotIndex)
+  const before=revision
+  const index=availableSlot(squad.slotIndex)
   if(index<0 || !await writeSlot(index,emptySlot()))return false
-  resetLineup(index)
+  if(before===revision && !conflict)resetLineup(index)
   return true
 }
-async function writeSlot(index:number, next:Preset|null) {
-  if(squad.savingSlot)return false
+function writeSlot(index:number, next:Preset|null):Promise<boolean> {
+  if(inFlight)return Promise.resolve(false)
+  inFlight=commitSlot(index,next).finally(()=>{inFlight=null})
+  return inFlight
+}
+async function commitSlot(index:number, next:Preset|null) {
   if(index<0 || index>=squadLimit){
     flash(t("编队已达上限","Squad limit reached"))
     return false
@@ -203,13 +219,14 @@ async function writeSlot(index:number, next:Preset|null) {
     const baseline=squad.presets[active]
     const saved = await saveSlot({slot:index + 1,
       expected:squad.presets[index] ?? null, squad:next});
-    const slots=Array.isArray(saved) ? saved : saved.slots
+    const raw=Array.isArray(saved) ? saved : saved.slots
+    const slots=raw && unpackSlots(raw)
     if(slots && active>=0 && index!==active && JSON.stringify(slots[active]??null)!==JSON.stringify(baseline??null)){
       conflict=true
       squad.unsaved=true
     }
-    if (!Array.isArray(saved) && saved.error === "slot-conflict" && saved.slots) {
-      squad.presets = saved.slots;
+    if (!Array.isArray(saved) && saved.error === "slot-conflict" && slots) {
+      squad.presets = slots;
       if(writer || index===squad.slotIndex){conflict=true;squad.unsaved=true}
       flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."));
       return false;
@@ -218,8 +235,8 @@ async function writeSlot(index:number, next:Preset|null) {
       flash(t("编队文件损坏，已保留原文件", "Invalid squad file. Original preserved."));
       return false;
     }
-    if (!Array.isArray(saved)) throw Error();
-    squad.presets = saved;
+    if (!Array.isArray(saved) || !slots) throw Error();
+    squad.presets = slots;
     return true;
   } catch {
     flash(t("保存失败", "Save failed"));
@@ -259,7 +276,7 @@ export function roster() {
     english: preferences.en, title: catalog.current ? catalog.current.code + " " + catalog.current.name : t("本地编队", "Local squad"),
     team: [...squad.team], ops: catalog.ops, training: catalog.training, member, limits: member ? limits(member) : null,
     classes: Object.fromEntries(Object.entries(roles).map(([k,v]) => [k,t(...v)])),
-    presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, unsaved:squad.unsaved,
+    reservedSlots:squad.reservedSlots, presets: squad.presets, slotIndex: squad.slotIndex, savingSlot: squad.savingSlot, unsaved:squad.unsaved,
     canRedo: !!squad.redoTraining, canUndo: !!squad.undoTraining, image,
     builds:squad.builds,
     sortTeam() {
@@ -289,8 +306,9 @@ export function roster() {
       const name=preset?.name || (index>=0 ? defaultSquadName(index) : t("未保存","Unsaved"))
       if(!confirm(t("移除当前编队所有干员","Remove all operators from")+" · "+name+"?"))return
       if(conflict)return flash(t("其他窗口已更新编队槽，已刷新列表。当前编队已保留", "Slot changed in another tab. List refreshed, current team kept."))
+      const before=revision
       if(preset && !await writeSlot(index,{...preset,members:[]}))return
-      resetLineup(index)
+      if(before===revision)resetLineup(index)
     }
   });
 }

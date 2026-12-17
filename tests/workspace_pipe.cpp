@@ -18,6 +18,8 @@ int main() {
                                  OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
     CHECK(excessive.value == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED);
     CHECK(ark::ipc::exchange(name, std::string(requestLimit + 1, 'x'), reply) == Result::Offline);
+    ReplyBuffer buffer;
+    const void* address = nullptr;
     int count = 0;
     auto poll = [&] {
         server.poll([&](std::string_view message) {
@@ -27,9 +29,11 @@ int main() {
     };
     poll();
     for (auto request : {"status", "large", "command"}) {
-        auto future = std::async(std::launch::async, [&] { return ark::ipc::exchange(name, request, reply); });
+        auto future = std::async(std::launch::async, [&] { return ark::ipc::exchange(name, request, reply, buffer); });
         while (future.wait_for(1ms) != std::future_status::ready) poll();
         CHECK(future.get() == Result::Ok);
+        CHECK(buffer && (!address || address == buffer.get()));
+        address = buffer.get();
         CHECK(reply == (std::string_view(request) == "large" ? std::string(200000, 'x') : std::string(request)));
         poll();
     }

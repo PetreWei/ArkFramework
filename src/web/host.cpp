@@ -83,8 +83,10 @@ struct Data {
         auto& a = *catalog.service();
         stages = list(a, true);
         operators = list(a, false);
+        unsigned protocol = workspace_version;
         if (loaded) {
-            provider = loadProvider(root);
+            try { provider = loadProvider(root); }
+            catch (const IncompatibleProvider&) { protocol = 0; }
         }
         if (loaded && !provider) offline.load(root);
         if (loaded) {
@@ -92,7 +94,7 @@ struct Data {
             presets.load(root, "presets-v1");
             tactics.load(root, "tactics-v1");
         }
-        status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(workspace_version) +
+        status = "{\"version\":1,\"workspaceVersion\":" + std::to_string(protocol) +
                  ",\"loaded\":" + std::string(loaded ? "true" : "false") +
                  ",\"stages\":" + std::to_string(a.stage_count) +
                  ",\"operators\":" + std::to_string(a.character_count) +

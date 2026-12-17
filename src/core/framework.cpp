@@ -76,6 +76,8 @@ void run_core(CoreState& state) {
         kLogInfo, "Core running; application adapters and domain services are provided by plugins");
 
     while (!g_stopping) {
+        if (state.plugins->worker_failed())
+            throw std::runtime_error("Plugin worker failed");
         Sleep(kStopPollIntervalMs);
     }
 
@@ -191,7 +193,7 @@ HANDLE create_process_guard() {
 
 CoreState* running_state() {
     CoreState* state = g_state.load();
-    return g_running && state ? state : nullptr;
+    return g_running && state && !state->plugins->worker_failed() ? state : nullptr;
 }
 
 } // namespace

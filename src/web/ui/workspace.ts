@@ -41,7 +41,7 @@ export function catalogState() {
 export function squadState() {
   return {
     team:[] as string[], editing:"", builds:{} as Record<string,Member>,
-    presets:[] as (RecordEntry["squad"]|null)[], slotIndex:0, unsaved:false, savingSlot:false, storageIssue:false,
+    reservedSlots:[] as number[], presets:[] as (RecordEntry["squad"]|null)[], slotIndex:0, unsaved:false, savingSlot:false, storageIssue:false,
     undoTraining:null as Member[]|null, redoTraining:null as Member[]|null, draftIssue:"",
   }
 }

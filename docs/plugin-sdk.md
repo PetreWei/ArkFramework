@@ -145,6 +145,6 @@ Finish loading before publishing to readers. Service pointers expire with their 
 
 Run `lifecycle_tests.exe --reload-check <absolute-path-to-trusted-plugin>` in a test build. It uses a separate `reload-check-<PID>` directory.
 
-The test queues five reloads, verifies request numbers and results, checks old and new module copies and verifies shutdown.
+The test queues five reloads, checks replacement of each module copy and verifies shutdown. The Web control test exercises the production management channel.
 
 Use System to explicitly reload a recognized plugin after replacing its DLL.

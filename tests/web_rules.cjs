@@ -262,6 +262,31 @@ async function test() {
   assert.equal(await settled,true);
   assert.deepEqual(writes.map(p=>p.members.length),[1,2]);
   run('team=["a"];presets=[null]');
+  context.confirm = () => true;
+  for(const op of ["newSlot()", "renameSlot(0,'renamed')", "deleteSlot(0)", "view.clear()"]){
+    run('team=["a"];presets=unpackSlots([snapshot(),false,null]);activate(0);roster()');
+    let resume, entered;
+    const gate=new Promise(resolve=>resume=resolve);
+    const started=new Promise(resolve=>entered=resolve);
+    const ids=[];
+    context.saveSlot=async request=>{
+      ids.push(request.slot);
+      if(ids.length===1){entered();await gate}
+      return [workspace.presets[0],false,workspace.presets[2]].with(request.slot-1,request.squad);
+    };
+    const change=run(op);
+    await started;
+    run('team=["a","b"];autosave()');
+    await Promise.resolve();
+    resume();
+    await change;
+    assert.equal(await run("flushSquad()"),true,op);
+    assert.deepEqual(ids,op==="newSlot()"?[3,1]:[1,1],op);
+    assert.equal(run("slotIndex"),0,op);
+    assert.equal(run("presets[0].members.length"),2,op);
+    if(op.startsWith("rename"))assert.equal(run("presets[0].name"),"renamed");
+  }
+  run('team=["a"];presets=unpackSlots([null])');
   context.confirm = () => false;
   context.saveSlot = async request => {
     assert.equal(request.expected, null);

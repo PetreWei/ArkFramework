@@ -103,7 +103,7 @@ function step(event:KeyboardEvent){
         </template>
       </div>
     </div>
-    <button v-if="manage" id="newSlot" :disabled="r.savingSlot||slots.length>=squadLimit" @click="create">＋ {{ t("新建编队","New squad") }}</button>
+    <button v-if="manage" id="newSlot" :disabled="r.savingSlot||slots.length+r.reservedSlots.length>=squadLimit" @click="create">＋ {{ t("新建编队","New squad") }}</button>
   </div>
 </template>
 <style scoped>

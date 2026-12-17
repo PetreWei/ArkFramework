@@ -23,25 +23,8 @@ void PluginManager::request(std::string operation, std::string filename) {
         return;
     }
     std::lock_guard lock(mutex_);
+    if (worker_failed_) return;
     requests_.push_back({std::move(operation), std::move(filename)});
-}
-
-bool PluginManager::request_ui_reload(const std::string& filename) {
-    if (!is_leaf_dll(from_utf8(filename))) {
-        return false;
-    }
-    std::lock_guard lock(mutex_);
-    if (reload_notice_.state == ReloadNotice::State::Pending) {
-        return false;
-    }
-    requests_.push_back({"reload", filename, true});
-    reload_notice_ = {ReloadNotice::State::Pending, filename, reload_notice_.serial + 1};
-    return true;
-}
-
-ReloadNotice PluginManager::reload_notice() {
-    std::lock_guard lock(mutex_);
-    return reload_notice_;
 }
 
 void PluginManager::scan() {
@@ -62,27 +45,29 @@ void PluginManager::scan() {
     }
 }
 
-void PluginManager::start() {
-    if (running_.exchange(true)) {
-        return;
-    }
-    worker_ = std::thread([this] {
+void PluginManager::start(ControlFactory factory) {
+    if (worker_failed_ || running_.exchange(true)) return;
+    worker_ = std::thread([this, factory] {
         try {
-            run();
-        } catch (const std::exception& error) {
-            log(kLogError, std::string("Plugin worker: ") + error.what());
-            std::lock_guard lock(mutex_);
+            run(factory);
+        } catch (...) {
+            worker_failed_ = true;
             running_ = false;
-            if (reload_notice_.state == ReloadNotice::State::Pending) {
-                reload_notice_.state = ReloadNotice::State::Failed;
+            {
+                std::lock_guard lock(mutex_);
+                requests_.clear();
             }
+            try { throw; }
+            catch (const std::exception& error) {
+                log(kLogError, std::string("Plugin worker stopped: ") + error.what());
+            } catch (...) { log(kLogError, "Plugin worker stopped unexpectedly"); }
         }
     });
 }
 
-void PluginManager::run() {
+void PluginManager::run(ControlFactory factory) {
     scan();
-    auto control = open_plugin_control(*this, root_);
+    auto control = factory(*this, root_);
     while (running_) {
         process_requests();
         if (control) control->poll();
@@ -119,14 +104,10 @@ void PluginManager::process_requests() {
 // refused cascade covers its queued consumers.
 size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, size_t begin) {
     size_t end = begin;
-    std::wstring interactive;
     std::map<std::wstring, std::string> wanted;
     while (end < requests.size() && requests[end].operation == "reload") {
         const auto key = path_key(from_utf8(requests[end].filename));
         wanted[key] = requests[end].filename;
-        if (requests[end].interactive) {
-            interactive = key;
-        }
         ++end;
     }
 
@@ -164,17 +145,7 @@ size_t PluginManager::process_reload_batch(const std::deque<Request>& requests, 
     std::vector<std::wstring> handled;
     for (auto& name : providers_first) {
         if (std::find(handled.begin(), handled.end(), name) == handled.end()) {
-            const auto before = handled.size();
-            const bool ok = reload_now(wanted.at(name), kRundownTimeoutMs, &handled);
-            // A provider's veto also settles an interactive reload of its consumer.
-            if (!interactive.empty() &&
-                (name == interactive ||
-                 std::find(handled.begin() + before, handled.end(), interactive) != handled.end())) {
-                std::lock_guard lock(mutex_);
-                reload_notice_.state = ok ? ReloadNotice::State::Succeeded
-                                          : ReloadNotice::State::Failed;
-                interactive.clear();
-            }
+            reload_now(wanted.at(name), kRundownTimeoutMs, &handled);
         }
     }
     return end;

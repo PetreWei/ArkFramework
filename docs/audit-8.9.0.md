@@ -1,7 +1,7 @@
 # 8.9.0 architecture review
 
 Reviewed framework 8c77c57 and local companion 16da598 on 2026-12-17.
-Scope covers lifecycle, communication, storage, UI state and packaging. This review precedes refactoring.
+Scope covers lifecycle, communication, storage, UI state and packaging. This review records the pre-refactor baseline. See the [current architecture](architecture.md) for the follow-up changes.
 
 ## P0 - prevent a lost squad edit
 
@@ -82,3 +82,26 @@ state transitions, not real-world timing or browser interaction frequency.
 No new native fault injection, load benchmark, full rebuild or game session
 was run. Retain the existing SDK, SQLite, HTTP/SSE and named pipes pending
 evidence that replacing them would address a measured problem.
+
+## Follow-up validation
+
+The fixes keep desktop version 8.9.0 and database schema 3. Install the
+protocol 6 host and companion together. Existing protocol 5 hosts do not
+understand the new reserved-slot marker.
+
+- Web rule tests delay create, rename, delete and clear while editing the
+  active lineup. They verify the latest formation, the write destination
+  and preservation of a rename. Allocation skips the damaged second slot.
+- The workspace fixture stalls one command, checks the competing command
+  receives busy and verifies that only one start reached the mock endpoint.
+- Lifecycle tests inject a throwing control, exercise the real Web control
+  channel and verify queued module replacements without the notice API.
+- The release check accepts the matched pair and rejects the older local
+  companion. It uses a fresh database and refuses to open an existing one.
+- In a local synthetic trial, the median of eight warm first-page requests
+  with 5,000 files fell from 30.57 ms to 2.98 ms after adding directory
+  notifications. With 50 files it stayed near 4.5 ms. These measurements
+  include loopback HTTP and are indicative, not release thresholds.
+- With a mock runtime, 1,000 polls and 50 squad reads took 5.22 seconds.
+  Sampled working set stayed between 21.03 and 21.15 MiB. This short run
+  measures the host only and does not establish long-term memory behavior.

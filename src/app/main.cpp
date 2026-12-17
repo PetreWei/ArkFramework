@@ -16,6 +16,7 @@
 #include "../loader/target.h"
 #include "../loader/win32_utils.h"
 #include "host.h"
+#include "provider.h"
 #include "../runtime_files.h"
 
 namespace {
@@ -192,8 +193,18 @@ int run(bool check, bool managed) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
-    const bool check = args && !wcscmp(args, L"--check");
+    const bool checkWorkspace = args && !wcscmp(args, L"--check-workspace");
+    const bool check = checkWorkspace || (args && !wcscmp(args, L"--check"));
     try {
+        if (checkWorkspace) {
+            const auto root = runtime_directory();
+            if (fs::exists(root / "workspace.db")) return 2;
+            auto provider = ark::web::loadProvider(root);
+            if (!provider) return 3;
+            std::string empty = "[null";
+            for (int i = 1; i < 26; ++i) empty += ",null";
+            return provider->slots() == empty + "]" ? 0 : 4;
+        }
         if (!check) ark::ui::load_language(ark::paths::config(runtime_directory(),"workspace.ini"));
         if (!args || !*args || !wcscmp(args, L"--web")) {
             const auto root = runtime_directory();

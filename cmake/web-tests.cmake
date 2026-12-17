@@ -52,6 +52,9 @@ if(ARK_INTEGRATION)
      NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
     message(FATAL_ERROR "Missing integration prerequisites. See README.md for the provider, data and Python setup.")
   endif()
+  add_test(NAME workspace_pair COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace_pair.py" "$<TARGET_FILE:ArkFrameworkApp>"
+    "${ARK_TEST_COMPANION}" "${ARK_BROWSER_TEST_DATA}")
   add_test(NAME squad_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/squad_contract.py")
 endif()
 if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
