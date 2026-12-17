@@ -23,7 +23,11 @@ export function shellSnapshot() {
     ready: !!session.live?.ready, scene: session.live?.scene || "", instance: session.live?.instance || "",
     meter: !!session.live?.damage?.available };
 }
+async function checkConnection() {
+  if(session.info?.details && session.connection==="online")await pollBattle()
+}
 ArkUI.mount({
+  checkConnection,
   acknowledge,
   navigate(name) { preferences.mode = name; },
   async language(code) {
@@ -89,6 +93,8 @@ export async function start() {
     const visible=ref(!document.hidden)
     const visibility=()=>{visible.value=!document.hidden}
     document.addEventListener("visibilitychange",visibility)
+    const focus=()=>{if(!session.live?.connected || session.live.suspended)void checkConnection()}
+    window.addEventListener("focus",focus)
     const streaming=()=>!!(visible.value && preferences.mode==="live" && session.live?.owned &&
       !session.sending && !session.live.suspended && !session.live.queued && session.live.instance)
     let received=0
@@ -107,6 +113,7 @@ export async function start() {
         }
       });
     } finally {
+      window.removeEventListener("focus",focus)
       document.removeEventListener("visibilitychange",visibility)
       stopPoll?.();
     }

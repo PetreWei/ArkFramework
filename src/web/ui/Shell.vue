@@ -37,6 +37,10 @@ watch(()=>state.connection==="online" && state.details && !state.connected && st
   const stop=visiblePoll(refresh,()=>2000)
   cleanup(()=>{disposed=true;stop()})
 },{immediate:true})
+// Recheck immediately when a core appears or the battle plugin becomes active.
+watch(()=>[companion.value?.native,companion.value?.plugins.find(p=>p.id===1)?.state].join("/"),()=>{
+  if(companion.value?.native && !state.connected)void api.checkConnection()
+})
 const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state,companion.value) : "")
 const tabs = computed(() => [
   ["stage",t("作战","Operation")],
@@ -62,7 +66,9 @@ const status = computed(() => ({
     <div class="tools">
       <div class="connection" role="status">
         <span id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
-        <span v-if="notice" id="connectionNotice">{{ notice }}</span>
+        <button v-if="notice && !monitor && !state.connected && state.mode!=='system'" id="connectionNotice"
+          :title="t('查看连接状态','View connection details')" @click="api.navigate('system')">{{ notice }}</button>
+        <span v-else-if="notice" id="connectionNotice">{{ notice }}</span>
       </div>
       <select id="lang" :aria-label="t('语言','Language')" :value="preferences.locale" @change="api.language(($event.target as HTMLSelectElement).value)">
         <option v-for="(label,key) in languages" :key="key" :value="key" :lang="key">{{ label }}</option>
@@ -106,7 +112,9 @@ const status = computed(() => ({
 
 <style scoped>
 .connection{display:flex;align-items:center;gap:8px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
-#connectionNotice{color:#ffca74;border-inline-start:1px solid var(--soft);padding-inline-start:8px;white-space:nowrap}
+button#connectionNotice{font:inherit;padding:0;min-height:0;height:auto;background:none;border:0;border-radius:0;cursor:pointer}
+button#connectionNotice:hover{text-decoration:underline}
+header #connectionNotice{color:#ffca74;border-inline-start:1px solid var(--soft);padding-inline-start:8px;white-space:nowrap}
 .connection:has(#connectionNotice) #status{white-space:nowrap}
 @media(max-width:1250px){
   header .wrap{gap:14px;flex-wrap:nowrap}

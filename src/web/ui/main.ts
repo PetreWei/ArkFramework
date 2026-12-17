@@ -38,6 +38,7 @@ export interface Settings {
   plugins: {id: number; name: string; installed: number; state: number}[]
 }
 export interface Bridge {
+  checkConnection: () => Promise<void>
   acknowledge: () => void
   navigate: (name: string) => void
   language: (code:string) => void

@@ -2,6 +2,8 @@
 
 On Windows x64, open `ArkFramework.exe`. Later launches reuse the local service. Closing a tab leaves it in the tray. Left-click to reopen or use the tray menu to restart or quit.
 
+Select the disconnected status in the header to open System. **Check connection** reads local status without sending battle commands. The workbench checks again when a core appears, the battle plugin changes state or you return to the window. If the game started first and no session exists, the current game must restart. An existing responsive session can reconnect without a restart.
+
 ## Catalog refresh and audit
 
 Run from the repository root with the sibling game data, localized game data and resource checkouts. The language generator requires OpenCC. Choose a new output path for each run.

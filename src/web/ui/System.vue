@@ -14,6 +14,13 @@ const raw = ref(""), search = ref(""), severity = ref(""), pause = ref(false)
 const pending = ref(false), error = ref(""), feedback = ref("")
 let stopPoll:(()=>void)|undefined
 let reading = false
+const checking=ref(false)
+async function check(){
+  if(checking.value)return
+  checking.value=true
+  try { await Promise.all([api.checkConnection(),refresh()]) }
+  finally { checking.value=false }
+}
 
 async function refresh() {
   if (reading || document.hidden) return
@@ -90,13 +97,22 @@ function manage(index:number, action:number) {
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
           </div>
         </dl>
+        <p v-if="state.details && !state.connected && data">
+          <button id="checkConnection" :disabled="checking" @click="check">{{ checking ? t("连接中","Connecting") : t("检查连接","Check connection") }}</button>
+        </p>
         <p v-if="data?.launchFailed" class="launch-error" role="alert">
           {{ t("上次加载失败","Last launch failed") }}
           <span v-if="data.launchError"> · Windows {{ data.launchError }}</span>
           <br>{{ t("请查看加载器窗口中的详细信息。","Check the launcher window for details.") }}
         </p>
+        <p id="gameFirstHint" v-if="data?.launcher===6 && !data.phase && !data.native && !state.connected">
+          {{ t("游戏已先启动，未检测到可重连的会话。请先退出游戏，启用连接后再从官方启动器打开游戏。","The game started first. No session is available to reconnect to. Close the game, enable the connection, then reopen the game from the official launcher.") }}
+        </p>
+        <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
+          {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}
+        </p>
         <p v-if="data?.phase===2">{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</p>
-        <p v-if="data?.phase===3">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
+        <p v-if="data?.phase===3 && !data.native && !state.connected">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</p>
         <p v-if="data && (data.phase===2 || data.phase===3)" id="waitHint">
           {{ data.managed && data.tray
             ? t("若要取消，请右键托盘图标并选择「停止等待游戏」。","To cancel, right-click the tray icon and choose Stop waiting for game.")

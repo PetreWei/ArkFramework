@@ -3,12 +3,17 @@ async page=>{
   if(new URL(page.url()).hostname!=="127.0.0.1") throw Error("Local preview only")
   page.setDefaultTimeout(10000)
   let mock={connected:true,suspended:true,ready:false}
-  await page.route("**/api/v1/battle",route=>route.fulfill({json:mock}))
+  let reads=0,writes=0,native=0
+  await page.route("**/api/v1/battle",route=>{
+    if(route.request().method()==="GET")reads++
+    else writes++
+    return route.fulfill({json:mock})
+  })
   let launcher=1,phase=0,managed=0
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET")return route.continue()
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native:0}})
+    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray:1,native}})
   })
   await page.reload()
   await page.locator("header #connectionNotice").waitFor()
@@ -39,8 +44,18 @@ async page=>{
   await blocked("Game closed")
   launcher=6
   await blocked("Game running · Offline")
-  await page.locator("#systemTab").click()
+  await notice.click()
+  await page.locator("#gameFirstHint").filter({hasText:"No session"}).waitFor()
+  const before=reads
+  await page.locator("#checkConnection").click()
+  await page.waitForFunction(()=>!document.querySelector("#checkConnection")?.disabled)
+  if(reads<=before || writes)throw Error("Manual check must read status only")
+  native=123
+  await page.locator("#pluginHint").waitFor()
+  native=0
   await page.locator("#system dd").filter({hasText:"Game running · Offline"}).waitFor()
+  launcher=8;phase=3;managed=1
+  await notice.filter({hasText:"Waiting for next launch"}).waitFor()
   launcher=7;phase=2;managed=1
   await notice.filter({hasText:"Waiting for game"}).waitFor()
   await page.locator("#sessionOwner dd").filter({hasText:"Workbench"}).waitFor()
@@ -61,5 +76,12 @@ async page=>{
   mock={connected:true,instance:"fixture",ready:true,training:[]}
   await notice.waitFor({state:"detached"})
   await page.locator('#battle > small[title*="Add an operator"]').waitFor()
-  return "Header notices and launch guards passed"
+  mock={connected:false}
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await blocked("Game running · Offline")
+  mock={connected:true,instance:"second",ready:true,training:[]}
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await notice.waitFor({state:"detached",timeout:1800})
+  if(writes)throw Error("Recovery must never replay a command")
+  return "Header diagnostics, session recovery and launch guards passed"
 }
