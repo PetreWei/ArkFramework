@@ -26,10 +26,17 @@ async page=>{
   await page.locator("#system").waitFor()
   await page.locator("#systemTab[aria-current=page]").waitFor()
   if(new URL(page.url()).search || new URL(page.url()).hash)throw Error("Diagnostics URL was not cleared")
+  await page.locator('link[rel="icon"][data-current="offline"]').evaluate(async link=>{
+    if(!link.href.startsWith("data:image/svg+xml;base64,"))throw Error("Missing embedded icon")
+    const icon=new Image()
+    icon.src=link.href
+    await icon.decode()
+  })
   if(writes || systemWrites.length)throw Error("Diagnostics navigation issued a command")
   await page.locator("header #connectionNotice").waitFor()
   await page.locator("#lang").selectOption("en")
   await page.locator("#stageTab").click()
+  if(await page.locator("#stop").count())throw Error("Quit action outside System")
   const notice=page.locator("header #connectionNotice")
   const blocked=async text=>{
     await notice.filter({hasText:text}).waitFor()
@@ -37,6 +44,8 @@ async page=>{
       throw Error("Connection warning duplicated or launch enabled: "+await page.locator("#launch").getAttribute("title"))
   }
   await blocked(/^Minimized$/)
+  const quick=page.locator("header #quickConnect")
+  if(await quick.count())throw Error("Connected game offered a second connection")
   for(const width of [1920,1280,1100,1024,960,710,390,320]){
     await page.setViewportSize({width,height:900})
     const inline=await notice.evaluate(el=>Math.abs(el.getBoundingClientRect().top-
@@ -53,36 +62,46 @@ async page=>{
   mock={connected:false,suspended:false}
   await page.locator("#stageTab").click()
   await blocked("Game closed")
+  await quick.filter({hasText:"Authorize connection"}).waitFor()
+  if(!/Windows administrator approval.*Connect on next launch/.test(await quick.getAttribute("title")))throw Error("Missing authorization or timing")
+  if(systemWrites.length)throw Error("Header requested elevation without a click")
+  await quick.click()
+  await blocked("Connecting")
+  if(await quick.count() || systemWrites.join(",")!=="connect")throw Error("Invalid header connection request")
+  systemWrites.length=0
   launcher=6
   await blocked("Game running · Offline")
+  await quick.filter({hasText:"Authorize connection"}).waitFor()
+  if(!(await quick.getAttribute("title")).includes("Connect on restart"))throw Error("Missing restart guidance")
   await notice.click()
-  await page.locator("#gameFirstHint").filter({hasText:"No session"}).waitFor()
+  await page.locator("#gameFirstHint").filter({hasText:"Restart the game after approval"}).waitFor()
   const guide=page.locator("#connectionGuide")
-  await guide.getByRole("heading",{name:"Enable game connection"}).waitFor()
-  await guide.getByText(/Select Enable game connection below/).waitFor()
+  await guide.getByRole("heading",{name:"Connect on restart"}).waitFor()
+  await guide.getByText(/Windows administrator approval/).waitFor()
+  await quick.filter({hasText:"Authorize connection"}).waitFor()
   await guide.getByText(/If Windows asks for permission/).waitFor()
-  await guide.getByText(/Start the game from the official launcher/).waitFor()
-  await guide.locator("#enableConnection").waitFor()
+  await guide.getByText(/Restart the game from the official launcher/).waitFor()
+  if(await page.getByRole("button",{name:"Authorize connection",exact:true}).count()!==1)throw Error("Expected one System header authorization action")
   if(systemWrites.length || writes)throw Error("Setup guide issued a command")
   launcher=4
   missingFiles=["ArkBootstrap.dll"]
   await guide.getByText(/Restore the missing runtime files/).waitFor()
   await page.locator(".launch-error code").filter({hasText:"ArkBootstrap.dll"}).waitFor()
-  if(await guide.locator("ol").count()||await guide.locator("#enableConnection").count())
+  if(await guide.locator("ol").count()||await quick.count())
     throw Error("Setup shown without runtime files")
   launcher=1
   missingFiles=[]
   tray=0
   await guide.locator("ol").waitFor()
   if(await guide.locator("li").count()!==3)throw Error("Unexpected game-closed instructions")
-  if(!await guide.locator("#enableConnection").isEnabled())
+  if(!await quick.isEnabled())
     throw Error("Connection disabled without a tray icon")
   tray=1
   launcher=6
   await page.locator("#gameFirstHint").waitFor()
-  await guide.locator("#enableConnection").click()
+  await quick.click()
   await page.locator("#system .title").filter({hasText:"Connecting"}).waitFor()
-  if(await guide.locator("#enableConnection").isVisible())throw Error("Pending request can be repeated")
+  if(await quick.isVisible())throw Error("Pending request can be repeated")
   launcher=6
   await page.locator("#gameFirstHint").waitFor()
   if(systemWrites.join(",")!=="connect")throw Error("Unexpected connection request: "+systemWrites.join(","))
@@ -152,20 +171,21 @@ async page=>{
   await notice.filter({hasText:"Waiting for game"}).waitFor()
   await page.locator("#sessionOwner dd").filter({hasText:"Workbench"}).waitFor()
   await page.locator("#waitHint").filter({hasText:"Stop waiting for game"}).waitFor()
+  if(await quick.count())throw Error("Authorization still visible during managed wait")
   await page.locator("#cancelWait").click()
   await page.locator("#system .title").filter({hasText:"Stop requested"}).waitFor()
   if(systemWrites.join(",")!=="cancel-wait")throw Error("Unexpected system action")
   managed=0
-  await page.locator("#sessionOwner dd").filter({hasText:"Separate window"}).waitFor()
-  await page.locator("#waitHint").filter({hasText:"Close the diagnostic window"}).waitFor()
-  if(await page.locator("#cancelWait").count())throw Error("Cannot cancel standalone diagnostics")
+  await page.locator("#sessionOwner dd").filter({hasText:"External session"}).waitFor()
+  await page.locator("#waitHint").filter({hasText:"cannot stop external sessions"}).waitFor()
+  if(await page.locator("#cancelWait").count())throw Error("Cannot cancel external sessions")
   const dialog=page.waitForEvent("dialog")
-  const click=page.locator("#stop").click()
+  const click=page.locator("#system #stop").click()
   const prompt=await dialog
   const message=prompt.message()
   await prompt.dismiss()
   await click
-  if(!message.includes("standalone diagnostics"))throw Error("Missing exit scope")
+  if(!message.includes("external sessions"))throw Error("Missing exit scope")
   phase=0;launcher=6
   await page.locator("#sessionOwner").waitFor({state:"detached"})
   await page.locator("#stageTab").click()

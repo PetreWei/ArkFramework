@@ -59,6 +59,7 @@ export async function changeSystem(body:string) {
 // A stream slot is optional. Excess tabs receive a single authenticated
 // heartbeat every five seconds and resume streaming when a slot is available.
 export async function watchService(update:(state:string)=>void, stream?:{
+  badge:(name:string)=>void
   enabled:()=>boolean
   subscribe:(restart:()=>void)=>()=>void
   receive:(snapshot:RuntimeSnapshot)=>void
@@ -78,12 +79,13 @@ export async function watchService(update:(state:string)=>void, stream?:{
     const expire = () => controller.abort()
     let timer = setTimeout(expire, 15000)
     try {
-      const response = await fetch(apiBase + "events?fallback=1"+(battle?"&battle=1":""), {headers, signal:controller.signal})
+      const response = await fetch(apiBase + "events?fallback=1&badge=1"+(battle?"&battle=1":""), {headers, signal:controller.signal})
       requireSuccess(response)
       if (!response.body) throw Error("Empty event stream")
       if (response.headers.get("Content-Type")?.startsWith("application/json")) {
         const heartbeat = await response.json()
         if (typeof heartbeat.changed !== "boolean") throw Error("Invalid heartbeat")
+        if(!switching && typeof heartbeat.badge==="string")stream?.badge(heartbeat.badge)
         report(heartbeat.changed)
         clearTimeout(timer)
         await new Promise(resolve => setTimeout(resolve, 5000))
@@ -101,9 +103,11 @@ export async function watchService(update:(state:string)=>void, stream?:{
           if (!frames.length) continue
           clearTimeout(timer)
           timer = setTimeout(expire, 15000)
-          if (battle && !switching) for (const frame of frames) {
+          if (!switching) for (const frame of frames) {
+            const badge="event: badge\ndata: "
+            if(frame.startsWith(badge))stream?.badge(frame.slice(badge.length))
             const prefix="event: battle\ndata: "
-            if(frame.startsWith(prefix)) stream?.receive(JSON.parse(frame.slice(prefix.length)))
+            if(battle && frame.startsWith(prefix)) stream?.receive(JSON.parse(frame.slice(prefix.length)))
           }
           report(frames.some(f => f.startsWith("event: index-changed")))
         }

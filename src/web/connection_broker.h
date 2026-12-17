@@ -5,19 +5,21 @@
 
 namespace ark::web {
 // Host-loop-owned admission for one connection start. It holds no launcher
-// callback, performs no elevation and does not read or spawn processes. HTTP
+// callback, performs no elevation and does not read or spawn processes. HTTP and the tray
 // may only enqueue the fixed connect request; the host loop claims and
 // completes it. Closing the broker discards unclaimed requests and blocks new
 // ones during shutdown.
 class ConnectionBroker {
     enum class State { Idle, Queued, Dispatching, Closed };
 
+public:
     static bool available(const ConnectionSnapshot& view) {
         return !view.managed && view.session.phase == launcher::Phase::Offline &&
             (view.observed == LauncherState::Ready || view.observed == LauncherState::GameOpen ||
              view.observed == LauncherState::Failed);
     }
 
+private:
     const StatusBroker& status_;
     mutable std::mutex mutex_;
     State state_{State::Idle};
@@ -43,6 +45,14 @@ public:
         return true;
     }
 
+    struct Completion {
+        ConnectionBroker& owner;
+        explicit Completion(ConnectionBroker& broker) : owner(broker) {}
+        Completion(const Completion&) = delete;
+        Completion& operator=(const Completion&) = delete;
+        ~Completion() { owner.complete(); }
+    };
+
     void complete() {
         const std::lock_guard lock(mutex_);
         if (state_ == State::Dispatching) state_ = State::Idle;
@@ -51,6 +61,14 @@ public:
     void close() {
         const std::lock_guard lock(mutex_);
         state_ = State::Closed;
+    }
+
+    ConnectionSnapshot snapshot() const {
+        const std::lock_guard lock(mutex_);
+        auto view = status_.snapshot();
+        if (state_ == State::Queued || state_ == State::Dispatching)
+            view.observed = LauncherState::Running;
+        return view;
     }
 
     bool pending() const {

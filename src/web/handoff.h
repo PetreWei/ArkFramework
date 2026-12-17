@@ -3,7 +3,7 @@
 #include <bcrypt.h>
 #include <array>
 #include <string>
-#include "../loader/scoped_handle.h"
+#include "../broker/scoped_handle.h"
 
 namespace ark::web {
 // Cache the digest while this copy is still on disk. An update can rename the
@@ -12,7 +12,7 @@ inline std::string image_id() {
     std::wstring path(32768, L'\0');
     const auto n = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
     if (!n || n >= path.size()) return {};
-    loader::ScopedHandle file(CreateFileW(path.c_str(), GENERIC_READ,
+    broker::ScopedHandle file(CreateFileW(path.c_str(), GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
     if (!file.valid()) return {};
     struct Hash {

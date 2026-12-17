@@ -2,22 +2,19 @@
 import { computed, ref, toRef } from "vue"
 import {diagnosticSummary,lastFailure,windowsCode} from "./diagnostics"
 import RuntimeLog from "./RuntimeLog.vue"
-import { HttpError } from "./api"
+import { HttpError, monitor } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
 
 const props=defineProps<{state:Snapshot;api:Bridge;data?:Settings;failed:boolean;refresh:()=>Promise<void>}>()
 const {state,api,refresh}=props
 const data=toRef(props,"data")
 import {t} from "./i18n"
-import {companionLabel, sessionState} from "./rules"
+import {authorizationHint, launchTiming, companionLabel, sessionState} from "./rules"
 const version = document.title.split(" · ").pop()
 const session=computed(()=>sessionState(data.value))
 const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
 const showGuide=computed(()=>!state.connected && !data.value?.phase &&
   ["closed","gameFirst","missing","failed"].includes(session.value))
-const canEnable=computed(()=>!!data.value && !data.value.native && !data.value.phase &&
-  !state.connected && data.value.missingFiles.length===0 &&
-  ["closed","gameFirst","failed"].includes(session.value))
 const failure=computed(()=>state.connected ? null : lastFailure(data.value))
 const previous=computed(()=>session.value==="failed" ? false :
   !data.value?.launchFailed || waiting.value || session.value==="loading")
@@ -65,17 +62,11 @@ async function change(body:string) {
   feedback.value = ""
   try {
     await api.change(body)
-    feedback.value = body==="connect"
-      ? ""
-      : body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
+    feedback.value = body==="cancel-wait" ? t("已请求停止等待","Stop requested") : t("已更新","Updated")
     if (body.startsWith("compact=")) document.body.classList.toggle("compact", body.endsWith("1"))
   } catch (error) {
     const code = error instanceof HttpError ? error.status : 0
-    feedback.value = body==="connect"
-      ? code === 409 ? t("当前状态无法启用连接，请检查最新状态","Connection cannot start in the current state. Check current status.")
-        : code === 503 ? t("无法启动原生加载器","Native loader unavailable")
-        : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
-      : code === 409 ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
+    feedback.value = code === 409 ? t("状态已改变或插件正忙，请检查最新状态","State changed or plugin busy. Check current status.")
         : code === 503 ? t("原生核心未连接","Core unavailable")
         : code === 504 ? t("操作超时，结果未知。请检查日志，避免重复提交。","Outcome unknown. Check logs before repeating.")
         : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs.")
@@ -95,6 +86,7 @@ function manage(index:number, action:number) {
     <div class="title">
       <h1>{{ t("系统","System") }} <small>{{ version }}</small> <small v-if="data?.build">· {{ data.build }}</small></h1>
       <span role="status">{{ failed ? t("无法读取系统状态","System unavailable") : session==="starting" ? t("正在连接","Connecting") : feedback }}</span>
+      <button v-if="!monitor" id="stop" @click="api.stop">{{ t("退出工作台","Quit workbench") }}</button>
     </div>
     <div class="sysgrid">
       <section>
@@ -110,7 +102,7 @@ function manage(index:number, action:number) {
           <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : failed ? t("无法读取系统状态","System unavailable") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
           <div v-if="data && (data.managed || data.phase)" id="sessionOwner">
             <dt>{{ t("监视会话","Monitoring") }}</dt>
-            <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
+            <dd>{{ data.managed ? t("工作台管理","Workbench") : t("外部会话","External session") }}</dd>
           </div>
         </dl>
         <p v-if="failure" class="launch-error" :class="{previous}" :role="previous?'status':'alert'">
@@ -121,18 +113,17 @@ function manage(index:number, action:number) {
         </p>
         <aside id="connectionGuide" v-if="data && showGuide"
                aria-labelledby="guideTitle">
-          <h3 id="guideTitle">{{ t("启用游戏连接","Enable game connection") }}</h3>
+          <h3 id="guideTitle">{{ launchTiming(data) }}</h3>
           <p v-if="session==='missing' || data.missingFiles.length">
             {{ t("请先补齐运行文件，再刷新状态。","Restore the missing runtime files, then refresh the status.") }}
           </p>
           <ol v-else>
-            <li id="gameFirstHint" v-if="session==='gameFirst'">{{ t("没有可重连的会话，请先退出游戏。","No session is available to reconnect to. Close the game first.") }}</li>
-            <li>{{ t("选择下方按钮启用连接。","Select Enable game connection below.") }}</li>
+            <li id="gameFirstHint" v-if="session==='gameFirst'">{{ t("无法连接当前游戏进程，授权后需要重启游戏。","The current game session cannot be connected. Restart the game after approval.") }}</li>
+            <li>{{ authorizationHint() }}</li>
             <li>{{ t("如有 Windows 权限提示，请核对后确认。","If Windows asks for permission, review the prompt before approving.") }}</li>
-            <li>{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</li>
+            <li v-if="session==='gameFirst'">{{ t("请从官方启动器重新启动游戏。","Restart the game from the official launcher.") }}</li>
+            <li v-else>{{ t("请从鹰角启动器正常启动游戏。","Start the game from the official launcher.") }}</li>
           </ol>
-          <button id="enableConnection" v-if="!data.missingFiles.length" :disabled="pending || checking || !canEnable"
-            @click="change('connect')">{{ t("启用游戏连接","Enable game connection") }}</button>
         </aside>
         <p v-if="data?.native && !state.connected && state.details" id="pluginHint">
           {{ t("核心已连接，本地战斗尚未响应。请查看下方插件状态，工作台会自动重连。","The core is online. Local Battle has not responded yet. Check the plugin status below. The workbench will reconnect automatically.") }}
@@ -143,7 +134,7 @@ function manage(index:number, action:number) {
           <button v-if="data.managed" id="cancelWait" :disabled="pending" @click="change('cancel-wait')">
             {{ t("停止等待游戏","Stop waiting for game") }}
           </button>
-          <template v-else>{{ t("关闭诊断窗口即可停止等待。","Close the diagnostic window to stop waiting.") }}</template>
+          <template v-else>{{ t("此工作台无法停止外部会话。","This workbench cannot stop external sessions.") }}</template>
         </p>
         <p v-if="data?.launcher && data.missingFiles.length" class="launch-error" role="status">
           {{ t("下次启动原生核心缺少以下文件","Missing files for the next native launch") }}
@@ -178,6 +169,9 @@ body.compact header .wrap {height:54px}
 body.compact .title {padding:10px 0}
 body.compact :is(button,input,select) {padding:5px 9px}
 #system {padding-bottom:24px}
+#system .title {flex-wrap:wrap;gap:8px}
+#stop {margin-inline-start:auto;white-space:nowrap}
+#stop:hover {color:#ffad99;border-color:currentColor}
 #system .title span,.good {color:var(--mint)}
 #system small,#system p,#system dt {color:var(--soft);font-size:13px;font-weight:400}
 #system .title small {margin-left:6px}

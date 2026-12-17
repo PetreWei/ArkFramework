@@ -31,6 +31,11 @@ struct ConnectionSnapshot {
         default:                     return observed;
         }
     }
+    DWORD currentError(DWORD hostError = 0) const {
+        if (session.phase == launcher::Phase::Failed) return session.error;
+        return session.phase == launcher::Phase::Offline ? hostError : ERROR_SUCCESS;
+    }
+
     bool managedWait() const {
         return managed && companion::is_waiting(session.phase);
     }
@@ -68,7 +73,7 @@ public:
     // refreshes its timestamp without polling on its own advancing history.
     ConnectionSnapshot publish(LauncherState state, DWORD error = 0, bool attempt = false) {
         const std::lock_guard lock(mutex_);
-        if (error && (attempt || observed_ != state || lastFailure_.code != error))
+        if ((error || state == LauncherState::Failed) && (attempt || observed_ != state || lastFailure_.code != error))
             lastFailure_ = {error, nowMs()};
         observed_ = state;
         if (state == LauncherState::Connected) lastFailure_ = {};

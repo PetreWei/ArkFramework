@@ -3,16 +3,16 @@
 #include <ark/directory_id.h>
 #include <filesystem>
 #include <string>
-#include "loader/scoped_handle.h"
+#include "broker/scoped_handle.h"
 #include "launcher_status.h"
 
 namespace ark::companion {
-// One-way cancellation only. A standalone diagnostic session never opens this event.
+// One-way cancellation only. An external session never opens this event.
 inline std::wstring stop_name(const std::filesystem::path& root) {
     const auto id = runtime::directory_id(root);
     return id.empty() ? id : L"Local\\ArkFramework.Companion.Stop." + id;
 }
-// Lifetime marker only. Legacy and standalone diagnostics do not publish it.
+// Lifetime marker only. External sessions do not publish it.
 inline std::wstring managed_name(const std::filesystem::path& root) {
     const auto name = stop_name(root);
     return name.empty() ? name : name + L".Managed";
@@ -20,7 +20,7 @@ inline std::wstring managed_name(const std::filesystem::path& root) {
 inline bool managed(const std::filesystem::path& root) {
     const auto name = managed_name(root);
     if (name.empty()) return false;
-    loader::ScopedHandle marker(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
+    broker::ScopedHandle marker(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
     return marker.valid();
 }
 inline bool is_waiting(launcher::Phase phase) {

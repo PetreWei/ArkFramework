@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../loader/scoped_handle.h"
+#include "../broker/scoped_handle.h"
 #include <ark/runtime_paths.h>
 #include <string>
 
@@ -15,7 +15,7 @@ class OfflineCatalog {
         auto dir = GetFileAttributesW(directory_.c_str());
         if (dir == INVALID_FILE_ATTRIBUTES || !(dir & FILE_ATTRIBUTE_DIRECTORY) ||
             (dir & FILE_ATTRIBUTE_REPARSE_POINT)) return {};
-        loader::ScopedHandle file(CreateFileW((directory_ / name).c_str(), GENERIC_READ,
+        broker::ScopedHandle file(CreateFileW((directory_ / name).c_str(), GENERIC_READ,
             FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         BY_HANDLE_FILE_INFORMATION info{};
         if (!file.valid() || !GetFileInformationByHandle(file.get(), &info) ||

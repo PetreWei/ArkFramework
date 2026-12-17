@@ -12,7 +12,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 Open `ArkFramework.exe` to browse stages, filter operators and prepare squads. See the [workbench guide](docs/browser.md) for the differences between the public and companion builds.
 
-Closing the tab leaves ArkFramework in the Windows tray. The companion checks the current Windows session for the game without launching it or asking for elevation. Hover over the icon for connection status or click it to reopen the workbench. System is the single management interface for connection status, errors, diagnostics, cancellation, plugin controls and settings. Node.js and npm are build dependencies only.
+Closing the tab leaves ArkFramework in the Windows tray. The companion checks the current Windows session for the game without launching it or asking for elevation. Hover over the icon for connection status or click it to reopen the workbench. Choose **Authorize connection** in the header or tray. The tooltip and System page show whether to start or restart the game. Approve the Windows prompt before starting or restarting the game manually. Use **Quit workbench** in System or the tray to exit. System is the main management interface for connection status, errors, diagnostics, cancellation, plugin controls and settings. Node.js and npm are build dependencies only.
 
 The workbench shares connections across tabs where supported and caches stage details. Companion builds store squad slots in Windows SQLite. Tabs navigate independently and detect conflicting draft saves. Battle commands pause while minimized and the last damage snapshot stays visible until the window returns. See [architecture](docs/architecture.md) and [migration](docs/browser.md#migration). The release includes an initial `SHA256SUMS` manifest.
 
@@ -30,7 +30,7 @@ src/core/               Plugin manager, native hooks and D3D11 frame dispatch
 src/app/                ArkFramework application entry point
 src/web/                Local service and Vue workbench
 src/resources/          Resource catalog and portrait decoding
-src/loader/             Shared startup logic and diagnostic loader
+src/broker/             Headless connection broker and startup checks
 src/bootstrap/          Window message bootstrap
 plugins/common/         Shared IL2CPP runtime helpers
 plugins/damage_meter/   Damage statistics
@@ -44,7 +44,7 @@ docs/plugin-sdk.md      Plugin development guide
 
 Use an x64 Developer Command Prompt for Visual Studio 2022 or Build Tools 2026 with MSVC, Windows SDK, CMake 3.22+ and Ninja. The browser build also requires Node.js 22.12+ and npm. Index generation and release checks use Python 3.9+.
 
-For daily use, build and stage the single-EXE installation without Python, Playwright, test fixtures or the standalone diagnostic executable.
+For daily use, build and stage the single-EXE installation without Python, Playwright or test fixtures.
 
 ```sh
 cmake --preset daily
@@ -63,7 +63,7 @@ ctest --preset core
 
 ### Local integration tests
 
-The optional integration preset uses an independent local provider checkout at `plugins/local_battle`. The public browser and release presets remain independent of that checkout. Use Python 3.9+, a matching Playwright installation resolvable by Node, Chromium (or set `ARK_CHROMIUM` to its executable), a prepared `runtime/data/resource-index.tsv` and a sibling `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`.
+The optional integration preset uses an independent local provider checkout at `plugins/local_battle`. The public browser and release presets remain independent of that checkout. Use a matching Playwright installation resolvable by Node, Chromium (or set `ARK_CHROMIUM` to its executable), a prepared `runtime/data/resource-index.tsv` and a sibling `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`.
 
 Run from the repository root. The browser fixtures use disposable workspaces and a mock service.
 
@@ -78,6 +78,19 @@ ctest --preset integration
 
 Override `ARK_TEST_COMPANION` and `ARK_BROWSER_TEST_DATA` at configure time for non-default output locations. Use a separate build directory for public packaging.
 
+### Headless regression
+
+After configuring both builds, run `cmake --build --preset integration --target regression` in the developer shell. Set `ARK_NATIVE_TEST_BUILD` at configure time for a nonstandard local battle build. The target refreshes the isolated test host and runs the selected CTest suites. The regression target runs without Python. Configure with `-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE` to verify this. Additional checks including `workspace_pair` and `squad_contract` require Python 3.9+. The isolated host obtains its own temporary session, sends start and end requests to a mock battle service and checks the live response. No browser, installed game session or saved squad is required.
+
+The read-only verifier uses Node.js and the workbench metrics module. It requires no Python or npm packages.
+
+```sh
+node --experimental-strip-types tools/verify-battle.mjs --latest --stage 0-1
+node --experimental-strip-types tools/verify-battle.mjs --watch 180 --stage 0-1
+```
+
+Start the watcher before starting a battle in the workbench. It excludes existing records and CSVs from automatic matching and exits after checking the next saved run or reaching the timeout in seconds. Both modes check the history file against the meter CSV and per-second operator data. Stage filtering is optional. Automatic matching requires the same battle counter, matching statistics and a CSV modification time within two minutes of the record. If several exports match, supply the exact file with `--csv PATH`. These checks establish data consistency, not victory or correct on-screen rendering. They never start a live game or change runtime data.
+
 For a minimal native build, use a separate directory so the test presets keep their defaults.
 
 ```sh
@@ -85,7 +98,7 @@ cmake --preset core -B build/core-min -DBUILD_TESTING=OFF
 cmake --build build/core-min -j 4
 ```
 
-This builds the core, bootstrap, diagnostic loader and damage meter without the resource library, test host, Node.js or Python. All Web builds leave the standalone diagnostic loader as an explicit target. The daily EXE links the same loader library. For release verification use the normal test-enabled presets.
+This builds the core, bootstrap and damage meter without the resource library, test host, Node.js or Python. For release verification use the normal test-enabled presets.
 
 Version 8.9 uses plugin ABI 2. Upgrade the core and all native plugins as a set after stopping the previous runtime. Old plugin binaries cannot use the new callback layout. Keep the previous installation for rollback.
 
@@ -148,24 +161,15 @@ Migration preserves originals and verifies SHA-256 per file. Squads stay in `wor
 
 Native menus and diagnostic messages always use English. The language selector changes the Web interface and game data only.
 
-Open **System → Enable game connection** for setup instructions and missing file checks. Choose **Enable game connection** in System to start the managed session. This is an explicit local action: the host asks Windows for permission with its fixed elevated headless broker mode (`--broker`), and you review the UAC prompt. The browser cannot supply an executable, arguments or elevation; the Web service, SQLite access and configuration stay unprivileged. See [privileged broker responsibilities](docs/loader-privileges.md).
+Open **System** for setup instructions and missing file checks. Choose **Authorize connection** in the workbench header or tray. Administrator approval allows the broker to load local battle plugins on the next game launch. Restart an already running game after approval. This is an explicit local action: the host asks Windows for permission with its fixed elevated headless broker mode (`--broker`), and you review the UAC prompt. The browser cannot supply an executable, arguments or elevation; the Web service, SQLite access and configuration stay unprivileged. See [privileged broker responsibilities](docs/broker-privileges.md).
 
-Accept the Windows permission prompt if appropriate and launch the game through Hypergryph Launcher. While waiting for the game or its next launch, choose **Stop waiting for game** in System to keep the workbench open. A workbench-managed session has no console window or error dialog: System shows status, errors and host-observed session transitions. Quitting the workbench cancels a managed session it started. Closing a browser tab or updating in place does not cancel that session. The standalone developer diagnostic `ArkFramework.exe --loader` keeps its own console; close that window to stop it. Independently started diagnostics and the game stay open.
+Accept the Windows permission prompt if appropriate and launch the game through Hypergryph Launcher. While waiting for the game or its next launch, choose **Stop waiting for game** in System to keep the workbench open. A workbench-managed session has no console window or error dialog: System shows status, errors and host-observed session transitions. Quitting the workbench cancels a managed session it started. Closing a browser tab or updating in place does not cancel that session. The game stays open.
 
 Releases use `runtime` for plugins, logs and settings. Development builds use the output directory directly.
 
 ### Developer diagnostics
 
-`ArkFramework.exe --check` checks startup files without elevation. Build the optional diagnostic executable with `cmake --build --preset browser --target ArkFrameworkLoader`.
-
-```text
-ArkFrameworkLoader.exe --watch [--method remote-thread|window-hook] [--timeout-seconds N] [--report file.json]
-ArkFrameworkLoader.exe --pid <PID> [...]          # Diagnose an existing process
-ArkFrameworkLoader.exe --pid <PID> --diagnose     # Report integrity levels only
-ArkFrameworkLoader.exe --self-test [--method ...] # Exercise startup in the test host
-```
-
-Add `--report <path>` to the developer loader command for JSON output.
+`ArkFramework.exe --check` checks startup files without elevation. Open **System** to check missing files, session ownership, errors and logs or export a diagnostic report.
 
 ## Tests
 
@@ -175,13 +179,10 @@ Add `--report <path>` to the developer loader command for JSON output.
 - `lifecycle_tests` checks real DLLs, dependencies, services and shutdown.
 - `native_hook_tests` checks shared chains, enable and disable operations and cross-thread teardown.
 
-`build\msvc-browser\dist\ArkFrameworkHost.exe` is a standalone D3D11 host. These three methods use replay data to check frame dispatch and clean exit.
+`build\msvc-browser\dist\ArkFrameworkHost.exe` is a standalone D3D11 host. Its self-test uses replay data to check frame dispatch and clean exit.
 
 ```powershell
 .\build\msvc-browser\dist\ArkFrameworkHost.exe --self-test
-.\build\msvc-browser\dist\ArkFrameworkLoader.exe --self-test --method remote-thread --timeout-seconds 30
-.\build\msvc-browser\dist\ArkFrameworkLoader.exe --self-test --method window-hook --timeout-seconds 30
-.\build\msvc-browser\dist\ArkFrameworkLoader.exe --watch --self-test --timeout-seconds 30
 ```
 
 Run `.\build\msvc-browser\dist\ArkFrameworkHost.exe --close-test` for the shutdown regression. The host sends `WM_CLOSE` after the first dispatched frame. Exit code zero means the window callback could wait for the framework thread without blocking cleanup.

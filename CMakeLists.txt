@@ -10,7 +10,7 @@ option(ARK_WEB "Build the browser workbench" ON)
 if(NOT MSVC)
   message(FATAL_ERROR "Use an x64 MSVC developer environment")
 endif()
-add_compile_options(/utf-8 /bigobj)
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8;/bigobj>")
 # The host ships an older app-local MSVC runtime. Keep each module self-contained.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_CXX_STANDARD 20)
@@ -40,7 +40,6 @@ set(ARK_CORE_ENTRY_SOURCES ${ARK_CORE_SOURCES})
 list(FILTER ARK_CORE_ENTRY_SOURCES INCLUDE REGEX "/(framework|frame_dispatcher)\\.cpp$")
 set(ARK_PLUGIN_RUNTIME_SOURCES ${ARK_CORE_SOURCES})
 list(REMOVE_ITEM ARK_PLUGIN_RUNTIME_SOURCES ${ARK_CORE_ENTRY_SOURCES} ${ARK_NATIVE_HOOK_SOURCES})
-file(GLOB ARK_LOADER_SOURCES CONFIGURE_DEPENDS src/loader/*.cpp)
 file(GLOB ARK_BOOTSTRAP_SOURCES CONFIGURE_DEPENDS src/bootstrap/*.c)
 file(GLOB ARK_DAMAGE_METER_SOURCES CONFIGURE_DEPENDS plugins/damage_meter/*.cpp plugins/common/*.cpp)
 file(GLOB ARK_TEST_HOST_SOURCES CONFIGURE_DEPENDS tests/host/*.cpp)
@@ -81,18 +80,15 @@ add_library(ArkFramework SHARED
 target_link_libraries(ArkFramework PRIVATE ark_workbench_control ark_headers ark_minhook d3d11 dxgi user32 gdi32)
 
 # Both entry points share the same implementation and compile settings.
-list(REMOVE_ITEM ARK_LOADER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/loader/main.cpp")
-add_library(ark_loader STATIC ${ARK_LOADER_SOURCES})
-target_link_libraries(ark_loader PUBLIC ark_headers PRIVATE user32 advapi32 shell32)
-add_executable(ArkFrameworkLoader src/loader/main.cpp)
-target_link_libraries(ArkFrameworkLoader PRIVATE ark_loader)
 if(ARK_WEB)
-  set_target_properties(ArkFrameworkLoader PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  file(GLOB ARK_BROKER_SOURCES CONFIGURE_DEPENDS src/broker/*.cpp)
+  add_library(ark_broker STATIC ${ARK_BROKER_SOURCES})
+  target_link_libraries(ark_broker PUBLIC ark_headers PRIVATE user32 advapi32 shell32)
 endif()
 add_library(ArkBootstrap SHARED ${ARK_BOOTSTRAP_SOURCES})
 target_link_libraries(ArkBootstrap PRIVATE user32)
 
-ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkFrameworkLoader ArkBootstrap)
+ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFramework ArkBootstrap)
 if(BUILD_TESTING)
   add_executable(ArkFrameworkHost WIN32 ${ARK_TEST_HOST_SOURCES})
   target_link_libraries(ArkFrameworkHost PRIVATE ark_headers d3d11 dxgi user32 gdi32)
@@ -193,9 +189,27 @@ if(BUILD_TESTING)
     add_test(NAME web_plugin_control COMMAND lifecycle_tests --web-control "$<TARGET_FILE:fixture>")
     set_tests_properties(web_plugin_control PROPERTIES TIMEOUT 40)
     add_test(NAME app_runtime_check COMMAND ArkFrameworkApp --check)
-    add_test(NAME app_status_console COMMAND ArkFrameworkApp --check-console)
   endif()
   add_test(NAME damage_meter_model COMMAND damage_meter_tests)
+  if(ARK_WEB AND ARK_INTEGRATION)
+    set(native_default "${CMAKE_SOURCE_DIR}/plugins/local_battle/out/msvc")
+    if(NOT EXISTS "${native_default}/CMakeCache.txt" AND EXISTS "${CMAKE_SOURCE_DIR}/build/sys-native/CMakeCache.txt")
+      set(native_default "${CMAKE_SOURCE_DIR}/build/sys-native")
+    endif()
+    set(ARK_NATIVE_TEST_BUILD "${native_default}" CACHE PATH "Configured local battle test build")
+    set_tests_properties(app_modes web_single web_connect workspace_mock web_transport
+      web_metrics damage_meter_model verify_battle PROPERTIES LABELS regression)
+    add_custom_target(regression
+      COMMAND "${CMAKE_COMMAND}" --build "${ARK_NATIVE_TEST_BUILD}" --config "$<CONFIG>"
+        --target battle_session_tests application_tests
+      COMMAND "${CMAKE_CTEST_COMMAND}" -C "$<CONFIG>" --no-tests=error --output-on-failure -L "^regression$"
+      COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${ARK_NATIVE_TEST_BUILD}" -C "$<CONFIG>"
+        --no-tests=error --output-on-failure -R "^battle_session$"
+      COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${ARK_NATIVE_TEST_BUILD}" -C "$<CONFIG>"
+        --no-tests=error --output-on-failure -R "^application$"
+      DEPENDS ArkFrameworkApp workspace_fixture damage_meter_tests
+      USES_TERMINAL VERBATIM)
+  endif()
   add_test(NAME plugin_lifecycle COMMAND lifecycle_tests "${ARK_TEST_DIRECTORY}")
   add_test(NAME plugin_reload_queue COMMAND lifecycle_tests --reload-check "$<TARGET_FILE:fixture>")
   set_tests_properties(plugin_reload_queue PROPERTIES TIMEOUT 40)

@@ -1,3 +1,9 @@
+enable_language(RC)
+set(icons "${CMAKE_CURRENT_SOURCE_DIR}/src/app/icons")
+set(icon_resource "${icons}/resources.rc")
+file(GLOB icon_files CONFIGURE_DEPENDS "${icons}/*.ico")
+set_source_files_properties("${icon_resource}" PROPERTIES
+  INCLUDE_DIRECTORIES "${icons}" OBJECT_DEPENDS "${icon_files}")
 set(web "${CMAKE_CURRENT_SOURCE_DIR}/src/web")
 set(ui "${web}/ui")
 find_program(ARK_NPM NAMES npm.cmd npm REQUIRED)
@@ -16,12 +22,12 @@ add_custom_command(OUTPUT "${bundle}/shell.js" "${bundle}/shell.css"
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp"
   COMMAND "${ARK_NODE_EXECUTABLE}" "${web}/embed.mjs" "${bundle}" "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
   WORKING_DIRECTORY "${ui}"
-  DEPENDS "${bundle}/shell.js" "${bundle}/shell.css" "${web}/workbench.html" "${web}/workbench.css" "${web}/embed.mjs" VERBATIM)
+  DEPENDS "${bundle}/shell.js" "${bundle}/shell.css" "${web}/workbench.html" "${web}/workbench.css" "${web}/embed.mjs" "${icons}/mark.svg" "${icons}/icons.mjs" VERBATIM)
 install(FILES "${ui}/VUE-LICENSE.txt" DESTINATION licenses COMPONENT Web)
 
-add_executable(ArkFrameworkApp WIN32 src/app/main.cpp)
+add_executable(ArkFrameworkApp WIN32 src/app/main.cpp "${icon_resource}")
 set_target_properties(ArkFrameworkApp PROPERTIES OUTPUT_NAME ArkFramework PDB_NAME ArkFrameworkApp)
-target_link_libraries(ArkFrameworkApp PRIVATE ark_loader)
+target_link_libraries(ArkFrameworkApp PRIVATE ark_broker)
 ark_output_directory("${ARK_DIST_DIRECTORY}" ArkFrameworkApp)
 
 add_library(ark_web STATIC src/web/host.cpp src/web/provider_loader.cpp "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp")

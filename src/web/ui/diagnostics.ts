@@ -44,7 +44,7 @@ export function lastFailure(data?:Settings){
 export function diagnosticSummary(data:Settings,state:Snapshot,session:string){
   const status=state.suspended?"minimized":state.connected?"connected":session
   const failure=state.connected ? null : lastFailure(data)
-  const owner=data.managed?"workbench":data.phase?"standalone":"none"
+  const owner=data.managed?"workbench":data.phase?"external":"none"
   const plugins=["unknown","active","unloaded","failed","pending"]
   return [
     "ArkFramework diagnostics · "+new Date().toISOString(),

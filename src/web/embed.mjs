@@ -5,7 +5,11 @@ import {fileURLToPath} from "node:url"
 const [bundle, output, version] = process.argv.slice(2)
 const web = fileURLToPath(new URL(".", import.meta.url))
 const read = (root, file) => readFileSync(join(root, file), "utf8")
+import {icons} from "../app/icons/icons.mjs"
+const iconLinks=Object.entries(icons).map(([name,svg])=>
+  `${name==="app"?"href":"data-"+name}="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"`).join(" ")
 const page = read(web, "workbench.html").replaceAll("@RELEASE@", version)
+  .replace("@ICONS@", iconLinks)
   + '<style>' + read(web, "workbench.css") + '\n' + read(bundle, "shell.css")
   + '</style><script nonce="arkpreview">"use strict";\n' + read(bundle, "shell.js")
   + '</script></body></html>'

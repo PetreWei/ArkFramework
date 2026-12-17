@@ -35,7 +35,7 @@ ArkUI.mount({
     await localize(code,true)
   },
   async stop() {
-    if (!confirm(t("退出工作台并停止由它启动的监视？游戏和独立诊断窗口将保持运行。", "Quit the workbench and stop any monitoring it started? The game and standalone diagnostics will stay open."))) return;
+    if (!confirm(t("退出工作台并停止由它启动的监视？游戏和外部会话将保持运行。", "Quit the workbench and stop any monitoring it started? The game and external sessions will stay open."))) return;
     try {
       await flushSquad();
       await draftWriter;
@@ -59,6 +59,15 @@ watch(() => [session.ready, preferences.mode, preferences.locale, catalog.curren
   else if (preferences.mode === "stage") stage()
 })
 watch(() => [session.ready, preferences.mode, preferences.locale, session.live, session.sending, session.uncertain, catalog.current, squad.team, catalog.d], battleBar)
+
+function setBadge(name:string) {
+  const link=document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if(!link || link.dataset.current===name || !Object.hasOwn(link.dataset,name))return
+  const icon=link.dataset[name]
+  if(!icon?.startsWith("data:image/svg+xml;base64,"))return
+  link.href=icon
+  link.dataset.current=name
+}
 
 export async function start() {
   try {
@@ -103,7 +112,11 @@ export async function start() {
       if (!streaming() || Date.now()-received>1200) await pollBattle()
     }, pollDelay) : undefined;
     try {
-      await ArkUI.watchService(connection => { session.connection = connection; }, {
+      await ArkUI.watchService(connection => {
+        session.connection=connection
+        if(connection==="off" || connection==="expired")setBadge("offline")
+      }, {
+        badge:setBadge,
         enabled:streaming,
         subscribe:restart=>watch(streaming,()=>{received=0;restart()},{flush:"sync"}),
         receive:result=>{

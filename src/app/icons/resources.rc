@@ -1,0 +1,8 @@
+#include "resources.h"
+ARK_ICON_APP ICON "app.ico"
+ARK_ICON_OFFLINE ICON "offline.ico"
+ARK_ICON_WAITING ICON "waiting.ico"
+ARK_ICON_BUSY ICON "busy.ico"
+ARK_ICON_CONNECTED ICON "connected.ico"
+ARK_ICON_ATTENTION ICON "attention.ico"
+ARK_ICON_ERROR ICON "error.ico"

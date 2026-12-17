@@ -142,6 +142,21 @@ export function sessionState(data?:SessionStatus) {
   return (data.phase ? phases[data.phase] : tray[data.launcher]) ?? "offline"
 }
 
+export function authorizationHint() {
+  return t("本地战斗需要 Windows 管理员授权，才能在游戏启动时加载插件。","Local battles require Windows administrator approval to load plugins when the game starts.")
+}
+
+export function launchTiming(data?:SessionStatus) {
+  return sessionState(data)==="gameFirst"
+    ? t("重启游戏时连接","Connect on restart")
+    : t("下次启动时连接","Connect on next launch")
+}
+
+export function canConnect(data:(SessionStatus & {missingFiles:string[];managed:number})|undefined, connected:boolean) {
+  return !!data && !connected && !data.native && !data.managed && !data.phase && !data.missingFiles.length &&
+    ["closed","gameFirst","failed"].includes(sessionState(data))
+}
+
 export function companionLabel(data?:SessionStatus) {
   switch(sessionState(data)) {
     case "web": return t("仅 Web","Web only")

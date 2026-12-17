@@ -1,6 +1,6 @@
 # Workbench 8.9
 
-See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged broker responsibilities](loader-privileges.md) for the elevation boundary.
+See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged broker responsibilities](broker-privileges.md) for the elevation boundary.
 
 ## Build and runtime boundaries
 
@@ -10,9 +10,9 @@ The SDK callback table is ABI 2. Metadata and frame structures keep their own ve
 
 ### Workbench management boundary
 
-One `ArkFramework.exe` distribution runs one unprivileged workbench process, one Windows tray icon and one loopback Web client. System is the single management surface for connection status, errors, diagnostics, cancellation, plugin controls and settings. The tray only opens the workbench or System, shows the status tooltip and offline notification, and quits.
+The Web entry point refuses elevated or unverifiable process tokens. One `ArkFramework.exe` distribution runs one unprivileged workbench process, one Windows tray icon and one loopback Web client. Choose **Authorize connection** in the header or tray. The tooltip and System page show whether to start or restart the game. Approve the Windows prompt before starting or restarting the game manually. Use **Quit workbench** in System or the tray to exit. System is the main management surface for connection status, errors, diagnostics, cancellation, plugin controls and settings. The tray also opens the workbench and displays status and offline notifications.
 
-Connection starts are requested from System with the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own headless `--broker` mode. The UAC prompt is the explicit authorization. The elevated broker performs only the game-process watch and core load, runs without a console window or error dialog, and publishes its phase through shared memory. The host writes observed state and failure transitions to the runtime log. `ConnectionBroker` owns the single request slot, availability checks and shutdown; `StatusBroker` remains an observation-only projection with failure history and no launcher callback. The Web service, SQLite provider and configuration writes never elevate. See [loader-privileges.md](loader-privileges.md).
+The tray submits a connection request directly to the same queue. Web requests from the header or System use the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own headless `--broker` mode. The UAC prompt is the explicit authorization. The elevated broker performs only the game-process watch and core load, runs without a console window or error dialog, and publishes its phase through shared memory. The host writes observed state and failure transitions to the runtime log. `ConnectionBroker` owns the single request slot, availability checks and shutdown; `StatusBroker` remains an observation-only projection with failure history and no launcher callback. The Web service, SQLite provider and configuration writes never elevate. See [broker-privileges.md](broker-privileges.md).
 
 ### Plugin boundary
 
@@ -43,7 +43,7 @@ The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeSc
 | Live state | Native session | Refresh snapshots without replaying commands |
 | History | History repository | Original trial JSON and rebuildable SQLite index |
 
-System status uses the read-only status broker and shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action. System owns connection start, cancellation, error history and the shared log view; the standalone `--loader` developer path is outside workbench ownership.
+System status uses the read-only status broker and shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action. System owns connection start, cancellation, error history and the shared log view.
 
 ## Startup and localization
 

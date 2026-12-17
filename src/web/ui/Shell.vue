@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import {monitor} from "./api"
+import {HttpError,monitor} from "./api"
 import { computed,ref,watch,onMounted,onUnmounted } from "vue"
-import {page,toast} from "./pages"
+import {page,toast,flash} from "./pages"
 import Analysis from "./Analysis.vue"
 
 import StagePage from "./StagePage.vue"
@@ -12,7 +12,7 @@ import type { Bridge, Snapshot, Settings } from "./main"
 const { api, state } = defineProps<{api:Bridge; state:Snapshot}>()
 import {t,languages} from "./i18n"
 import {preferences} from "./stores"
-import {connectionNotice} from "./rules"
+import {authorizationHint,canConnect,connectionNotice,launchTiming} from "./rules"
 const header=ref<HTMLElement>()
 const size=new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty("--top",entry.target.getBoundingClientRect().height+"px")
@@ -45,6 +45,24 @@ watch(()=>[companion.value?.native,companion.value?.plugins.find(p=>p.id===1)?.s
   if(companion.value?.native && !state.connected)void api.checkConnection()
 })
 const notice=computed(()=>state.connection==="online" && state.details ? connectionNotice(state,companion.value) : "")
+const connecting=ref(false)
+const quickConnect=computed(()=>!monitor && state.connection==="online" &&
+  !settingsFailed.value && !state.suspended && canConnect(companion.value,state.connected))
+async function connectGame(){
+  if(connecting.value || !quickConnect.value)return
+  connecting.value=true
+  try { await api.change("connect") }
+  catch(error) {
+    const code=error instanceof HttpError ? error.status : 0
+    flash(code===409 ? t("当前状态无法启用连接，请检查最新状态","Connection cannot start in the current state. Check current status.")
+      : code===503 ? t("无法启动连接代理","Connection broker unavailable")
+      : t("操作未确认，请检查状态与日志","Not confirmed. Check status and logs."))
+  }
+  finally {
+    try { await refreshSettings() }
+    finally { connecting.value=false }
+  }
+}
 const tabs = computed(() => [
   ["stage",t("作战","Operation")],
   ...(state.details ? [["live",t("实时","Live")], ["history",t("记录","History")]] : []),
@@ -68,7 +86,9 @@ const status = computed(() => ({
     </nav>
     <div class="tools">
       <div class="connection" role="status">
-        <button v-if="!notice && !monitor && state.connection==='online' && state.mode!=='system'" id="status"
+        <button v-if="quickConnect" id="quickConnect" :disabled="connecting" @click="connectGame"
+          :title="authorizationHint() + ' · ' + launchTiming(companion)">{{ connecting ? t('连接中','Connecting') : t('授权连接','Authorize connection') }}</button>
+        <button v-else-if="!notice && !monitor && state.connection==='online' && state.mode!=='system'" id="status"
           :title="t('查看连接状态','View connection details')" @click="api.navigate('system')">{{ status }}</button>
         <span v-else id="status" :class="{offline:state.connection==='off'}">{{ status }}</span>
         <button v-if="notice && !monitor && state.mode!=='system'" id="connectionNotice"
@@ -78,7 +98,6 @@ const status = computed(() => ({
       <select id="lang" :aria-label="t('语言','Language')" :value="preferences.locale" @change="api.language(($event.target as HTMLSelectElement).value)">
         <option v-for="(label,key) in languages" :key="key" :value="key" :lang="key">{{ label }}</option>
       </select>
-      <button v-if="!monitor" id="stop" :title="t('退出工作台','Quit workbench')" :aria-label="t('退出工作台','Quit workbench')" @click="api.stop">⏻</button>
     </div>
   </div></header>
   <div v-if="state.runtimeIssue" class="wrap draft-warning" role="alert">
@@ -116,6 +135,8 @@ const status = computed(() => ({
 </template>
 
 <style scoped>
+#quickConnect{padding:4px 9px;min-height:28px;height:auto;white-space:nowrap;color:var(--mint);border-color:currentColor;font-size:13px}
+.connection:has(#quickConnect){max-width:none}
 .connection{display:flex;align-items:center;gap:8px;line-height:1.3;text-align:right;font-size:12px;max-width:220px}
 button:is(#connectionNotice,#status){font:inherit;padding:0;min-height:0;height:auto;background:none;border:0;border-radius:0;cursor:pointer}
 button:is(#connectionNotice,#status):hover{text-decoration:underline}

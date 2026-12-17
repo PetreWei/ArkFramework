@@ -1,4 +1,5 @@
 #include <iostream>
+#include <ark/workspace_pipe.h>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -8,14 +9,58 @@
 #include "game_window.h"
 #include "status_broker.h"
 #include "connection_broker.h"
+#include "tray.h"
 #include "../src/launcher_status.h"
 #include "../src/companion_stop.h"
-#include "../src/loader/console.h"
-#include "../src/loader/scoped_handle.h"
+#include "../src/broker/elevation.h"
+#include "../src/broker/scoped_handle.h"
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "exit-denied") return ERROR_ACCESS_DENIED;
+    if (argc == 3 && std::string_view(argv[2]) == "pipe-fixture") {
+        const std::filesystem::path root(argv[1]);
+        if (!std::filesystem::exists(root / "mock-only")) return 1;
+        ark::ipc::Server server;
+        if (!server.open(ark::ipc::endpoint(root))) return 2;
+        std::cout << "ready" << std::endl;
+        for (auto end = GetTickCount64() + 90000; GetTickCount64() < end; Sleep(1)) {
+            server.poll([](std::string_view message) {
+                std::cout << message << std::endl;
+                std::string reply;
+                if (!std::getline(std::cin, reply)) std::exit(0);
+                return reply;
+            });
+        }
+        return 3;
+    }
+    if (argc == 3 && std::string_view(argv[2]) == "exit-fixture") {
+        STARTUPINFOW startup{sizeof(STARTUPINFOW)};
+        PROCESS_INFORMATION child{};
+        wchar_t path[MAX_PATH]{}, args[] = L"test exit-denied";
+        if (!GetModuleFileNameW(nullptr, path, MAX_PATH) ||
+            !CreateProcessW(path, args, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &child)) return 2;
+        CloseHandle(child.hThread);
+        const auto handle = child.hProcess;
+        ark::broker::StartupReport report;
+        report.observe(handle, 100);
+        if (WaitForSingleObject(handle, 4000) != WAIT_OBJECT_0 || report.poll(101) != ERROR_ACCESS_DENIED || report.pending() || report.poll(102)) return 1;
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[2]) == "reminder-fixture") {
         using State = ark::web::LauncherState;
+        using ark::web::Tray;
+        static_assert(Tray::badge(State::Ready).resource == ARK_ICON_OFFLINE);
+        static_assert(Tray::badge(State::Waiting).resource == ARK_ICON_WAITING);
+        static_assert(Tray::badge(State::Loading).resource == ARK_ICON_BUSY);
+        static_assert(Tray::badge(State::Connected).resource == ARK_ICON_CONNECTED);
+        static_assert(Tray::badge(State::RestartRequired).resource == ARK_ICON_ATTENTION);
+        static_assert(Tray::badge(State::SessionFailed).resource == ARK_ICON_ERROR);
+        for (int id = ARK_ICON_APP; id <= ARK_ICON_ERROR; ++id) {
+            for (int size : {16, 20, 24, 32, 48}) {
+                if (!LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(id),
+                                IMAGE_ICON, size, size, LR_SHARED)) return 6;
+            }
+        }
         ark::web::ConnectionReminder reminder;
         if (reminder.observe(State::GameOpen) || reminder.observe(State::Ready)) return 1;
         if (!reminder.observe({State::GameOpen, 42})) return 2;
@@ -37,8 +82,12 @@ int main(int argc, char** argv) {
             publisher.update(Phase::Failed, ERROR_ACCESS_DENIED);
             const auto first = broker.publish(State::SessionFailed).lastFailure;
             if (!first.observedAtMs || first.code != ERROR_ACCESS_DENIED) return 2;
-            publisher.update(Phase::RestartRequired);
-            if (broker.snapshot().lastFailure.observedAtMs != first.observedAtMs) return 3;
+            if (broker.snapshot().currentError() != ERROR_ACCESS_DENIED) return 14;
+            for (auto phase : {Phase::RestartRequired, Phase::Waiting, Phase::Loading}) {
+                publisher.update(phase);
+                const auto view = broker.snapshot();
+                if (view.lastFailure.observedAtMs != first.observedAtMs || view.currentError()) return 3;
+            }
             publisher.update(Phase::Failed, ERROR_TIMEOUT);
             if (broker.snapshot().lastFailure.code != ERROR_TIMEOUT) return 4;
         }
@@ -46,12 +95,39 @@ int main(int argc, char** argv) {
         if (closed.state() != State::Ready || closed.session.failed || closed.session.error ||
             closed.lastFailure.code != ERROR_TIMEOUT || closed.managedWait()) return 5;
         if (ark::web::StatusBroker(argv[1]).snapshot().lastFailure.observedAtMs) return 6;
+        ark::broker::StartupReport report;
+        report.observe(nullptr, 100);
+        if (report.poll(5099) || !report.pending() || report.poll(5100) != ERROR_TIMEOUT ||
+            report.pending() || report.poll(5101)) return 17;
+        report.observe(nullptr, 200);
+        report.clear();
+        if (report.poll(6000)) return 18;
+        auto view = broker.snapshot();
+        for (auto state : {State::Ready, State::GameOpen, State::Failed, State::Connected,
+                           State::Waiting, State::Running, State::Loading, State::Missing}) {
+            view.observed = state;
+            const bool enabled = state == State::Ready || state == State::GameOpen || state == State::Failed;
+            if (ark::web::ConnectionBroker::available(view) != enabled) return 19;
+        }
+        view.observed = State::Ready;
+        if (std::wstring_view(ark::web::Tray::connectionLabel(view)) != L"Authorize connection...") return 21;
+        view.session.phase = Phase::Waiting;
+        if (std::wstring_view(ark::web::Tray::connectionLabel(view)) != L"Waiting for game") return 22;
+        view.session.phase = Phase::Connected;
+        if (std::wstring_view(ark::web::Tray::connectionLabel(view)) != L"Game connected") return 23;
+        view.session.phase = Phase::Offline;
+        view.managed = true;
+        if (ark::web::ConnectionBroker::available(view)) return 20;
         ark::web::ConnectionBroker connections(broker);
         if (!connections.enqueue() || connections.enqueue() || !connections.pending() ||
             !connections.claim() || connections.claim() || !connections.dispatching() ||
             connections.enqueue()) return 10;
-        broker.publish(State::Failed, ERROR_ACCESS_DENIED, true);
-        connections.complete();
+        {
+            ark::web::ConnectionBroker::Completion completion(connections);
+            broker.publish(State::Failed, ERROR_ACCESS_DENIED, true);
+            if (connections.snapshot().state() != State::Running) return 15;
+        }
+        if (connections.snapshot().state() != State::Failed) return 16;
         if (connections.pending()) return 13;
         const auto hostFailure = broker.snapshot().lastFailure;
         if (!hostFailure.observedAtMs || hostFailure.code != ERROR_ACCESS_DENIED) return 8;
@@ -83,7 +159,7 @@ int main(int argc, char** argv) {
         if (standalone.state() != ark::web::LauncherState::Waiting || standalone.managedWait()) return 9;
         if (!signal.prepare() || waiting(root) || signal.cancel_wait()) return 2;
         {
-            ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
+            ark::broker::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
             if (!marker.valid() || !managed(root) || !waiting(root)) return 3;
             for (auto phase : {Phase::Loading, Phase::Connected, Phase::Failed, Phase::Starting}) {
                 status.update(phase);
@@ -92,7 +168,7 @@ int main(int argc, char** argv) {
             for (auto phase : {Phase::Waiting, Phase::RestartRequired}) {
                 status.update(phase);
                 if (!broker.snapshot().managedWait() || !signal.prepare()) return 5;
-                ark::loader::ScopedHandle observer(OpenEventW(SYNCHRONIZE, FALSE, stop_name(root).c_str()));
+                ark::broker::ScopedHandle observer(OpenEventW(SYNCHRONIZE, FALSE, stop_name(root).c_str()));
                 if (!observer.valid() || stopped(observer.get()) || !signal.cancel_wait()) return 6;
                 if (!stopped(observer.get()) || signal.prepare()) return 7;
             }
@@ -101,7 +177,7 @@ int main(int argc, char** argv) {
     }
     if (argc == 3 && std::string_view(argv[2]) == "stop-fixture") {
         const auto name = ark::companion::stop_name(argv[1]);
-        ark::loader::ScopedHandle stop(OpenEventW(SYNCHRONIZE, FALSE, name.c_str()));
+        ark::companion::SessionCancellation stop(name);
         if (!stop.valid() || ark::companion::stopped(stop.get())) return 2;
         std::cout << "waiting" << std::endl;
         return WaitForSingleObject(stop.get(), 20000) == WAIT_OBJECT_0 ? 0 : 3;
@@ -133,7 +209,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[2]) == "status-fixture") {
         using ark::launcher::Phase;
         ark::launcher::Publisher status(argv[1]);
-        ark::loader::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE,
+        ark::broker::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE,
             ark::companion::managed_name(argv[1]).c_str()));
         if (!marker.valid()) return 2;
         std::cout << "ready" << std::endl;

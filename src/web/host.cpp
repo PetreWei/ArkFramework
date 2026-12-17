@@ -5,7 +5,7 @@
 
 // Windows types must be available before the BCrypt declarations.
 #include <bcrypt.h>
-#include "../loader/scoped_handle.h"
+#include "../broker/scoped_handle.h"
 
 #include <atomic>
 #include <chrono>
@@ -152,13 +152,15 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
     ConnectionBroker connections(status);
+    std::atomic<LauncherState> trayState{LauncherState::Unavailable};
     auto lastState = LauncherState::Unavailable;
     DWORD lastError = 0;
     auto publish = [&](Observation current, bool attempt = false) {
         const auto snapshot = status.publish(current.state, current.error, attempt);
         const auto state = snapshot.state();
-        const auto error = current.error ? current.error : snapshot.session.error;
-        if (state != lastState || error != lastError) {
+        const auto error = snapshot.currentError(current.error);
+        const bool failed = state == LauncherState::Failed || state == LauncherState::SessionFailed;
+        if (state != lastState || error != lastError || (attempt && failed)) {
             lastError = error;
             lastState = state;
             std::error_code ignored;
@@ -170,10 +172,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 GetLocalTime(&time);
                 log << std::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}][PID {}][{}][Session] {} (error {})\n",
                     time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond,
-                    time.wMilliseconds, GetCurrentProcessId(), error ? "ERROR" : "INFO",
+                    time.wMilliseconds, GetCurrentProcessId(), failed ? "ERROR" : "INFO",
                     connectionLabel(state), error);
             }
         }
+        trayState.store(state);
         if (tray) tray->showState({snapshot.state(), current.gamePid});
     };
     if (launcher) publish(launcher(CompanionAction::Inspect));
@@ -250,8 +253,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     drafts.bind(server, origin, secret);
     server.Get("/api/v1/system", [&](const Request&, Response& res) {
         res.set_header("Cache-Control", "no-store");
-        auto view = status.snapshot();
-        if (connections.pending()) view.observed = LauncherState::Running;
+        const auto view = connections.snapshot();
         res.set_content(system.describe(trayReady.load(), view, build_id().substr(0, 10)), json);
     });
     server.Get("/api/v1/logs", [&](const Request&, Response& res) {
@@ -395,12 +397,15 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     };
     server.Get("/api/v1/events", [&](const Request& req, Response& res) {
         res.set_header("Cache-Control", "no-store");
+        const bool badges = req.get_param_value("badge") == "1";
         // Leave three workers for short requests. New clients can accept a single
         // heartbeat instead of treating limited stream capacity as a disconnect.
         if (streams.fetch_add(1) >= 2) {
             --streams;
             if (req.get_param_value("fallback") == "1") {
-                res.set_content(indexChanged() ? R"({"changed":true})" : R"({"changed":false})", json);
+                std::string body = indexChanged() ? R"({"changed":true)" : R"({"changed":false)";
+                if (badges) body += std::string(R"(,"badge":")") + Tray::badge(trayState.load()).name + "\"";
+                res.set_content(body + "}", json);
             } else {
                 res.status = 429;
             }
@@ -409,10 +414,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         const bool battle = data.provider && req.get_param_value("battle") == "1";
         res.set_chunked_content_provider(
             "text/event-stream",
-            [&, battle, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
+            [&, battle, badges, previous = LauncherState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
                 if (offset) {
                     for (int i = 0; i < (battle ? 3 : 50) && !stopping; ++i) {
                         std::this_thread::sleep_for(100ms);
+                        if (badges && !battle && previous != trayState.load()) break;
                         if (!sink.is_writable()) {
                             return false;
                         }
@@ -427,6 +433,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 if (offset && !changed && (!battle || ++ticks % 16 == 0) && indexChanged()) {
                     changed = true;
                     msg = "event: index-changed\ndata: {}\n\n";
+                }
+                const auto current = trayState.load();
+                if (badges && (!offset || previous != current)) {
+                    previous = current;
+                    msg += std::string("event: badge\ndata: ") + Tray::badge(current).name + "\n\n";
                 }
                 if (offset && battle) {
                     try {
@@ -457,6 +468,11 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         stopping = true;
     });
     int code = 0;
+    bool transferring = false;
+    auto handoffRequested = [&] {
+        transferring = handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0;
+        return transferring;
+    };
     try {
         server.wait_until_ready();
         if (!server.is_running() || !open(origin + "/#" + key)) {
@@ -465,7 +481,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         // A launch burst while loading the catalog is covered by the initial open.
         auto lastOpen = Clock::now();
         while (!code && !stopping) {
-            if (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0) break;
+            if (handoffRequested()) break;
             const auto action = tray ? tray->pump() : Tray::Idle;
             if (tray) trayReady = tray->installed();
             if (action == Tray::Exit) {
@@ -473,30 +489,21 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 code = 0;
                 break;
             }
-            if (stopping || (handoff && WaitForSingleObject(handoff, 0) == WAIT_OBJECT_0)) break;
+            if (stopping || handoffRequested()) break;
+            if (action == Tray::Connect && launcher) connections.enqueue();
             const bool start = launcher && connections.claim();
             if (launcher && (start || Clock::now() >= nextCheck)) {
                 if (!start) {
                     publish(launcher(CompanionAction::Inspect));
                 } else {
-                    try {
-                        if (stopping || quitRequested || !connections.dispatching()) {
-                            connections.complete();
-                            break;
-                        }
-                        if (!companionStop || !companionStop->prepare()) {
-                            publish({LauncherState::Failed, 0, ERROR_BUSY}, true);
-                        } else if (stopping || quitRequested || !connections.dispatching()) {
-                            connections.complete();
-                            break;
-                        } else {
-                            publish(launcher(CompanionAction::Enable), true);
-                        }
-                    } catch (...) {
-                        connections.complete();
-                        throw;
+                    ConnectionBroker::Completion completion(connections);
+                    if (stopping || quitRequested || !connections.dispatching()) break;
+                    if (!companionStop || !companionStop->prepare()) {
+                        publish({LauncherState::Failed, 0, ERROR_BUSY}, true);
+                    } else {
+                        if (stopping || quitRequested || !connections.dispatching() || handoffRequested()) break;
+                        publish(launcher(CompanionAction::Enable), true);
                     }
-                    connections.complete();
                 }
                 nextCheck = Clock::now() + 1s;
             }
@@ -524,7 +531,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     stopping = true;
     server.stop();
     listener.join();
-    if (quitRequested && companionStop) companionStop->cancel();
+    if (companionStop && (!transferring || quitRequested)) companionStop->cancel();
     return code;
 }
 
@@ -541,6 +548,7 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
     const auto version = scope + L"." + std::wstring(digest.begin(), digest.end());
     const bool eligible = !directory.empty() && !digest.empty();
     const auto closingName = std::wstring(eventName) + L".Closing";
+    std::optional<companion::HostLifetime> lifetime;
     ULONGLONG deadline = 0;
     for (;;) {
         // Release our activation handle before waiting for the former owner.
@@ -548,26 +556,30 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
             if (GetTickCount64() >= deadline) return 6;
             Sleep(100);
         }
-        loader::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
+        broker::ScopedHandle activation(CreateEventW(nullptr, FALSE, FALSE, eventName));
         const auto error = GetLastError();
         if (!activation.valid()) return 5;
         if (error == ERROR_ALREADY_EXISTS) {
             // Never send an activation to an owner draining HTTP workers.
-            loader::ScopedHandle closing(OpenEventW(SYNCHRONIZE, FALSE, closingName.c_str()));
+            broker::ScopedHandle closing(OpenEventW(SYNCHRONIZE, FALSE, closingName.c_str()));
             if (closing.valid() && WaitForSingleObject(closing.get(), 0) == WAIT_OBJECT_0) {
                 if (!deadline) deadline = GetTickCount64() + 12000;
                 continue;
             }
             if (deadline) {
-                loader::ScopedHandle same(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
+                broker::ScopedHandle same(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
                 if (same.valid()) return SetEvent(activation.get()) ? 0 : 5;
                 continue;
             }
-            loader::ScopedHandle current(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
+            broker::ScopedHandle current(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
             if (eligible && !current.valid() && confirmUpdate) {
-                loader::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
+                broker::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
                 if (request.valid()) {
                     if (!confirmUpdate()) return SetEvent(activation.get()) ? 0 : 5;
+                    if (launcher) {
+                        lifetime.emplace(companion::stop_name(root));
+                        if (!lifetime->valid()) return 5;
+                    }
                     if (!SetEvent(request.get())) return 5;
                     deadline = GetTickCount64() + 12000;
                     continue;
@@ -576,13 +588,17 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
             // Older builds and different runtime directories retain the old behavior.
             return SetEvent(activation.get()) ? 0 : 5;
         }
-        loader::ScopedHandle marker(eligible ? CreateEventW(nullptr, TRUE, FALSE, version.c_str()) : nullptr);
-        loader::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
-        loader::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
+        broker::ScopedHandle marker(eligible ? CreateEventW(nullptr, TRUE, FALSE, version.c_str()) : nullptr);
+        broker::ScopedHandle handoff(marker.valid() ? CreateEventW(nullptr, FALSE, FALSE, scope.c_str()) : nullptr);
+        broker::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
         if (closing.valid()) ResetEvent(closing.get());
         // Preserve the same event across Web restarts and same-directory handoffs.
         companion::StopSignal companionStop(root);
-        if (launcher) companionStop.prepare();
+        if (launcher) {
+            if (!lifetime) lifetime.emplace(companion::stop_name(root));
+            if (!lifetime->valid()) return 5;
+            companionStop.prepare();
+        }
         StatusBroker status(root);
         Tray tray(status);
         return serve_impl(root, open, 60, status, activation.get(), &tray, launcher,

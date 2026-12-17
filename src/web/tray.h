@@ -1,6 +1,7 @@
 #pragma once
 #include "../native_ui.h"
-#include "status_broker.h"
+#include "connection_broker.h"
+#include "../app/icons/resources.h"
 #include <windows.h>
 #include <shellapi.h>
 #include <string>
@@ -8,7 +9,31 @@
 namespace ark::web {
 class Tray {
 public:
-    enum Action { Idle, OpenPage, Exit, OpenSystem };
+    enum Action { Idle, OpenPage, Exit, OpenSystem, Connect };
+
+    static const wchar_t* connectionLabel(const ConnectionSnapshot& view) {
+        if (ConnectionBroker::available(view)) return L"Authorize connection...";
+        const auto state = view.state();
+        if (state == LauncherState::Unavailable) return L"Connection unavailable";
+        if (state == LauncherState::Ready || state == LauncherState::GameOpen) return ark::ui::running();
+        return label(state);
+    }
+
+    struct Badge { int resource; const char* name; };
+    static constexpr Badge badge(LauncherState state) {
+        switch (state) {
+        case LauncherState::Connected: return {ARK_ICON_CONNECTED, "connected"};
+        case LauncherState::Waiting: return {ARK_ICON_WAITING, "waiting"};
+        case LauncherState::Running:
+        case LauncherState::Loading: return {ARK_ICON_BUSY, "busy"};
+        case LauncherState::GameOpen:
+        case LauncherState::RestartRequired: return {ARK_ICON_ATTENTION, "attention"};
+        case LauncherState::Missing:
+        case LauncherState::SessionFailed:
+        case LauncherState::Failed: return {ARK_ICON_ERROR, "error"};
+        default: return {ARK_ICON_OFFLINE, "offline"};
+        }
+    }
 
     explicit Tray(const StatusBroker& status) : status_(status) {
         WNDCLASSW wc{};
@@ -23,7 +48,7 @@ public:
         icon_.uID = 1;
         icon_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         icon_.uCallbackMessage = WM_APP + 1;
-        icon_.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+        icon_.hIcon = loadIcon(ARK_ICON_OFFLINE);
         wcscpy_s(icon_.szTip, L"ArkFramework 8");
         install();
     }
@@ -56,17 +81,24 @@ public:
             notice.uFlags = NIF_INFO | NIF_REALTIME;
             notice.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
             wcscpy_s(notice.szInfoTitle, L"ArkFramework · Game offline");
-            wcscpy_s(notice.szInfo, L"Arknights is running without a connection. Click to review connection details in System.");
+            wcscpy_s(notice.szInfo, L"Arknights is already running. Restart the game after approval to connect. Click for details.");
             Shell_NotifyIconW(NIM_MODIFY, &notice);
         }
         std::wstring tip = L"ArkFramework";
         if (state != LauncherState::Unavailable) tip.append(L" · ").append(label(state));
         if (tip == icon_.szTip) return;
+        if (auto next = loadIcon(badge(state).resource)) icon_.hIcon = next;
         wcscpy_s(icon_.szTip, tip.c_str());
         if (installed_ && !Shell_NotifyIconW(NIM_MODIFY, &icon_)) installed_ = false;
     }
 
 private:
+    // Shared resource handles are owned by Windows and survive Explorer restarts.
+    static HICON loadIcon(int id) {
+        return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(id),
+            IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    }
+
     static const wchar_t* label(LauncherState state) {
         using namespace ark::ui;
         switch (state) {
@@ -110,17 +142,18 @@ private:
                     GetCursorPos(&pos);
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
-                    AppendMenuW(menu, MF_STRING, OpenSystem, L"Connection details");
                     const auto view = tray->status_.snapshot();
+                    const bool available = ConnectionBroker::available(view);
+                    AppendMenuW(menu, MF_STRING | (available ? MF_ENABLED : MF_GRAYED), Connect,
+                                connectionLabel(view));
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                    AppendMenuW(menu, MF_STRING, Exit, view.managed ?
-                        ark::ui::exitManaged() : ark::ui::exitService());
+                    AppendMenuW(menu, MF_STRING, Exit, ark::ui::exitService());
                     SetForegroundWindow(hwnd);
                     const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                         pos.x, pos.y, 0, hwnd, nullptr);
                     DestroyMenu(menu);
                     PostMessageW(hwnd, WM_NULL, 0, 0);
-                    if (choice) tray->action_ = static_cast<Action>(choice);
+                    if (choice && tray->action_ != Exit) tray->action_ = static_cast<Action>(choice);
                 }
                 return 0;
             }
