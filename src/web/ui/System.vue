@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from "vue"
-import {diagnosticSummary,windowsCode} from "./diagnostics"
+import {diagnosticSummary,lastFailure,windowsCode} from "./diagnostics"
 import RuntimeLog from "./RuntimeLog.vue"
 import { HttpError } from "./api"
 import type { Bridge, Snapshot, Settings } from "./main"
@@ -15,7 +15,9 @@ const session=computed(()=>sessionState(data.value))
 const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
 const showGuide=computed(()=>!state.connected && !data.value?.phase &&
   ["closed","gameFirst","missing","failed"].includes(session.value))
-const errorCode=computed(()=>windowsCode(data.value?.launchError ?? 0))
+const failure=computed(()=>state.connected ? null : lastFailure(data.value))
+const previous=computed(()=>!data.value?.launchFailed || waiting.value || session.value==="loading")
+const errorCode=computed(()=>windowsCode(failure.value?.code ?? 0))
 function exportDiagnostics(){
   if(!data.value)return
   const link=document.createElement("a")
@@ -100,10 +102,11 @@ function manage(index:number, action:number) {
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("独立窗口","Separate window") }}</dd>
           </div>
         </dl>
-        <p v-if="data?.launchFailed && !state.connected && !data.native" class="launch-error" :class="{previous:waiting}" role="alert">
-          {{ t("上次加载失败","Last launch failed") }}
+        <p v-if="failure" class="launch-error" :class="{previous}" :role="previous?'status':'alert'">
+          {{ previous ? t("上次连接错误","Previous connection error") : t("上次加载失败","Last launch failed") }}
+          <time v-if="failure.observedAtMs" :datetime="new Date(failure.observedAtMs).toISOString()">{{ new Date(failure.observedAtMs).toLocaleString() }}</time>
+          <br>{{ failureReason(failure.code) }}
           <code v-if="errorCode"> · Windows {{ errorCode }}</code>
-          <br>{{ failureReason(data.launchError) }}
         </p>
         <aside id="connectionGuide" v-if="data && showGuide"
                aria-labelledby="guideTitle">
@@ -183,6 +186,7 @@ body.compact :is(button,input,select) {padding:5px 9px}
 #connectionGuide ol {margin:8px 0 0;padding-inline-start:20px;color:var(--soft);font-size:13px;line-height:1.5}
 #connectionGuide li+li {margin-top:6px}
 #connectionGuide li::marker {color:var(--mint)}
+#system .launch-error time {display:inline-block;margin-inline-start:8px;font-size:12px}
 #system .launch-error.previous {color:#ffca74;background:#ffca740a}
 #system .launch-error {color:#ffad99;border-left:3px solid currentColor;padding:6px 12px;background:#ee745310}
 .prefs {border-top:1px solid var(--line);padding-top:10px}

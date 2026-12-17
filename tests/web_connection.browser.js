@@ -10,6 +10,7 @@ async page=>{
     return route.fulfill({json:mock})
   })
   const systemWrites=[]
+  let lastFailure=null
   let tray=1,missingFiles=[],launcher=1,phase=0,managed=0,launchError=0
   await page.route("**/api/v1/system", async route=>{
     if(route.request().method()!=="GET"){
@@ -18,7 +19,7 @@ async page=>{
       return route.fulfill({status:204})
     }
     const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),launcher,phase,managed,tray,missingFiles,native,launchError,launchFailed:Number(!!launchError)}})
+    await route.fulfill({response,json:{...await response.json(),lastFailure,launcher,phase,managed,tray,missingFiles,native,launchError,launchFailed:Number(!!launchError)}})
   })
   await page.goto(new URL("/?view=system",page.url()).href)
   await page.locator("#system").waitFor()
@@ -100,14 +101,26 @@ async page=>{
   if(!summary.includes("3221225477 (0xC0000005)") || !summary.includes("Connection = gameFirst") ||
       !summary.includes("Plugin 1 =") || summary.includes("detail line") || summary.includes("local_battle.dll"))
     throw Error("Connection diagnostic summary mismatch")
+  lastFailure={code:launchError,observedAtMs:Date.UTC(2026,11,17,9,30)}
   launchError=0
-  await page.locator(".sysgrid .launch-error[role=alert]").waitFor({state:"detached"})
+  const prior=page.locator(".sysgrid .launch-error.previous[role=status]")
+  await prior.filter({hasText:"Previous connection error"}).waitFor()
+  if(await prior.locator("time").getAttribute("datetime")!=="2026-12-17T09:30:00.000Z")
+    throw Error("Missing observation time")
+  await page.locator("#gameFirstHint").waitFor()
+  const historyDownload=page.waitForEvent("download")
+  await page.locator("#diagnosticReport").click()
+  const history=fs.readFileSync(await (await historyDownload).path(),"utf8")
+  if(!history.includes("Error observed (UTC) = 2026-12-17T09:30:00.000Z") ||
+     !history.includes("Connection = gameFirst"))throw Error("Previous error replaced current status")
   const before=reads
   await page.locator("#checkConnection").click()
   await page.waitForFunction(()=>!document.querySelector("#checkConnection")?.disabled)
   if(reads<=before || writes)throw Error("Manual check must read status only")
   native=123
   await page.locator("#pluginHint").waitFor()
+  await prior.waitFor({state:"detached"})
+  lastFailure=null
   await logs.locator("#logPid").click()
   await logs.locator(".entry").filter({hasText:"detail line"}).waitFor()
   if(await logs.locator(".entry").count()!==1)throw Error("PID filter")

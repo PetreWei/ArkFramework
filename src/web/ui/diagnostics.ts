@@ -35,9 +35,15 @@ export function windowsCode(code:number){
   return value ? value+" (0x"+value.toString(16).toUpperCase().padStart(8,"0")+")" : ""
 }
 
+export function lastFailure(data?:Settings){
+  if(!data || data.native)return null
+  return data.lastFailure ?? (data.launchFailed ? {code:data.launchError, observedAtMs:0} : null)
+}
+
 // Allowlist fields. Never serialize raw status, log lines, paths or game content.
 export function diagnosticSummary(data:Settings,state:Snapshot,session:string){
   const status=state.suspended?"minimized":state.connected?"connected":session
+  const failure=state.connected ? null : lastFailure(data)
   const owner=data.managed?"workbench":data.phase?"standalone":"none"
   const plugins=["unknown","active","unloaded","failed","pending"]
   return [
@@ -49,7 +55,8 @@ export function diagnosticSummary(data:Settings,state:Snapshot,session:string){
     "Session = "+session,
     "Owner = "+owner,
     "Core PID = "+(data.native||"none"),
-    "Last Windows error = "+(data.launchFailed ? windowsCode(data.launchError)||"unspecified" : "none"),
+    "Last Windows error = "+(failure ? windowsCode(failure.code)||"unspecified" : "none"),
+    ...(failure?.observedAtMs ? ["Error observed (UTC) = "+new Date(failure.observedAtMs).toISOString()] : []),
     "Missing runtime files = "+data.missingFiles.length,
     ...data.plugins.map(p=>"Plugin "+p.id+" = "+(p.state ? plugins[p.state]||"unknown" : p.installed?"installed":"missing"))
   ].join("\r\n")+"\r\n"

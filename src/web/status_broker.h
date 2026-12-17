@@ -1,16 +1,23 @@
 #pragma once
 
-#include "host.h"
+#include "connection_state.h"
 #include "../companion_status.h"
-#include <atomic>
+#include <chrono>
+#include <mutex>
 
 namespace ark::web {
+struct FailureObservation {
+    DWORD code{};
+    std::int64_t observedAtMs{};
+};
+
 // Read-only projection for the tray and HTTP status endpoint. The last
 // inspection is a fallback when the live session has no published phase.
 struct ConnectionSnapshot {
     LauncherState observed;
     launcher::Status session;
     bool managed;
+    FailureObservation lastFailure;
 
     LauncherState state() const {
         using Phase = launcher::Phase;
@@ -31,15 +38,39 @@ struct ConnectionSnapshot {
 
 class StatusBroker {
     const std::filesystem::path root_;
-    std::atomic<LauncherState> observed_{LauncherState::Unavailable};
+    mutable std::mutex mutex_;
+    LauncherState observed_{LauncherState::Unavailable};
+    mutable FailureObservation lastFailure_;
+    mutable bool failureActive_{};
+
+    ConnectionSnapshot readLocked() const {
+        const auto session = launcher::read(root_);
+        if (session.failed) {
+            if (!failureActive_ || lastFailure_.code != session.error) {
+                using namespace std::chrono;
+                lastFailure_ = {session.error, duration_cast<milliseconds>(
+                    system_clock::now().time_since_epoch()).count()};
+            }
+        } else if (session.phase == launcher::Phase::Connected) {
+            lastFailure_ = {};
+        }
+        failureActive_ = session.failed;
+        return {observed_, session, companion::managed(root_), lastFailure_};
+    }
 public:
     explicit StatusBroker(const std::filesystem::path& root) : root_(root) {}
 
-    // Only the host loop publishes. Game PIDs stay with the notification owner.
-    void publish(LauncherState state) { observed_.store(state); }
+    // Capture observations even without a browser. Never retain the game PID.
+    ConnectionSnapshot publish(LauncherState state) {
+        const std::lock_guard lock(mutex_);
+        observed_ = state;
+        if (state == LauncherState::Connected) lastFailure_ = {};
+        return readLocked();
+    }
 
     ConnectionSnapshot snapshot() const {
-        return {observed_.load(), launcher::read(root_), companion::managed(root_)};
+        const std::lock_guard lock(mutex_);
+        return readLocked();
     }
 };
 } // namespace ark::web

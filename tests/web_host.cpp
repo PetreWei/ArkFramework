@@ -22,6 +22,28 @@ int main(int argc, char** argv) {
         if (reminder.observe(State::Ready) || !reminder.observe({State::GameOpen, 43})) return 5;
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[2]) == "broker-fixture") {
+        using Phase = ark::launcher::Phase;
+        using State = ark::web::LauncherState;
+        ark::web::StatusBroker broker(argv[1]);
+        if (broker.snapshot().lastFailure.observedAtMs) return 1;
+        {
+            ark::launcher::Publisher publisher(argv[1]);
+            publisher.update(Phase::Failed, ERROR_ACCESS_DENIED);
+            const auto first = broker.publish(State::SessionFailed).lastFailure;
+            if (!first.observedAtMs || first.code != ERROR_ACCESS_DENIED) return 2;
+            publisher.update(Phase::RestartRequired);
+            if (broker.snapshot().lastFailure.observedAtMs != first.observedAtMs) return 3;
+            publisher.update(Phase::Failed, ERROR_TIMEOUT);
+            if (broker.snapshot().lastFailure.code != ERROR_TIMEOUT) return 4;
+        }
+        const auto closed = broker.publish(State::Ready);
+        if (closed.state() != State::Ready || closed.session.failed || closed.session.error ||
+            closed.lastFailure.code != ERROR_TIMEOUT || closed.managedWait()) return 5;
+        if (ark::web::StatusBroker(argv[1]).snapshot().lastFailure.observedAtMs) return 6;
+        if (broker.publish(State::Connected).lastFailure.observedAtMs) return 7;
+        return 0;
+    }
     if (argc < 2 || argc > 3) {
         return 1;
     }

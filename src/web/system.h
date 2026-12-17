@@ -52,6 +52,10 @@ public:
             ",\"managed\":" + std::to_string(connection.managed) +
             ",\"launchFailed\":" + std::to_string(session.failed) +
             ",\"launchError\":" + std::to_string(session.error) +
+            ",\"lastFailure\":" + (connection.lastFailure.observedAtMs && !s
+                ? "{\"code\":" + std::to_string(connection.lastFailure.code) +
+                  ",\"observedAtMs\":" + std::to_string(connection.lastFailure.observedAtMs) + "}"
+                : "null") +
             ",\"launcher\":" + std::to_string(static_cast<int>(connection.state())) +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"missingFiles\":[" + missing + "]" +

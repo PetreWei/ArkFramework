@@ -150,8 +150,8 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     if (data.provider && data.provider->version() != workspace_version) return 5;
     System system(base);
     auto publish = [&](Observation current) {
-        status.publish(current.state);
-        if (tray) tray->showState(current);
+        const auto snapshot = status.publish(current.state);
+        if (tray) tray->showState({snapshot.state(), current.gamePid});
     };
     if (launcher) publish(launcher(CompanionAction::Inspect));
     auto nextCheck = Clock::now() + 1s;

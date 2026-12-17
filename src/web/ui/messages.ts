@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "上次连接错误":["上次連線錯誤","前回の接続エラー","이전 연결 오류"],
   "导出诊断":["匯出診斷","診断を出力","진단 내보내기"],
   "仅导出连接和插件状态，不含日志或游戏数据":["僅匯出連線和外掛狀態，不含日誌或遊戲資料","接続とプラグインの状態のみ。ログやゲームデータは含みません。","연결 및 플러그인 상태만 포함합니다. 로그와 게임 데이터는 제외됩니다."],
   "显示更多":["顯示更多","さらに表示","더 보기"],

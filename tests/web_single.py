@@ -26,6 +26,7 @@ def stop(url):
 with tempfile.TemporaryDirectory() as root:
     subprocess.run([sys.argv[1], root, "window-fixture"], check=True, timeout=5)
     subprocess.run([sys.argv[1], root, "reminder-fixture"], check=True, timeout=5)
+    subprocess.run([sys.argv[1], root, "broker-fixture"], check=True, timeout=5)
     subprocess.run([sys.argv[1], root, "cancel-fixture"], check=True, timeout=5)
     cmd = [sys.argv[1], root, "single-" + uuid.uuid4().hex]
     children = []
@@ -53,6 +54,11 @@ with tempfile.TemporaryDirectory() as root:
                 phase = result["phase"]
                 assert result["launcher"] == [1, 2, 7, 8, 9, 3, 10][phase], result
                 assert result["managed"] == int(phase != 0), result
+                if result["launchFailed"]:
+                    assert result["lastFailure"]["code"] == result["launchError"]
+                    assert result["lastFailure"]["observedAtMs"] > 0
+                elif phase == 5 or not phase:
+                    assert result["lastFailure"] is None
                 return phase, result["launchFailed"], result["launchError"]
             finally:
                 c.close()

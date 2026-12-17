@@ -3,7 +3,6 @@
 #include "status_broker.h"
 #include <windows.h>
 #include <shellapi.h>
-#include "host.h"
 #include <string>
 
 namespace ark::web {
@@ -51,7 +50,7 @@ public:
 
     void showState(Observation current) {
         if (!icon_.hWnd) return;
-        const auto state = status_.snapshot().state();
+        const auto state = current.state;
         if (installed_ && reminder_.observe({state, current.gamePid})) {
             auto notice = icon_;
             notice.uFlags = NIF_INFO | NIF_REALTIME;

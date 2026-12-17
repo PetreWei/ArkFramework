@@ -30,6 +30,7 @@ export interface Settings {
   managed: number
   launchFailed: number
   launchError: number
+  lastFailure?: {code:number;observedAtMs:number}|null
   native: number
   tray: number
   missingFiles: string[]

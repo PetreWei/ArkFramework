@@ -1,5 +1,7 @@
 # Workbench 8.9
 
+See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks.
+
 ## Build and runtime boundaries
 
 The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Workspace protocol 6 requires the host, Web client and provider to agree on slot semantics. The local packaging check runs the staged pair against a disposable empty database. A matching provider can decline to open when external data is missing. A mismatched provider triggers the incompatible workspace screen. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
