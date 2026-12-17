@@ -41,7 +41,6 @@ list(FILTER ARK_CORE_ENTRY_SOURCES INCLUDE REGEX "/(framework|frame_dispatcher)\
 set(ARK_PLUGIN_RUNTIME_SOURCES ${ARK_CORE_SOURCES})
 list(REMOVE_ITEM ARK_PLUGIN_RUNTIME_SOURCES ${ARK_CORE_ENTRY_SOURCES} ${ARK_NATIVE_HOOK_SOURCES})
 file(GLOB ARK_BOOTSTRAP_SOURCES CONFIGURE_DEPENDS src/bootstrap/*.c)
-file(GLOB ARK_DAMAGE_METER_SOURCES CONFIGURE_DEPENDS plugins/damage_meter/*.cpp plugins/common/*.cpp)
 file(GLOB ARK_TEST_HOST_SOURCES CONFIGURE_DEPENDS tests/host/*.cpp)
 
 # ---------------------------------------------------------------------------
@@ -103,12 +102,7 @@ endif()
 if(ARK_WEB)
   include(cmake/workbench.cmake)
 endif()
-list(REMOVE_ITEM ARK_DAMAGE_METER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/plugins/damage_meter/csv_export.cpp")
-add_library(ark_csv OBJECT plugins/damage_meter/csv_export.cpp)
-target_link_libraries(ark_csv PRIVATE ark_headers)
-add_library(damage_meter SHARED ${ARK_DAMAGE_METER_SOURCES})
-target_link_libraries(damage_meter PRIVATE ark_csv ark_headers user32)
-ark_output_directory("${ARK_DIST_DIRECTORY}/plugins" damage_meter)
+add_subdirectory(plugins/damage_meter)
 
 # Only the daily entry point and the runtime are distributed. Test hosts,
 # diagnostic utilities and any third-party plugins stay in the build tree.

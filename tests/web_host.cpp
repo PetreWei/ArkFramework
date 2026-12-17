@@ -7,11 +7,11 @@
 
 #include "host.h"
 #include "game_window.h"
-#include "status_broker.h"
-#include "connection_broker.h"
+#include "connection_status.h"
+#include "connection_request_queue.h"
 #include "tray.h"
-#include "../src/launcher_status.h"
-#include "../src/companion_stop.h"
+#include "../src/broker_status.h"
+#include "../src/connection_lifetime.h"
 #include "../src/broker/elevation.h"
 #include "../src/broker/scoped_handle.h"
 
@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && std::string_view(argv[2]) == "reminder-fixture") {
-        using State = ark::web::LauncherState;
+        using State = ark::web::ConnectionState;
         using ark::web::Tray;
         static_assert(Tray::badge(State::Ready).resource == ARK_ICON_OFFLINE);
         static_assert(Tray::badge(State::Waiting).resource == ARK_ICON_WAITING);
@@ -73,12 +73,12 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && std::string_view(argv[2]) == "broker-fixture") {
-        using Phase = ark::launcher::Phase;
-        using State = ark::web::LauncherState;
-        ark::web::StatusBroker broker(argv[1]);
+        using Phase = ark::broker::Phase;
+        using State = ark::web::ConnectionState;
+        ark::web::ConnectionStatus broker(argv[1]);
         if (broker.snapshot().lastFailure.observedAtMs) return 1;
         {
-            ark::launcher::Publisher publisher(argv[1]);
+            ark::broker::Publisher publisher(argv[1]);
             publisher.update(Phase::Failed, ERROR_ACCESS_DENIED);
             const auto first = broker.publish(State::SessionFailed).lastFailure;
             if (!first.observedAtMs || first.code != ERROR_ACCESS_DENIED) return 2;
@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
         const auto closed = broker.publish(State::Ready);
         if (closed.state() != State::Ready || closed.session.failed || closed.session.error ||
             closed.lastFailure.code != ERROR_TIMEOUT || closed.managedWait()) return 5;
-        if (ark::web::StatusBroker(argv[1]).snapshot().lastFailure.observedAtMs) return 6;
+        if (ark::web::ConnectionStatus(argv[1]).snapshot().lastFailure.observedAtMs) return 6;
         ark::broker::StartupReport report;
         report.observe(nullptr, 100);
         if (report.poll(5099) || !report.pending() || report.poll(5100) != ERROR_TIMEOUT ||
@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
                            State::Waiting, State::Running, State::Loading, State::Missing}) {
             view.observed = state;
             const bool enabled = state == State::Ready || state == State::GameOpen || state == State::Failed;
-            if (ark::web::ConnectionBroker::available(view) != enabled) return 19;
+            if (ark::web::ConnectionRequestQueue::available(view) != enabled) return 19;
         }
         view.observed = State::Ready;
         if (std::wstring_view(ark::web::Tray::connectionLabel(view)) != L"Authorize connection...") return 21;
@@ -117,13 +117,13 @@ int main(int argc, char** argv) {
         if (std::wstring_view(ark::web::Tray::connectionLabel(view)) != L"Game connected") return 23;
         view.session.phase = Phase::Offline;
         view.managed = true;
-        if (ark::web::ConnectionBroker::available(view)) return 20;
-        ark::web::ConnectionBroker connections(broker);
+        if (ark::web::ConnectionRequestQueue::available(view)) return 20;
+        ark::web::ConnectionRequestQueue connections(broker);
         if (!connections.enqueue() || connections.enqueue() || !connections.pending() ||
             !connections.claim() || connections.claim() || !connections.dispatching() ||
             connections.enqueue()) return 10;
         {
-            ark::web::ConnectionBroker::Completion completion(connections);
+            ark::web::ConnectionRequestQueue::Completion completion(connections);
             broker.publish(State::Failed, ERROR_ACCESS_DENIED, true);
             if (connections.snapshot().state() != State::Running) return 15;
         }
@@ -147,16 +147,16 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (argc == 3 && std::string_view(argv[2]) == "cancel-fixture") {
-        using namespace ark::companion;
-        using ark::launcher::Phase;
+        using namespace ark::connection;
+        using ark::broker::Phase;
         const std::filesystem::path root(argv[1]);
-        ark::web::StatusBroker broker(root);
-        broker.publish(ark::web::LauncherState::Ready);
+        ark::web::ConnectionStatus broker(root);
+        broker.publish(ark::web::ConnectionState::Ready);
         StopSignal signal(root);
-        ark::launcher::Publisher status(root);
+        ark::broker::Publisher status(root);
         status.update(Phase::Waiting);
         const auto standalone = broker.snapshot();
-        if (standalone.state() != ark::web::LauncherState::Waiting || standalone.managedWait()) return 9;
+        if (standalone.state() != ark::web::ConnectionState::Waiting || standalone.managedWait()) return 9;
         if (!signal.prepare() || waiting(root) || signal.cancel_wait()) return 2;
         {
             ark::broker::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, managed_name(root).c_str()));
@@ -176,9 +176,9 @@ int main(int argc, char** argv) {
         return signal.prepare() && !waiting(root) && !signal.cancel_wait() ? 0 : 8;
     }
     if (argc == 3 && std::string_view(argv[2]) == "stop-fixture") {
-        const auto name = ark::companion::stop_name(argv[1]);
-        ark::companion::SessionCancellation stop(name);
-        if (!stop.valid() || ark::companion::stopped(stop.get())) return 2;
+        const auto name = ark::connection::stop_name(argv[1]);
+        ark::connection::SessionCancellation stop(name);
+        if (!stop.valid() || ark::connection::stopped(stop.get())) return 2;
         std::cout << "waiting" << std::endl;
         return WaitForSingleObject(stop.get(), 20000) == WAIT_OBJECT_0 ? 0 : 3;
     }
@@ -207,10 +207,10 @@ int main(int argc, char** argv) {
         return ok ? 0 : 5;
     }
     if (argc == 3 && std::string_view(argv[2]) == "status-fixture") {
-        using ark::launcher::Phase;
-        ark::launcher::Publisher status(argv[1]);
+        using ark::broker::Phase;
+        ark::broker::Publisher status(argv[1]);
         ark::broker::ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE,
-            ark::companion::managed_name(argv[1]).c_str()));
+            ark::connection::managed_name(argv[1]).c_str()));
         if (!marker.valid()) return 2;
         std::cout << "ready" << std::endl;
         for (std::string step; std::getline(std::cin, step);) {
@@ -225,7 +225,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && std::string_view(argv[2]) == "connect-fixture") {
-        using State = ark::web::LauncherState;
+        using State = ark::web::ConnectionState;
         auto attempts = std::make_shared<int>(0);
         auto state = std::make_shared<State>(State::Ready);
         const auto event = L"Local\\ArkFramework.Test.Connect." +
@@ -233,8 +233,8 @@ int main(int argc, char** argv) {
         return ark::web::serve_single(argv[1], [](const std::string& url) {
             std::cout << url << std::endl;
             return true;
-        }, event.c_str(), [attempts, state](ark::web::CompanionAction action) {
-            if (action == ark::web::CompanionAction::Inspect) return ark::web::Observation{*state};
+        }, event.c_str(), [attempts, state](ark::web::ConnectionAction action) {
+            if (action == ark::web::ConnectionAction::Inspect) return ark::web::Observation{*state};
             if ((*attempts)++ == 0) {
                 Sleep(500);
                 *state = State::GameOpen;
@@ -259,10 +259,10 @@ int main(int argc, char** argv) {
         return ark::web::serve_single(argv[1], [](const std::string& url) {
             std::cout << url << std::endl;
             return true;
-        }, event.c_str(), [](ark::web::CompanionAction action) {
+        }, event.c_str(), [](ark::web::ConnectionAction action) {
             // The single-instance fixture serves status only and rejects Enable.
-            if (action != ark::web::CompanionAction::Inspect) return ark::web::LauncherState::Failed;
-            return ark::web::LauncherState::Ready;
+            if (action != ark::web::ConnectionAction::Inspect) return ark::web::ConnectionState::Failed;
+            return ark::web::ConnectionState::Ready;
         }, [] { return std::getenv("ARK_TEST_ACCEPT_UPDATE") != nullptr; });
     }
     return ark::web::serve(

@@ -1,4 +1,4 @@
-import {capability} from "./stages"
+import {capability} from "./stageCatalog"
 import {catalog, preferences, session, squad} from "./stores"
 import {flash} from "./pages"
 import * as ArkUI from "./main"

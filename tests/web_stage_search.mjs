@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { searchStages, capability, operationKey, fixedSquad } from "../src/web/ui/stages.ts"
+import { searchStages, capability, operationKey, fixedSquad } from "../src/web/ui/stageCatalog.ts"
 
 const stage = (id,code,name,more={}) => ({
   id, code, name, category:"MAIN", zone:"a", difficulty:"普通",

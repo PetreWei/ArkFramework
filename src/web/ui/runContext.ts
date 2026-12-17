@@ -1,6 +1,6 @@
 import {apiBase,headers,json} from "./api"
 import {catalog,squad,session} from "./stores"
-import {fixedSquad} from "./stages"
+import {fixedSquad} from "./stageCatalog"
 import {planFor,planKey,type Placement} from "./tactics"
 import type {RecordEntry} from "./metrics"
 import {parseUnits} from "./strategy"

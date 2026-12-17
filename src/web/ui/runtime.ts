@@ -2,7 +2,7 @@ import {json,postBattle} from "./api"
 import {session} from "./stores"
 import {flash} from "./pages"
 import {t} from "./i18n"
-import type {RuntimeSnapshot} from "./workspace"
+import type {RuntimeSnapshot} from "./operationTypes"
 
 // A stream may update an existing run. Only a fresh poll or command can switch runs.
 export function applySnapshot(next:RuntimeSnapshot|null, source:"poll"|"stream"|"command"="poll", generation=session.requestGeneration){

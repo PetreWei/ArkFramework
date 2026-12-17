@@ -1,7 +1,7 @@
 #pragma once
 #include "runtime_status.h"
 
-namespace ark::launcher {
+namespace ark::broker {
 // The Web host has read access only. A single aligned word publishes the phase,
 // failure flag and last Win32 error together. No paths or log text cross the boundary.
 enum class Phase : DWORD { Offline, Starting, Waiting, RestartRequired, Loading, Connected, Failed };
@@ -65,4 +65,4 @@ inline Status read(const std::filesystem::path& root) {
     if ((word >> 33) > static_cast<DWORD>(Phase::Failed)) return {};
     return {static_cast<Phase>(word >> 33), !!((word >> 32) & 1), static_cast<DWORD>(word)};
 }
-} // namespace ark::launcher
+} // namespace ark::broker

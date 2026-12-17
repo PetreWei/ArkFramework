@@ -1,7 +1,7 @@
-import {apiVersion} from "./contract"
+import {apiVersion} from "./apiContract"
 import type {Member} from "./roster"
 import type {RecordEntry} from "./metrics"
-import type {RuntimeSnapshot} from "./workspace"
+import type {RuntimeSnapshot} from "./operationTypes"
 type Squad = RecordEntry["squad"]
 type Edit = {action:"control";instance:string;runId?:string;token:number;command:string}
   | {action:"start"; trialOptions?:Record<string,number>; instance:string; members:string[]; stage:string; training:Member[]}

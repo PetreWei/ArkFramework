@@ -1,4 +1,4 @@
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 
 // Localized display metadata only. A battlefield can host several protocol modes.
 type Names=[string,string,string,string,string]

@@ -1,5 +1,5 @@
 import {shallowReactive} from "vue"
-import {catalogState, squadState, sessionState, preferencesState} from "./workspace"
+import {catalogState, squadState, sessionState, preferencesState} from "./operationTypes"
 
 // One workspace per browser tab. Replace top-level values to publish changes.
 export const catalog = shallowReactive(catalogState())

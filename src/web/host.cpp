@@ -19,10 +19,10 @@
 #include "event_stream.h"
 #include "http_server.h"
 #include "system.h"
-#include "connection_broker.h"
+#include "connection_request_queue.h"
 #include "draft_routes.h"
 #include "handoff.h"
-#include "../companion_stop.h"
+#include "../connection_lifetime.h"
 #include "resource_catalog.h"
 
 namespace ark::web {
@@ -78,7 +78,7 @@ std::string list(const ArkResourcesV1& api, bool stages) {
 struct Data {
     resources::ResourceCatalog catalog;
     OfflineCatalog offline, previews, presets, tactics;
-    std::unique_ptr<StageProvider> provider;
+    std::unique_ptr<OperationProvider> provider;
     std::string stages, operators, status;
 
     explicit Data(const std::filesystem::path& root) {
@@ -86,7 +86,7 @@ struct Data {
         auto& a = *catalog.service();
         stages = list(a, true);
         operators = list(a, false);
-        unsigned protocol = workspace_version;
+        unsigned protocol = operation_protocol_version;
         if (loaded) {
             try { provider = loadProvider(root); }
             catch (const IncompatibleProvider&) { protocol = 0; }
@@ -139,8 +139,8 @@ auto static_json(const std::string& body) {
 } // namespace
 
 static int serve_impl(const std::filesystem::path& root, const Open& open, int idleSeconds,
-                      StatusBroker& status, HANDLE activation, Tray* tray, const Launcher& launcher = {},
-                      HANDLE handoff = nullptr, HANDLE closing = nullptr, companion::StopSignal* companionStop = nullptr,
+                      ConnectionStatus& status, HANDLE activation, Tray* tray, const ConnectionController& controller = {},
+                      HANDLE handoff = nullptr, HANDLE closing = nullptr, connection::StopSignal* connectionStop = nullptr,
                       const std::wstring& scope = {}) {
     RestartRequest restart;
     auto key = secret();
@@ -152,17 +152,17 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     std::error_code ec;
     auto stamp = std::filesystem::last_write_time(index, ec);
     Data data(base);
-    if (data.provider && data.provider->version() != workspace_version) return 5;
+    if (data.provider && data.provider->version() != operation_protocol_version) return 5;
     System system(base);
-    ConnectionBroker connections(status);
-    std::atomic<LauncherState> trayState{LauncherState::Unavailable};
-    auto lastState = LauncherState::Unavailable;
+    ConnectionRequestQueue connections(status);
+    std::atomic<ConnectionState> trayState{ConnectionState::Unavailable};
+    auto lastState = ConnectionState::Unavailable;
     DWORD lastError = 0;
     auto publish = [&](Observation current, bool attempt = false) {
         const auto snapshot = status.publish(current.state, current.error, attempt);
         const auto state = snapshot.state();
         const auto error = snapshot.currentError(current.error);
-        const bool failed = state == LauncherState::Failed || state == LauncherState::SessionFailed;
+        const bool failed = state == ConnectionState::Failed || state == ConnectionState::SessionFailed;
         if (state != lastState || error != lastError || (attempt && failed)) {
             lastError = error;
             lastState = state;
@@ -182,7 +182,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         trayState.store(state);
         if (tray) tray->showState({snapshot.state(), current.gamePid});
     };
-    if (launcher) publish(launcher(CompanionAction::Inspect));
+    if (controller) publish(controller(ConnectionAction::Inspect));
     auto nextCheck = Clock::now() + 1s;
     std::atomic_bool trayReady{tray && tray->installed()};
     std::atomic_bool stopping{false}, quitRequested{false};
@@ -229,7 +229,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
         const auto& body = req.body;
         if (body.size() > 32) { res.status = 400; return; }
         if (body == "connect") {
-            if (!launcher || !companionStop) { res.status = 503; return; }
+            if (!controller || !connectionStop) { res.status = 503; return; }
             if (stopping || !connections.enqueue()) {
                 res.status = 409;
                 return;
@@ -238,7 +238,7 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
             return;
         }
         if (body == "cancel-wait") {
-            res.status = !stopping && companionStop && companionStop->cancel_wait() ? 204 : 409;
+            res.status = !stopping && connectionStop && connectionStop->cancel_wait() ? 204 : 409;
             return;
         }
         if (body.starts_with("plugin:") && body.size() >= 12 && body[8] == ':' && body[10] == ':') {
@@ -396,19 +396,19 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
                 MessageBoxW(nullptr, L"Restart failed. The current workbench is still running.",
                             L"ArkFramework", MB_OK | MB_ICONWARNING);
             }
-            if (action == Tray::Connect && launcher) connections.enqueue();
-            const bool start = launcher && connections.claim();
-            if (launcher && (start || Clock::now() >= nextCheck)) {
+            if (action == Tray::Connect && controller) connections.enqueue();
+            const bool start = controller && connections.claim();
+            if (controller && (start || Clock::now() >= nextCheck)) {
                 if (!start) {
-                    publish(launcher(CompanionAction::Inspect));
+                    publish(controller(ConnectionAction::Inspect));
                 } else {
-                    ConnectionBroker::Completion completion(connections);
+                    ConnectionRequestQueue::Completion completion(connections);
                     if (stopping || quitRequested || !connections.dispatching()) break;
-                    if (!companionStop || !companionStop->prepare()) {
-                        publish({LauncherState::Failed, 0, ERROR_BUSY}, true);
+                    if (!connectionStop || !connectionStop->prepare()) {
+                        publish({ConnectionState::Failed, 0, ERROR_BUSY}, true);
                     } else {
                         if (stopping || quitRequested || !connections.dispatching() || handoffRequested()) break;
-                        publish(launcher(CompanionAction::Enable), true);
+                        publish(controller(ConnectionAction::Enable), true);
                     }
                 }
                 nextCheck = Clock::now() + 1s;
@@ -437,24 +437,24 @@ static int serve_impl(const std::filesystem::path& root, const Open& open, int i
     stopping = true;
     server.stop();
     listener.join();
-    if (companionStop && (!transferring || quitRequested)) companionStop->cancel();
+    if (connectionStop && (!transferring || quitRequested)) connectionStop->cancel();
     return code;
 }
 
 int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) {
-    StatusBroker status(root);
+    ConnectionStatus status(root);
     return serve_impl(root, open, idleSeconds, status, nullptr, nullptr);
 }
 
 int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName,
-                 const Launcher& launcher, const std::function<bool()>& confirmUpdate) {
+                 const ConnectionController& controller, const std::function<bool()>& confirmUpdate) {
     const auto directory = runtime::directory_id(root);
     const auto& digest = build_id();
     const auto scope = std::wstring(eventName) + L".Update." + directory;
     const auto version = scope + L"." + std::wstring(digest.begin(), digest.end());
     const bool eligible = !directory.empty() && !digest.empty();
     const auto closingName = std::wstring(eventName) + L".Closing";
-    std::optional<companion::HostLifetime> lifetime;
+    std::optional<connection::HostLifetime> lifetime;
     ULONGLONG deadline = 0;
     for (;;) {
         // Release our activation handle before waiting for the former owner.
@@ -483,8 +483,8 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
                 broker::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
                 if (request.valid()) {
                     if (!restart && !confirmUpdate()) return SetEvent(activation.get()) ? 0 : 5;
-                    if (launcher) {
-                        lifetime.emplace(companion::stop_name(root));
+                    if (controller) {
+                        lifetime.emplace(connection::stop_name(root));
                         if (!lifetime->valid()) return 5;
                     }
                     if (!SetEvent(request.get())) return 5;
@@ -500,16 +500,16 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
         broker::ScopedHandle closing(CreateEventW(nullptr, TRUE, FALSE, closingName.c_str()));
         if (closing.valid()) ResetEvent(closing.get());
         // Preserve the same event across Web restarts and same-directory handoffs.
-        companion::StopSignal companionStop(root);
-        if (launcher) {
-            if (!lifetime) lifetime.emplace(companion::stop_name(root));
+        connection::StopSignal connectionStop(root);
+        if (controller) {
+            if (!lifetime) lifetime.emplace(connection::stop_name(root));
             if (!lifetime->valid()) return 5;
-            companionStop.prepare();
+            connectionStop.prepare();
         }
-        StatusBroker status(root);
+        ConnectionStatus status(root);
         Tray tray(status);
-        return serve_impl(root, open, 60, status, activation.get(), &tray, launcher,
-                          handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &companionStop, scope);
+        return serve_impl(root, open, 60, status, activation.get(), &tray, controller,
+                          handoff.valid() ? handoff.get() : nullptr, closing.valid() ? closing.get() : nullptr, &connectionStop, scope);
     }
 }
 } // namespace ark::web

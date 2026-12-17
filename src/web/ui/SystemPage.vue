@@ -9,7 +9,7 @@ const props=defineProps<{state:Snapshot;api:Bridge;data?:Settings;failed:boolean
 const {state,api,refresh}=props
 const data=toRef(props,"data")
 import {t} from "./i18n"
-import {authorizationHint, launchTiming, companionLabel, sessionState} from "./rules"
+import {authorizationHint, launchTiming, connectionLabel, sessionState} from "./rules"
 const version = document.title.split(" · ").pop()
 const session=computed(()=>sessionState(data.value))
 const waiting=computed(()=>!state.connected && (session.value==="waiting" || session.value==="restart"))
@@ -49,11 +49,15 @@ function failureReason(code:number) {
   }
 }
 
-const names = computed(() => [t("本地战斗","Local battle"),t("伤害统计","Damage meter")])
+type Plugin = Settings["plugins"][number]
+function pluginName(p:Plugin) {
+  if (p.key==="ark.operation") return t("作战","Operation")
+  if (p.key==="ark.analytics") return t("分析","Analytics")
+  return p.name.replace(/\.dll$/i,"")
+}
 function pluginLabel(index:number) {
   const plugin = data.value!.plugins[index]
   if (plugin.state) return ["",t("运行中","Active"),t("已卸载","Unloaded"),t("失败","Failed"),t("处理中","Pending")][plugin.state]
-  if (state.connected && (index===0 || (index===1 && state.meter))) return t("已连接","Connected")
   return plugin.installed ? t("已安装","Installed") : t("未安装","Missing")
 }
 async function change(body:string) {
@@ -76,7 +80,7 @@ async function change(body:string) {
 function manage(index:number, action:number) {
   if (!data.value?.native || state.owned || state.suspended || pending.value) return
   const label = ["",t("加载","Load"),t("卸载","Unload"),t("重新加载","Reload")][action]
-  if (action===1 || confirm(label+" · "+names.value[index]+"?"))
+  if (action===1 || confirm(label+" · "+pluginName(data.value.plugins[index])+"?"))
     change("plugin:"+data.value.plugins[index].id+":"+action+":"+data.value.native)
 }
 </script>
@@ -99,7 +103,7 @@ function manage(index:number, action:number) {
         <dl>
           <div><dt>{{ t("本地服务","Local service") }}</dt><dd>{{ data ? "PID "+data.pid : "—" }}</dd></div>
           <div><dt>{{ t("系统托盘","System tray") }}</dt><dd>{{ !data?"—":data.tray?t("运行中","Active"):t("不可用","Unavailable") }}</dd></div>
-          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : failed ? t("无法读取系统状态","System unavailable") : companionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
+          <div><dt>{{ t("游戏状态","Game state") }}</dt><dd>{{ state.suspended ? t("游戏已最小化","Game minimized") : state.connected ? state.owned?t("本地战斗中","Local battle"):state.ready?t("主页就绪","Ready"):state.scene || t("连接中","Connecting") : failed ? t("无法读取系统状态","System unavailable") : connectionLabel(data) }}<small v-if="data?.native"> · PID {{ data.native }}</small></dd></div>
           <div v-if="data && (data.managed || data.phase)" id="sessionOwner">
             <dt>{{ t("监视会话","Monitoring") }}</dt>
             <dd>{{ data.managed ? t("工作台管理","Workbench") : t("外部会话","External session") }}</dd>
@@ -146,10 +150,10 @@ function manage(index:number, action:number) {
       </section>
       <section>
         <h2>{{ t("插件管理","Plugins") }}</h2>
-        <div class="plugin" v-for="(p,i) in data?.plugins" :key="p.name">
-          <div><b>{{ names[i] }}</b><small>{{ p.name }}</small></div>
-          <span :class="{good:p.state===1 || (!p.state && state.connected && (i===0 || i===1 && state.meter))}">{{ pluginLabel(i) }}</span>
-          <div class="actions" v-if="data?.native && p.state">
+        <div class="plugin" v-for="(p,i) in data?.plugins" :key="p.key || p.name">
+          <div><b>{{ pluginName(p) }}</b><small>{{ p.name }}</small></div>
+          <span :class="{good:p.state===1}">{{ pluginLabel(i) }}</span>
+          <div class="actions" v-if="data?.native && p.id && p.state">
             <button v-if="p.state===1" :disabled="pending||state.suspended||state.owned" @click="manage(i,3)">{{ t("重载","Reload") }}</button>
             <button :disabled="pending||state.suspended||state.owned||p.state===4" @click="manage(i,p.state===1?2:1)">{{ p.state===1?t("卸载","Unload"):t("加载","Load") }}</button>
           </div>

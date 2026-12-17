@@ -800,13 +800,13 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
         ARK_CHECK(loaded_module(root, stem.c_str()));
     }
 #ifdef ARK_TEST_WEB_CONTROL
-    static_assert(ark::app::plugin_names.size() == 3);
-    static_assert(std::string_view(ark::app::plugin_names[0]).empty());
-    static_assert(std::string_view(ark::app::plugin_names[1]) == "local_battle.dll");
-    static_assert(std::string_view(ark::app::plugin_names[2]) == "damage_meter.dll");
+    static_assert(std::size(ark::app::registry) == 3);
+    static_assert(std::string_view(ark::app::registry[0].file).empty());
+    static_assert(std::string_view(ark::app::registry[1].file) == "local_battle.dll");
+    static_assert(std::string_view(ark::app::registry[2].file) == "damage_meter.dll");
     bool verified = false;
-    for (size_t i = 1; i < ark::app::plugin_names.size(); ++i) {
-        if (name != ark::app::plugin_names[i]) continue;
+    for (size_t i = 1; i < std::size(ark::app::registry); ++i) {
+        if (name != ark::app::registry[i].file) continue;
         ark::web::System console(root);
         const auto pid = std::to_string(GetCurrentProcessId());
         ARK_CHECK(console.change(0, ark::runtime::Load, pid) == 400);

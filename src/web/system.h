@@ -1,10 +1,11 @@
 #pragma once
 #include <ark/runtime_paths.h>
-#include "connection_broker.h"
+#include "connection_request_queue.h"
 #include "../runtime_files.h"
 #include "../app/plugin_policy.h"
 #include "game_window.h"
 #include <fstream>
+#include <set>
 #include <mutex>
 #include <thread>
 #include <chrono>
@@ -57,8 +58,8 @@ public:
                   ",\"observedAtMs\":" + std::to_string(connection.lastFailure.observedAtMs) + "}"
                 : "null") +
             ",\"launcher\":" + std::to_string(static_cast<int>(connection.state())) +
-            ",\"connection\":{\"state\":\"" + connectionKey(s ? LauncherState::Connected : connection.state()) +
-            "\",\"canAuthorize\":" + (!s && missing.empty() && ConnectionBroker::available(connection) ? "true" : "false") +
+            ",\"connection\":{\"state\":\"" + connectionKey(s ? ConnectionState::Connected : connection.state()) +
+            "\",\"canAuthorize\":" + (!s && missing.empty() && ConnectionRequestQueue::available(connection) ? "true" : "false") +
             ",\"canCancel\":" + (!s && connection.managedWait() ? "true" : "false") + "}" +
             ",\"native\":" + std::to_string(s ? s->pid : 0) +
             ",\"missingFiles\":[" + missing + "]" +
@@ -66,22 +67,40 @@ public:
             ",\"english\":" + std::to_string(setting(L"english")) +
             ",\"compact\":" + std::to_string(setting(L"compact")) +
             ",\"plugins\":[";
-        for (size_t i = 1; i < app::plugin_names.size(); ++i) {
+        for (size_t i = 1; i < std::size(app::registry); ++i) {
             std::error_code ec;
-            auto file = root_ / "plugins" / app::plugin_names[i];
+            auto file = root_ / "plugins" / app::registry[i].file;
             bool installed = fs::is_regular_file(file, ec);
             if (i > 1) out += ',';
-            out += "{\"id\":" + std::to_string(i) + ",\"name\":\"" + std::string(app::plugin_names[i]) + "\",\"installed\":" +
+            out += "{\"id\":" + std::to_string(i) + ",\"key\":\"" + app::registry[i].key + "\",\"name\":\"" + std::string(app::registry[i].file) + "\",\"installed\":" +
                    std::to_string(installed) + ",\"state\":" +
                    std::to_string(s ? s->states[i] : 0) + "}";
         }
+        // Files outside the control allowlist are inventory only. Never load them
+        // for metadata and never map a browser-provided name to a command.
+        std::set<std::string> extras;
+        std::error_code ec;
+        for (fs::directory_iterator it(root_/"plugins",ec), end; !ec && it!=end; it.increment(ec)) {
+            if (!it->is_regular_file(ec)) continue;
+            const auto leaf=it->path().filename();
+            if (_wcsicmp(leaf.extension().c_str(), L".dll") == 0 &&
+                _wcsicmp(leaf.c_str(), app::retired_plugin.data()) != 0 &&
+                leaf.native().find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._- ")==std::wstring::npos) {
+                const auto name=leaf.string();
+                bool managed=false;
+                for (auto plugin:app::registry) if (!_stricmp(name.c_str(),plugin.file)) managed=true;
+                if (!managed) extras.insert(name);
+            }
+        }
+        for (const auto& name:extras)
+            out += ",{\"id\":0,\"key\":\"file:"+name+"\",\"name\":\""+name+"\",\"installed\":1,\"state\":0}";
         return out + "]}";
     }
 
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
         if (id == 0) return 400;
-        if (id >= app::plugin_names.size() || action < runtime::Load || action > runtime::Reload)
+        if (id >= std::size(app::registry) || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);
         if (!lock) return 409;

@@ -2,8 +2,8 @@ import {maxSquadMembers} from "./capacity"
 import {catalog, session, squad} from "./stores"
 import {t, kind, roles} from "./i18n"
 import type {Member, Training, Operator} from "./roster"
-import {capability,type Stage} from "./stages"
-import type {RuntimeSnapshot} from "./workspace"
+import {capability,type Stage} from "./stageCatalog"
+import type {RuntimeSnapshot} from "./operationTypes"
 
 const stageOrder = new Intl.Collator("en", {numeric:true})
 function previewOrder(s:Stage) {
@@ -151,7 +151,7 @@ export function canConnect(data:SessionStatus|undefined, connected:boolean) {
   return !connected && !!data?.connection?.canAuthorize
 }
 
-export function companionLabel(data?:SessionStatus) {
+export function connectionLabel(data?:SessionStatus) {
   switch(sessionState(data)) {
     case "web": return t("仅 Web","Web only")
     case "closed": return t("游戏未启动","Game closed")
@@ -167,9 +167,9 @@ export function companionLabel(data?:SessionStatus) {
   }
 }
 
-export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null, data?:Parameters<typeof companionLabel>[0]) {
+export function connectionNotice(status:{suspended?:boolean;connected?:boolean}|null, data?:Parameters<typeof connectionLabel>[0]) {
   if(status?.suspended)return t("游戏已最小化", "Minimized")
-  if(!status?.connected)return companionLabel(data)
+  if(!status?.connected)return connectionLabel(data)
   return ""
 }
 

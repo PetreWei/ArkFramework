@@ -2,7 +2,7 @@
 import {computed,ref} from "vue"
 import {roster,t} from "./roster"
 import type {Enemy} from "./intel"
-import type {DuelRules} from "./stages"
+import type {DuelRules} from "./stageCatalog"
 
 const props=defineProps<{rules:DuelRules; enemies:Enemy[]}>()
 const rounds=computed(()=>[...props.rules.rounds].sort((a,b)=>a.round-b.round))

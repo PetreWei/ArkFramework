@@ -1,8 +1,8 @@
 #include "game_broker.h"
 
-#include "../companion_status.h"
-#include "../companion_stop.h"
-#include "../launcher_status.h"
+#include "../connection_session.h"
+#include "../connection_lifetime.h"
+#include "../broker_status.h"
 #include "../runtime_files.h"
 #include "elevation.h"
 #include "framework_loader.h"
@@ -14,18 +14,18 @@
 
 namespace ark::broker {
 namespace {
-using launcher::Phase;
+using broker::Phase;
 
 constexpr ULONGLONG kLoadTimeoutMs = 120000;
 
 // A concurrently running core is already connected. Wait for its lifetime
 // event or for cancellation instead of loading a second copy.
-bool wait_for_existing_core(launcher::Publisher& status, HANDLE stop) {
+bool wait_for_existing_core(broker::Publisher& status, HANDLE stop) {
     const DWORD pid = running_framework_pid();
     if (!pid) return false;
     status.update(Phase::Connected);
     const auto ready = framework_object_name(L"Ready", pid);
-    while (!companion::stopped(stop)) {
+    while (!connection::stopped(stop)) {
         ScopedHandle event(OpenEventW(SYNCHRONIZE, FALSE, ready.c_str()));
         if (!event.valid() || WaitForSingleObject(event.get(), 0) != WAIT_OBJECT_0) break;
         WaitForSingleObject(stop, 100);
@@ -33,7 +33,7 @@ bool wait_for_existing_core(launcher::Publisher& status, HANDLE stop) {
     return true;
 }
 
-bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& status,
+bool serve_next_game(const std::filesystem::path& root, broker::Publisher& status,
                      HANDLE stop) {
     status.update(is_game_running() ? Phase::RestartRequired : Phase::Waiting);
     Target target{};
@@ -43,11 +43,11 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
     options.unbounded = true;
     options.stop = stop;
     if (!watch_for_new_process(target, root, options, unused_test_host, report)) {
-        if (companion::stopped(stop)) return false;
+        if (connection::stopped(stop)) return false;
         status.update(Phase::Failed, report.error);
         return false;
     }
-    if (companion::stopped(stop)) return false;
+    if (connection::stopped(stop)) return false;
     status.update(Phase::Loading);
     ScopedHandle process(OpenProcess(SYNCHRONIZE, FALSE, target.pid));
     report = load_framework(target, root, LoadMethod::RemoteThread,
@@ -65,15 +65,15 @@ bool serve_next_game(const std::filesystem::path& root, launcher::Publisher& sta
 } // namespace
 
 int run_game_broker(const std::filesystem::path& root) {
-    const auto stopName = companion::stop_name(root);
-    companion::SessionCancellation stop(stopName);
-    if (!stop.valid() || companion::stopped(stop.get())) return ERROR_INVALID_HANDLE;
+    const auto stopName = connection::stop_name(root);
+    connection::SessionCancellation stop(stopName);
+    if (!stop.valid() || connection::stopped(stop.get())) return ERROR_INVALID_HANDLE;
     constexpr auto lockName = L"Local\\ArkFramework.Interactive";
     ScopedHandle lock(CreateMutexW(nullptr, FALSE, lockName));
     const DWORD lockStatus = GetLastError();
     if (!lock.valid()) return lockStatus ? lockStatus : ERROR_GEN_FAILURE;
     if (lockStatus == ERROR_ALREADY_EXISTS) return 0;
-    launcher::Publisher status(root);
+    broker::Publisher status(root);
     if (!is_elevated()) {
         status.update(Phase::Failed, ERROR_ACCESS_DENIED);
         return ERROR_ACCESS_DENIED;
@@ -82,15 +82,15 @@ int run_game_broker(const std::filesystem::path& root) {
         status.update(Phase::Failed, ERROR_FILE_NOT_FOUND);
         return ERROR_FILE_NOT_FOUND;
     }
-    ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, companion::managed_name(root).c_str()));
+    ScopedHandle marker(CreateEventW(nullptr, TRUE, FALSE, connection::managed_name(root).c_str()));
     const DWORD markerError = GetLastError();
     if (!marker.valid()) {
         status.update(Phase::Failed, markerError);
         return markerError ? markerError : ERROR_GEN_FAILURE;
     }
-    if (companion::stopped(stop.get())) return 0;
+    if (connection::stopped(stop.get())) return 0;
     if (wait_for_existing_core(status, stop.get())) return 0;
-    while (!companion::stopped(stop.get()) && serve_next_game(root, status, stop.get())) {}
-    return companion::stopped(stop.get()) ? 0 : ERROR_GEN_FAILURE;
+    while (!connection::stopped(stop.get()) && serve_next_game(root, status, stop.get())) {}
+    return connection::stopped(stop.get()) ? 0 : ERROR_GEN_FAILURE;
 }
 } // namespace ark::broker

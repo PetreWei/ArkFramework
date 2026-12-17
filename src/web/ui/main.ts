@@ -37,7 +37,7 @@ export interface Settings {
   missingFiles: string[]
   compact: number
   english: number
-  plugins: {id: number; name: string; installed: number; state: number}[]
+  plugins: {id: number; key?: string; name: string; installed: number; state: number}[]
 }
 export interface Bridge {
   checkConnection: () => Promise<void>

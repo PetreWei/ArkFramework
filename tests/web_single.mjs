@@ -12,7 +12,14 @@ await isolated(async(root,launch)=>{
   const mode="single-"+randomUUID()
   const owner=launch(mode)
   const api=await client(owner)
+  mkdirSync(join(root,"plugins"),{recursive:true})
+  for(const name of ["extra.dll","workspace.dll","notes.txt","DAMAGE_METER.dll"])
+    writeFileSync(join(root,"plugins",name),"")
   const initial=await api.system()
+  assert.deepEqual(initial.plugins.map(p=>[p.key,p.id]),[
+    ["ark.operation",1],["ark.analytics",2],["file:extra.dll",0]
+  ])
+  await api.call("system","plugin:0:1:"+owner.pid,400)
   assert.equal(initial.pid,owner.pid)
   assert.equal(initial.build,hash(process.argv[2]))
   await api.call("system","launcher=1",400)

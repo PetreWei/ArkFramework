@@ -9,8 +9,8 @@
 
 namespace ark::web {
 // The host owns the data and counters until the HTTP workers have joined.
-inline void bindEventStream(httplib::Server& server, const std::string& status, StageProvider* provider,
-                            const std::atomic<LauncherState>& trayState, const std::atomic_bool& stopping,
+inline void bindEventStream(httplib::Server& server, const std::string& status, OperationProvider* provider,
+                            const std::atomic<ConnectionState>& trayState, const std::atomic_bool& stopping,
                             std::atomic_int& streams, std::function<bool()> indexChanged, std::function<void()> touch) {
     using namespace httplib;
     using namespace std::chrono_literals;
@@ -33,7 +33,7 @@ inline void bindEventStream(httplib::Server& server, const std::string& status, 
         const bool battle = provider && req.get_param_value("battle") == "1";
         res.set_chunked_content_provider(
             "text/event-stream",
-            [&, provider, indexChanged, touch, battle, badges, previous = LauncherState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
+            [&, provider, indexChanged, touch, battle, badges, previous = ConnectionState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
                 if (offset) {
                     for (int i = 0; i < (battle ? 3 : 50) && !stopping; ++i) {
                         std::this_thread::sleep_for(100ms);

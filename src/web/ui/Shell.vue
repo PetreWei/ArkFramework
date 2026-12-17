@@ -2,10 +2,10 @@
 import {HttpError,monitor} from "./api"
 import { computed,ref,watch,onMounted,onUnmounted } from "vue"
 import {page,toast,flash} from "./pages"
-import Analysis from "./Analysis.vue"
+import BattleReport from "./BattleReport.vue"
 
-import StagePage from "./StagePage.vue"
-import System from "./System.vue"
+import OperationPage from "./OperationPage.vue"
+import SystemPage from "./SystemPage.vue"
 import {snapshotReader,visiblePoll} from "./polling"
 import type { Bridge, Snapshot, Settings } from "./main"
 
@@ -122,14 +122,14 @@ const status = computed(() => ({
         ? t("无法读取本地草稿，已暂停自动保存。","Cannot read the local draft. Autosave paused.")
         : t("草稿未写入磁盘，请先备份编队。","Draft not saved to disk. Back up your squad.") }}
   </div>
-  <System :data="companion" :failed="settingsFailed" :refresh="refreshSettings" v-if="state.mode==='system'" :state="state" :api="api" />
+  <SystemPage :data="companion" :failed="settingsFailed" :refresh="refreshSettings" v-if="state.mode==='system'" :state="state" :api="api" />
   <main v-else id="app" class="wrap">
     <template v-if="page?.kind==='stage'">
-      <StagePage v-if="page.view" :view="page.view"/>
+      <OperationPage v-if="page.view" :view="page.view"/>
       <p v-else role="status">{{ t("未找到本地资源索引","Local index unavailable") }}</p>
     </template>
 
-    <Analysis v-else-if="page?.kind==='analysis'" :key="page.view.history?'history':'live'" :view="page.view"/>
+    <BattleReport v-else-if="page?.kind==='analysis'" :key="page.view.history?'history':'live'" :view="page.view"/>
   </main>
   <div id="toast" role="status">{{ toast }}</div>
 </template>

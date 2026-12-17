@@ -1,6 +1,6 @@
 #pragma once
 #include "../native_ui.h"
-#include "connection_broker.h"
+#include "connection_request_queue.h"
 #include "../app/icons/resources.h"
 #include <windows.h>
 #include <shellapi.h>
@@ -12,30 +12,30 @@ public:
     enum Action { Idle, OpenPage, Exit, OpenSystem, Connect, Restart };
 
     static const wchar_t* connectionLabel(const ConnectionSnapshot& view) {
-        if (ConnectionBroker::available(view)) return L"Authorize connection...";
+        if (ConnectionRequestQueue::available(view)) return L"Authorize connection...";
         const auto state = view.state();
-        if (state == LauncherState::Unavailable) return L"Connection unavailable";
-        if (state == LauncherState::Ready || state == LauncherState::GameOpen) return ark::ui::running();
+        if (state == ConnectionState::Unavailable) return L"Connection unavailable";
+        if (state == ConnectionState::Ready || state == ConnectionState::GameOpen) return ark::ui::running();
         return label(state);
     }
 
     struct Badge { int resource; const char* name; };
-    static constexpr Badge badge(LauncherState state) {
+    static constexpr Badge badge(ConnectionState state) {
         switch (state) {
-        case LauncherState::Connected: return {ARK_ICON_CONNECTED, "connected"};
-        case LauncherState::Waiting: return {ARK_ICON_WAITING, "waiting"};
-        case LauncherState::Running:
-        case LauncherState::Loading: return {ARK_ICON_BUSY, "busy"};
-        case LauncherState::GameOpen:
-        case LauncherState::RestartRequired: return {ARK_ICON_ATTENTION, "attention"};
-        case LauncherState::Missing:
-        case LauncherState::SessionFailed:
-        case LauncherState::Failed: return {ARK_ICON_ERROR, "error"};
+        case ConnectionState::Connected: return {ARK_ICON_CONNECTED, "connected"};
+        case ConnectionState::Waiting: return {ARK_ICON_WAITING, "waiting"};
+        case ConnectionState::Running:
+        case ConnectionState::Loading: return {ARK_ICON_BUSY, "busy"};
+        case ConnectionState::GameOpen:
+        case ConnectionState::RestartRequired: return {ARK_ICON_ATTENTION, "attention"};
+        case ConnectionState::Missing:
+        case ConnectionState::SessionFailed:
+        case ConnectionState::Failed: return {ARK_ICON_ERROR, "error"};
         default: return {ARK_ICON_OFFLINE, "offline"};
         }
     }
 
-    explicit Tray(const StatusBroker& status) : status_(status) {
+    explicit Tray(const ConnectionStatus& status) : status_(status) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = procedure;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -85,7 +85,7 @@ public:
             Shell_NotifyIconW(NIM_MODIFY, &notice);
         }
         std::wstring tip = L"ArkFramework";
-        if (state != LauncherState::Unavailable) tip.append(L" · ").append(label(state));
+        if (state != ConnectionState::Unavailable) tip.append(L" · ").append(label(state));
         if (tip == icon_.szTip) return;
         if (auto next = loadIcon(badge(state).resource)) icon_.hIcon = next;
         wcscpy_s(icon_.szTip, tip.c_str());
@@ -99,22 +99,22 @@ private:
             IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
     }
 
-    static const wchar_t* label(LauncherState state) {
+    static const wchar_t* label(ConnectionState state) {
         using namespace ark::ui;
         switch (state) {
-        case LauncherState::Connected: return connected();
-        case LauncherState::Ready: return gameClosed();
-        case LauncherState::GameOpen: return gameOpen();
-        case LauncherState::Waiting: return waitGame();
-        case LauncherState::RestartRequired: return nextGame();
-        case LauncherState::Missing: return missing();
-        case LauncherState::Loading: return loadingGame();
-        case LauncherState::SessionFailed:
-        case LauncherState::Failed: return failedConnection();
+        case ConnectionState::Connected: return connected();
+        case ConnectionState::Ready: return gameClosed();
+        case ConnectionState::GameOpen: return gameOpen();
+        case ConnectionState::Waiting: return waitGame();
+        case ConnectionState::RestartRequired: return nextGame();
+        case ConnectionState::Missing: return missing();
+        case ConnectionState::Loading: return loadingGame();
+        case ConnectionState::SessionFailed:
+        case ConnectionState::Failed: return failedConnection();
         default: return running();
         }
     }
-    const StatusBroker& status_;
+    const ConnectionStatus& status_;
     NOTIFYICONDATAW icon_{};
     ConnectionReminder reminder_;
     Action action_ = Idle;
@@ -143,7 +143,7 @@ private:
                     auto menu = CreatePopupMenu();
                     AppendMenuW(menu, MF_STRING, OpenPage, ark::ui::open());
                     const auto view = tray->status_.snapshot();
-                    const bool available = ConnectionBroker::available(view);
+                    const bool available = ConnectionRequestQueue::available(view);
                     AppendMenuW(menu, MF_STRING | (available ? MF_ENABLED : MF_GRAYED), Connect,
                                 connectionLabel(view));
                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);

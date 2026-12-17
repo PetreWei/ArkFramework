@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
-import {parseIndex} from "../src/web/ui/contract.ts"
+import {parseIndex} from "../src/web/ui/apiContract.ts"
 
 const [status, stages, operators] = JSON.parse(readFileSync(0, "utf8"))
 const index = parseIndex(status, stages, operators)

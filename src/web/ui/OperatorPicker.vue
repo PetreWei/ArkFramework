@@ -6,7 +6,7 @@ import ClassBadge from "./ClassBadge.vue"
 import SkillBadge from "./SkillBadge.vue"
 import {byName,byRarity,byRelease,internalOrder} from "./roster"
 import SquadPicker from "./SquadPicker.vue"
-import Training from "./Training.vue"
+import OperatorBuild from "./OperatorBuild.vue"
 import {preferences} from "./stores"
 import type {Member} from "./roster"
 const emit=defineEmits<{expand:[boolean]}>()
@@ -143,7 +143,7 @@ function readFile() {
         </template>
       </div>
       <div v-if="builds" class="build">
-        <Training :fixed="builds[selected]" :preset="preset" :index="selected" @inspect="selected=$event"/>
+        <OperatorBuild :fixed="builds[selected]" :preset="preset" :index="selected" @inspect="selected=$event"/>
       </div>
       <p v-else class="missing">{{ nameOf(preset[selected]) }} · {{ t("无预设练度资料","Preset training unavailable") }}</p>
     </div>
@@ -185,7 +185,7 @@ function readFile() {
         <span v-else class="changeMember" aria-hidden="true">+</span>
       </div>
     </div>
-      <div class="build"><Training/></div>
+      <div class="build"><OperatorBuild/></div>
     </div>
   </section>
   <section v-if="!preset" v-show="expanded" id="operators" class="library" :class="{receiving:fromSquad}" @dragover="fromSquad && $event.preventDefault()" @drop.prevent="returnToLibrary" :aria-label="t('选择干员','Select operators')">

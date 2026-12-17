@@ -11,7 +11,7 @@ const context = vm.createContext({
 });
 const run = (code) => vm.runInContext(code, context);
 const ts = require("../src/web/ui/node_modules/typescript");
-const model = fs.readFileSync(path.join(__dirname,"../src/web/ui/workspace.ts"),"utf8");
+const model = fs.readFileSync(path.join(__dirname,"../src/web/ui/operationTypes.ts"),"utf8");
 context.exports = {};
 run(ts.transpile(model,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}));
 const workspace = {};
@@ -45,7 +45,7 @@ for (const name of Object.keys(workspace)) Object.defineProperty(context,name,{
   get:()=>workspace[name], set:value=>{workspace[name]=value}
 });
 // Load controller bodies in one isolated VM. Network and UI adapters are test doubles.
-for (const name of ["capacity", "stageSequence", "stages", "i18n", "rules", "startup", "draft", "training", "squads", "runtime", "battle", "analysis"]) {
+for (const name of ["capacity", "stageSequence", "stageCatalog", "i18n", "rules", "startup", "draft", "training", "squads", "runtime", "battle", "analysis"]) {
   const file = path.join(__dirname, "../src/web/ui", name + ".ts");
   const source = fs.readFileSync(file, "utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
   vm.runInContext(ts.transpile(source, {target:ts.ScriptTarget.ES2022}), context, {filename:file});

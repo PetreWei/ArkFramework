@@ -1,6 +1,6 @@
-import type {WorkspaceInfo} from "./contract"
+import type {WorkspaceInfo} from "./apiContract"
 import type {Member, Training, Operator} from "./roster"
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 import type {Intel} from "./intel"
 import type {Meter, RecordEntry} from "./metrics"
 

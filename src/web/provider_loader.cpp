@@ -4,11 +4,11 @@
 
 namespace ark::web {
 namespace {
-class Companion final : public StageProvider {
+class ProviderAdapter final : public OperationProvider {
 public:
     HMODULE library{};
-    ProviderApi api{};
-    ~Companion() override {
+    ProviderApiV1 api{};
+    ~ProviderAdapter() override {
         if (api.context && api.destroy) api.destroy(api.context);
         if (library) FreeLibrary(library);
     }
@@ -20,7 +20,7 @@ public:
             catch (...) { return false; }
         };
         if (!api.invoke(api.context, op, input.data(), input.size(), offset, &result, sink))
-            throw std::runtime_error("Workspace provider failed");
+            throw std::runtime_error("Operation provider failed");
         return result;
     }
     std::string metadata() override { return read(Query::Metadata); }
@@ -33,23 +33,23 @@ public:
 };
 }
 
-std::unique_ptr<StageProvider> loadProvider(const std::filesystem::path& root) {
+std::unique_ptr<OperationProvider> loadProvider(const std::filesystem::path& root) {
     wchar_t path[32768];
     auto n = GetModuleFileNameW(nullptr, path, 32768);
     if (!n || n >= 32768) throw std::runtime_error("Cannot resolve host path");
     const auto file = std::filesystem::path(path).parent_path() / "ArkWorkspace.dll";
     if (!std::filesystem::exists(file)) return {};
-    auto provider = std::make_unique<Companion>();
+    auto provider = std::make_unique<ProviderAdapter>();
     provider->library = LoadLibraryExW(file.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
-    if (!provider->library) throw std::runtime_error("Cannot load workspace companion");
+    if (!provider->library) throw std::runtime_error("Cannot load operation provider");
     auto open = reinterpret_cast<OpenProvider>(GetProcAddress(provider->library, "ark_workspace_open_v1"));
     auto& api = provider->api;
     if (!open) throw IncompatibleProvider();
-    if (!open(workspace_version, root.c_str(), &api)) {
-        if (api.version == workspace_version) return {};
+    if (!open(operation_protocol_version, root.c_str(), &api)) {
+        if (api.version == operation_protocol_version) return {};
         throw IncompatibleProvider();
     }
-    if (api.size != sizeof(api) || api.version != workspace_version || !api.context || !api.destroy || !api.invoke)
+    if (api.size != sizeof(api) || api.version != operation_protocol_version || !api.context || !api.destroy || !api.invoke)
         throw IncompatibleProvider();
     return provider;
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref,onMounted} from "vue"
 import {type RecordEntry,total} from "./metrics"
-import type {StageView} from "./stages"
+import type {StageView} from "./stageCatalog"
 import {json} from "./api"
 import {nameOf} from "./roster"
 import {t} from "./i18n"

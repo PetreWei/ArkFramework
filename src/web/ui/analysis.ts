@@ -8,7 +8,7 @@ import {json} from "./api"
 import {restore} from "./training"
 import {load} from "./selection"
 import {restoredPlan} from "./tactics"
-import {fixedSquad} from "./stages"
+import {fixedSquad} from "./stageCatalog"
 import {connectSquad,flushSquad,roster} from "./squads"
 
 export function analysisPage() {

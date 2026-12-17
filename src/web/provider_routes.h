@@ -5,9 +5,9 @@
 
 namespace ark::web {
 // The host owns the provider until all HTTP workers have stopped.
-inline void bind_provider_routes(httplib::Server& server, StageProvider* provider, const std::string& origin) {
+inline void bind_provider_routes(httplib::Server& server, OperationProvider* provider, const std::string& origin) {
     // Bind read operations explicitly. Only the write route accepts a body.
-    auto query = [provider](std::string (StageProvider::*read)()) {
+    auto query = [provider](std::string (OperationProvider::*read)()) {
         return [provider, read](const httplib::Request&, httplib::Response& res) {
             res.set_header("Cache-Control", "no-store");
             if (!provider) { res.status = 404; return; }
@@ -18,7 +18,7 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
             } catch (...) { res.status = 500; }
         };
     };
-    server.Get("/api/v1/squads", query(&StageProvider::slots));
+    server.Get("/api/v1/squads", query(&OperationProvider::slots));
     server.Get(R"(/api/v1/history(?:/([0-9]{1,7}))?)", [provider](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Cache-Control", "no-store");
         if (!provider) { res.status = 404; return; }
@@ -29,8 +29,8 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
             res.set_content(provider->history(offset, stage), "application/json; charset=utf-8");
         } catch (...) { res.status = 500; }
     });
-    server.Get("/api/v1/battle", query(&StageProvider::status));
-    auto write = [provider, &origin](std::string (StageProvider::*save)(const std::string&)) {
+    server.Get("/api/v1/battle", query(&OperationProvider::status));
+    auto write = [provider, &origin](std::string (OperationProvider::*save)(const std::string&)) {
         return [provider, save, origin](const httplib::Request& req, httplib::Response& res) {
             res.set_header("Cache-Control", "no-store");
             if (!provider) { res.status = 404; return; }
@@ -47,7 +47,7 @@ inline void bind_provider_routes(httplib::Server& server, StageProvider* provide
             } catch (...) { res.status = 400; }
         };
     };
-    server.Post("/api/v1/battle", write(&StageProvider::edit));
-    server.Post("/api/v1/squads", write(&StageProvider::saveSquad));
+    server.Post("/api/v1/battle", write(&OperationProvider::edit));
+    server.Post("/api/v1/squads", write(&OperationProvider::saveSquad));
 }
 } // namespace ark::web

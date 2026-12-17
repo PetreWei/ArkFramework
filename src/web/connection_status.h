@@ -1,7 +1,7 @@
 #pragma once
 
 #include "connection_state.h"
-#include "../companion_status.h"
+#include "../connection_session.h"
 #include <chrono>
 #include <mutex>
 
@@ -14,37 +14,37 @@ struct FailureObservation {
 // Read-only projection for the tray and HTTP status endpoint. The last
 // inspection is a fallback when the live session has no published phase.
 struct ConnectionSnapshot {
-    LauncherState observed;
-    launcher::Status session;
+    ConnectionState observed;
+    broker::Status session;
     bool managed;
     FailureObservation lastFailure;
 
-    LauncherState state() const {
-        using Phase = launcher::Phase;
+    ConnectionState state() const {
+        using Phase = broker::Phase;
         switch (session.phase) {
-        case Phase::Starting:        return LauncherState::Running;
-        case Phase::Waiting:         return LauncherState::Waiting;
-        case Phase::RestartRequired: return LauncherState::RestartRequired;
-        case Phase::Loading:         return LauncherState::Loading;
-        case Phase::Connected:       return LauncherState::Connected;
-        case Phase::Failed:          return LauncherState::SessionFailed;
+        case Phase::Starting:        return ConnectionState::Running;
+        case Phase::Waiting:         return ConnectionState::Waiting;
+        case Phase::RestartRequired: return ConnectionState::RestartRequired;
+        case Phase::Loading:         return ConnectionState::Loading;
+        case Phase::Connected:       return ConnectionState::Connected;
+        case Phase::Failed:          return ConnectionState::SessionFailed;
         default:                     return observed;
         }
     }
     DWORD currentError(DWORD hostError = 0) const {
-        if (session.phase == launcher::Phase::Failed) return session.error;
-        return session.phase == launcher::Phase::Offline ? hostError : ERROR_SUCCESS;
+        if (session.phase == broker::Phase::Failed) return session.error;
+        return session.phase == broker::Phase::Offline ? hostError : ERROR_SUCCESS;
     }
 
     bool managedWait() const {
-        return managed && companion::is_waiting(session.phase);
+        return managed && connection::is_waiting(session.phase);
     }
 };
 
-class StatusBroker {
+class ConnectionStatus {
     const std::filesystem::path root_;
     mutable std::mutex mutex_;
-    LauncherState observed_{LauncherState::Unavailable};
+    ConnectionState observed_{ConnectionState::Unavailable};
     mutable FailureObservation lastFailure_;
     mutable bool failureActive_{};
 
@@ -54,29 +54,29 @@ class StatusBroker {
     }
 
     ConnectionSnapshot readLocked() const {
-        const auto session = launcher::read(root_);
+        const auto session = broker::read(root_);
         if (session.failed) {
             if (!failureActive_ || lastFailure_.code != session.error) {
                 lastFailure_ = {session.error, nowMs()};
             }
-        } else if (session.phase == launcher::Phase::Connected) {
+        } else if (session.phase == broker::Phase::Connected) {
             lastFailure_ = {};
         }
         failureActive_ = session.failed;
-        return {observed_, session, companion::managed(root_), lastFailure_};
+        return {observed_, session, connection::managed(root_), lastFailure_};
     }
 public:
-    explicit StatusBroker(const std::filesystem::path& root) : root_(root) {}
+    explicit ConnectionStatus(const std::filesystem::path& root) : root_(root) {}
 
     // Capture observations even without a browser. Never retain the game PID.
     // `attempt` marks a new explicit launch attempt so a repeated failure code
     // refreshes its timestamp without polling on its own advancing history.
-    ConnectionSnapshot publish(LauncherState state, DWORD error = 0, bool attempt = false) {
+    ConnectionSnapshot publish(ConnectionState state, DWORD error = 0, bool attempt = false) {
         const std::lock_guard lock(mutex_);
-        if ((error || state == LauncherState::Failed) && (attempt || observed_ != state || lastFailure_.code != error))
+        if ((error || state == ConnectionState::Failed) && (attempt || observed_ != state || lastFailure_.code != error))
             lastFailure_ = {error, nowMs()};
         observed_ = state;
-        if (state == LauncherState::Connected) lastFailure_ = {};
+        if (state == ConnectionState::Connected) lastFailure_ = {};
         return readLocked();
     }
 

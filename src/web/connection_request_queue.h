@@ -1,6 +1,6 @@
 #pragma once
 
-#include "status_broker.h"
+#include "connection_status.h"
 #include <mutex>
 
 namespace ark::web {
@@ -9,23 +9,23 @@ namespace ark::web {
 // may only enqueue the fixed connect request; the host loop claims and
 // completes it. Closing the broker discards unclaimed requests and blocks new
 // ones during shutdown.
-class ConnectionBroker {
+class ConnectionRequestQueue {
     enum class State { Idle, Queued, Dispatching, Closed };
 
 public:
     static bool available(const ConnectionSnapshot& view) {
-        return !view.managed && view.session.phase == launcher::Phase::Offline &&
-            (view.observed == LauncherState::Ready || view.observed == LauncherState::GameOpen ||
-             view.observed == LauncherState::Failed);
+        return !view.managed && view.session.phase == broker::Phase::Offline &&
+            (view.observed == ConnectionState::Ready || view.observed == ConnectionState::GameOpen ||
+             view.observed == ConnectionState::Failed);
     }
 
 private:
-    const StatusBroker& status_;
+    const ConnectionStatus& status_;
     mutable std::mutex mutex_;
     State state_{State::Idle};
 
 public:
-    explicit ConnectionBroker(const StatusBroker& status) : status_(status) {}
+    explicit ConnectionRequestQueue(const ConnectionStatus& status) : status_(status) {}
 
     bool enqueue() {
         const std::lock_guard lock(mutex_);
@@ -46,8 +46,8 @@ public:
     }
 
     struct Completion {
-        ConnectionBroker& owner;
-        explicit Completion(ConnectionBroker& broker) : owner(broker) {}
+        ConnectionRequestQueue& owner;
+        explicit Completion(ConnectionRequestQueue& broker) : owner(broker) {}
         Completion(const Completion&) = delete;
         Completion& operator=(const Completion&) = delete;
         ~Completion() { owner.complete(); }
@@ -67,7 +67,7 @@ public:
         const std::lock_guard lock(mutex_);
         auto view = status_.snapshot();
         if (state_ == State::Queued || state_ == State::Dispatching)
-            view.observed = LauncherState::Running;
+            view.observed = ConnectionState::Running;
         return view;
     }
 

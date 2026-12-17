@@ -8,7 +8,7 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
-import type {LiveCard} from "./workspace"
+import type {LiveCard} from "./operationTypes"
 
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
 const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])

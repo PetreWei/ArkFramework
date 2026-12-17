@@ -1,6 +1,6 @@
 import {messages} from "./messages"
 import {preferences} from "./stores"
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 
 export const languages={"zh-CN":"简体中文","zh-TW":"繁體中文",en:"English",ja:"日本語",ko:"한국어"}
 export function t(zh:string,english:string) {

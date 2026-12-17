@@ -1,10 +1,10 @@
 #pragma once
-#include "companion_status.h"
+#include "connection_session.h"
 #include <optional>
 #include <mutex>
 #include <thread>
 
-namespace ark::companion {
+namespace ark::connection {
 // Only workbench owners keep this marker open. A confirmed replacement
 // acquires a reference before the outgoing host releases its own.
 class HostLifetime {
@@ -74,4 +74,4 @@ public:
 inline bool stopped(HANDLE stop) {
     return stop && WaitForSingleObject(stop, 0) != WAIT_TIMEOUT;
 }
-} // namespace ark::companion
+} // namespace ark::connection

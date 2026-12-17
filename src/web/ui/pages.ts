@@ -1,6 +1,6 @@
 import {ref,shallowRef} from "vue"
 import type {AnalysisView} from "./metrics"
-import type {StageView} from "./stages"
+import type {StageView} from "./stageCatalog"
 
 type Page = {kind:"stage"; view:StageView|null} | {kind:"analysis";view:AnalysisView}
 export const page=shallowRef<Page>()

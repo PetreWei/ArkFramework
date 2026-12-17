@@ -21,7 +21,7 @@ class WorkbenchControl final : public PluginControl {
         for (size_t i = 1; i < known_.size(); ++i) {
             auto state = known_[i] ? runtime::Inactive : runtime::Missing;
             for (const auto& view : snapshot) {
-                if (_stricmp(view.file.c_str(), app::plugin_names[i])) continue;
+                if (_stricmp(view.file.c_str(), app::registry[i].file)) continue;
                 known_[i] = true;
                 state = view.active ? runtime::Active :
                         view.state == PluginState::Failed ? runtime::Failed :
@@ -48,7 +48,7 @@ public:
             const auto action = cmd % 10;
             bool ok = false;
             if (channel_.fresh() && index > 0 && index < known_.size() && known_[index]) {
-                const auto* file = app::plugin_names[index];
+                const auto* file = app::registry[index].file;
                 if (action == runtime::Reload) ok = manager_.reload_now(file);
                 if (action == runtime::Unload) ok = manager_.unload_now(file);
                 if (action == runtime::Load) ok = manager_.load_now(file);

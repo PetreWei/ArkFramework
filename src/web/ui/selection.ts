@@ -3,7 +3,7 @@ import {trainingGrounds} from "./trainingGrounds"
 import {stageCache} from "./stageCache"
 import {api} from "./api"
 import {saveDraft} from "./draft"
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 
 const details = stageCache(async id => (await api("stages/" + encodeURIComponent(id))).text())
 

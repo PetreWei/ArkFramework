@@ -4,7 +4,7 @@ import {snapshotReader,visiblePoll} from "../src/web/ui/polling.ts"
 import {imageCache} from "../src/web/ui/imageCache.ts"
 import {stageCache} from "../src/web/ui/stageCache.ts"
 
-import {parseIndex, apiVersion, workspaceVersion} from "../src/web/ui/contract.ts"
+import {parseIndex, apiVersion, workspaceVersion} from "../src/web/ui/apiContract.ts"
 
 const info = {version:apiVersion, workspaceVersion, loaded:true, catalog:true, details:false, stages:1, operators:1}
 const entry = {id:"main", code:"0-1", category:"MAIN", name:"Test", rarity:0}

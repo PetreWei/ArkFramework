@@ -131,7 +131,7 @@ ARK_EXPORT const ArkPluginInfoV1* ark_plugin_query() {
         .size = sizeof(ArkPluginInfoV1),
         .abi_version = ARK_ABI_VERSION,
         .frame_version = ARK_FRAME_VERSION,
-        .name = "Damage Meter",
+        .name = "Analytics",
         .version = "1.1.0",
         .author = "ArkFramework",
         .flags = ARK_PLUGIN_DEFAULT,

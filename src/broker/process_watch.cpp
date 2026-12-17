@@ -1,5 +1,5 @@
 #include "process_watch.h"
-#include "../companion_stop.h"
+#include "../connection_lifetime.h"
 
 #include <tlhelp32.h>
 #include <wchar.h>
@@ -155,7 +155,7 @@ bool watch_for_new_process(Target& target, const std::filesystem::path& root,
     }
 
     while (options.unbounded || remaining_ms(options.deadline)) {
-        if (companion::stopped(options.stop)) return false;
+        if (connection::stopped(options.stop)) return false;
         switch (scan_for_new_process(baseline, target, options, test_host, report)) {
         case ScanResult::Selected:
             return true;

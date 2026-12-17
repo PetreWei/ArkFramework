@@ -1,4 +1,4 @@
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 import type {Operator} from "./roster"
 
 // API and provider versions evolve independently of the desktop release.

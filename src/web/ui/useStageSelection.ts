@@ -5,9 +5,9 @@ import {load} from "./selection"
 import {saveDraft} from "./draft"
 import {roster} from "./squads"
 import {localizedIntel} from "./localize"
-import {contractSite} from "./contractSites"
+import {contractSite} from "./contingencyContract"
 import {byOperation, neighbours} from "./rules"
-import type {Stage} from "./stages"
+import type {Stage} from "./stageCatalog"
 
 // Project the navigation tree without changing provider IDs or battle metadata.
 const oneOffs=new Set(["MULTI","LOCK","DESIGN","HALFIDLE","FOOTBALL","EXHIBITION","PHOTO"])

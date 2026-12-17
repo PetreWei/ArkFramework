@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {computed,ref,reactive,onMounted,onUnmounted,watch,nextTick} from "vue"
-import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stages"
+import {operationKey,fixedSquad,searchStages,type StageView,type Stage} from "./stageCatalog"
 import {difficultyKey,roles,t} from "./i18n"
-import {seasons} from "./contractSites"
+import {seasons} from "./contingencyContract"
 import BattleControls from "./BattleControls.vue"
 const {view,expanded,first}=defineProps<{first:boolean;view:StageView;expanded:boolean}>()
 const emit=defineEmits<{expand:[boolean]}>()

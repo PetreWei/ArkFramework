@@ -1,10 +1,10 @@
 # Workbench 8.9
 
-See the [status broker handover](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged broker responsibilities](broker-privileges.md) for the elevation boundary.
+See the [connection status guide](status-broker.md) for connection ownership, diagnostics and regression checks, and [privileged broker responsibilities](broker-privileges.md) for the elevation boundary.
 
 ## Build and runtime boundaries
 
-The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional companion exports `ark_workspace_open_v1` and returns a versioned function table. Workspace protocol 6 requires the host, Web client and provider to agree on slot semantics. The local packaging check runs the staged pair against a disposable empty database. A matching provider can decline to open when external data is missing. A mismatched provider triggers the incompatible workspace screen. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
+The core preset has no JavaScript toolchain dependency. The web and browser presets build assets through Ninja when their inputs change. The public host never compiles a private provider. The optional provider exports `ark_workspace_open_v1` and returns a versioned function table. Workspace protocol 6 requires the host, Web client and provider to agree on slot semantics. The local packaging check runs the staged pair against a disposable empty database. A matching provider can decline to open when external data is missing. A mismatched provider triggers the incompatible workspace screen. Inputs are borrowed for one call, the host copies replies through a sink, and the provider destroys its context before the host unloads the library.
 
 The SDK callback table is ABI 2. Metadata and frame structures keep their own versions. The render callback is a scheduling opportunity and cannot establish simulation time.
 
@@ -12,7 +12,7 @@ The SDK callback table is ABI 2. Metadata and frame structures keep their own ve
 
 The Web entry point refuses elevated or unverifiable process tokens. One `ArkFramework.exe` distribution runs one unprivileged workbench process, one Windows tray icon and one loopback Web client. Choose **Authorize connection** in the header or tray. The tooltip and System page show whether to start or restart the game. Approve the Windows prompt before starting or restarting the game manually. Use **Quit workbench** in System or the tray to exit. System is the main management surface for connection status, errors, diagnostics, cancellation, plugin controls and settings. The tray also opens the workbench and displays status and offline notifications.
 
-The tray submits a connection request directly to the same queue. Web requests from the header or System use the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own headless `--broker` mode. The UAC prompt is the explicit authorization. The elevated broker performs only the game-process watch and core load, runs without a console window or error dialog, and publishes its phase through shared memory. The host writes observed state and failure transitions to the runtime log. `ConnectionBroker` owns the single request slot, availability checks and shutdown; `StatusBroker` remains an observation-only projection with failure history and no launcher callback. The Web service, SQLite provider and configuration writes never elevate. See [broker-privileges.md](broker-privileges.md).
+The tray submits a connection request directly to the same queue. Web requests from the header or System use the exact authenticated, same-origin `connect` command. The host loop owns the fixed launcher callback; the browser cannot supply an executable, arguments or a path. The host asks Windows for elevation with the `runas` verb for its own headless `--broker` mode. The UAC prompt is the explicit authorization. The elevated broker performs only the game-process watch and core load, runs without a console window or error dialog, and publishes its phase through shared memory. The host writes observed state and failure transitions to the runtime log. `ConnectionRequestQueue` owns the single request slot, availability checks and shutdown; `ConnectionStatus` remains an observation-only projection with failure history and no launcher callback. The Web service, SQLite provider and configuration writes never elevate. See [broker-privileges.md](broker-privileges.md).
 
 ### Plugin boundary
 
@@ -28,7 +28,7 @@ Review ABI and frame changes together with the runtime and fixture migration. Th
 
 The host publishes a normalized `connection` object in the system response. The Web client uses its state and action flags for presentation. The host rechecks admission when a request arrives. Numeric launcher and phase fields remain available for diagnostics. Loopback routing policy lives in `http_server.h` and stream capacity and heartbeat handling live in `event_stream.h`.
 
-The client owns subscriptions in `runtimeWatch.ts`. Polls, streams and command replies share snapshot checks in `runtime.ts`. Streams can refresh the current instance and run only. A retry requires the original runtime, stage and run ID. An unconfirmed command locks further battle commands in that tab across reloads until the user acknowledges it with a connected runtime. A retry never resends a lost command automatically.
+The client owns subscriptions in `battleSubscription.ts`. Polls, streams and command replies share snapshot checks in `runtime.ts`. Streams can refresh the current instance and run only. A retry requires the original runtime, stage and run ID. An unconfirmed command locks further battle commands in that tab across reloads until the user acknowledges it with a connected runtime. A retry never resends a lost command automatically.
 
 ### Local trial clock and actions
 
@@ -54,12 +54,12 @@ The single-instance EXE serves a loopback HTTP API and embeds a Vue 3 and TypeSc
 |---|---|---|
 | Stage and roster | Catalog and squad stores | Shared draft with revision checks |
 | Page and map controls | Tab | Session storage and in-memory map state |
-| Saved squads | Companion repository | `workspace.db` transactions |
+| Saved squads | Squad repository | `workspace.db` transactions |
 | Settings | System | `workspace.ini` |
 | Live state | Native session | Refresh snapshots without replaying commands |
 | History | History repository | Original trial JSON and rebuildable SQLite index |
 
-System status uses the read-only status broker and shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action. System owns connection start, cancellation, error history and the shared log view.
+System status uses the read-only connection status projection and shared memory. The provider handles live queries. Only reads are cached. Before sending an operation the tab records an unconfirmed marker without storing its contents. A timeout or lost response requires checking the state before another action. System owns connection start, cancellation, error history and the shared log view.
 
 ## Startup and localization
 
@@ -97,3 +97,18 @@ Keep private providers, plugins, records and personal squads out of public relea
 ### Optional integration tests
 
 Configure a browser build with `-DARK_TEST_COMPANION=<absolute DLL path>` to stage the companion next to an isolated copy of the test host. The public host remains separate. With the local game tables present this enables `workspace_mock`. Add `-DARK_BROWSER_TEST_DATA=<indexed data directory>` and install Playwright with Chromium to run `ctest -L browser`. Set `ARK_CHROMIUM` for a non-default executable. Each scenario uses a disposable workspace. The tests cover retry, formation capacity, trial settings and map planning.
+
+## Module boundaries in 8.9
+
+The application uses stable plugin keys for presentation. The legacy file and slot mappings live in `src/app/plugin_policy.h`. Only the entries in this allowlist can receive management commands. Other DLLs with ordinary ASCII filenames appear as files in System. Discovery never loads those files or grants them control IDs. The retired workspace plugin stays hidden.
+
+| Key | Display name | Existing file | Status8 slot |
+| --- | --- | --- | --- |
+| `ark.operation` | Operation | `local_battle.dll` | 1 |
+| `ark.analytics` | Analytics | `damage_meter.dll` | 2 |
+
+The workbench loads an optional Operation provider from `ArkWorkspace.dll`. The provider table in `include/ark/provider_api.h` defines the lifetime and callback shape. The operation contract in `include/ark/workspace.h` binds the query IDs and protocol version. The export remains `ark_workspace_open_v1`. Existing data directories, storage keys, wire fields and service names remain valid.
+
+Analytics builds with the framework or from its own CMake entry point. With the MSVC environment active, run `cmake -S plugins/damage_meter -B build/analytics -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build build/analytics`. This build uses the public checkout's headers and shared plugin sources. It requires no Operation sources.
+
+The analytics consumer owns export statistics. Operation reads the event stream with a separate cursor for a local battle. Sharing a mutable accumulator would couple their reset and unload lifetimes. The two readers use the same statistics implementation.

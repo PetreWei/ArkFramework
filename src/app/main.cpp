@@ -1,5 +1,5 @@
 #include "../native_ui.h"
-#include "../launcher_status.h"
+#include "../broker_status.h"
 #include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -88,10 +88,10 @@ bool open_browser(const std::string& url) {
 constexpr wchar_t brokerArgs[] = L"--broker";
 
 // Launch only the fixed broker mode. No path or arguments come from the browser.
-ark::web::Launcher native_launcher(const fs::path& root) {
-    using State = ark::web::LauncherState;
+ark::web::ConnectionController connectionController(const fs::path& root) {
+    using State = ark::web::ConnectionState;
     return [root, startup = std::make_shared<StartupReport>()](
-               ark::web::CompanionAction action) mutable -> ark::web::Observation {
+               ark::web::ConnectionAction action) mutable -> ark::web::Observation {
         try {
             ark::runtime::Channel channel(root, false);
             if (channel.fresh()) {
@@ -101,8 +101,8 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             ScopedHandle existing(OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ArkFramework.Interactive"));
             const bool active = existing.valid() || GetLastError() == ERROR_ACCESS_DENIED;
             if (active || startup->pending()) {
-                using ark::launcher::Phase;
-                const auto phase = ark::launcher::read(root).phase;
+                using ark::broker::Phase;
+                const auto phase = ark::broker::read(root).phase;
                 if (phase != Phase::Offline && phase != Phase::Starting) {
                     startup->clear();
                 } else if (const auto error = startup->poll(GetTickCount64())) {
@@ -118,7 +118,7 @@ ark::web::Launcher native_launcher(const fs::path& root) {
             }
             if (!ark::runtime::inspect_files(root).missing.empty()) return State::Missing;
             const auto session = current_session();
-            if (action == ark::web::CompanionAction::Inspect) {
+            if (action == ark::web::ConnectionAction::Inspect) {
                 return {session.gamePid ? State::GameOpen : State::Ready, session.gamePid};
             }
             if (running_framework_pid()) {
@@ -165,7 +165,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
         if (workbench) {
             const auto root = runtime_directory();
             auto result = ark::web::serve_single(root, open_browser,
-                L"Local\\ArkFramework.Web.Activate", native_launcher(root), [] {
+                L"Local\\ArkFramework.Web.Activate", connectionController(root), [] {
                     return MessageBoxW(nullptr,
                         ark::ui::switchPrompt(),
                         ark::ui::switchTitle(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
