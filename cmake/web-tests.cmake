@@ -1,3 +1,4 @@
+add_test(NAME developer_cli COMMAND "${ARK_NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.test.cjs")
 add_test(NAME web_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_rules.cjs")
 add_test(NAME web_transport COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/web_transport.mjs")

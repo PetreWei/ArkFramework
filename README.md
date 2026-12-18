@@ -40,6 +40,28 @@ The optional `ArkWorkspace.dll` sits beside the executable. The runtime director
 
 See [runtime architecture](docs/architecture.md) for process boundaries and protocols, or the [plugin SDK](docs/plugin-sdk.md) to build a plugin.
 
+### Developer CLI
+
+From the repository root, run `node ark` for help. The CLI uses Node built-ins and discovers the x64 MSVC environment through Visual Studio Installer. A regular Windows terminal works. The original CMake presets remain available directly.
+
+```powershell
+node ark doctor
+node ark build daily
+node ark test web
+node ark test
+node ark deploy --dry-run
+node ark deploy
+node ark check
+node ark restart
+node ark verify --stage 0-1
+```
+
+- `doctor` locates Node, MSVC, CMake, CTest and Ninja.
+- `build` configures and builds the selected preset. `test` also runs its tests. Both default to `browser`. The `integration` preset builds the sibling ArkOperation checkout first.
+- `deploy` requires an existing local installation. It runs the browser preset and tests, verifies a staged executable by SHA-256 and runs its runtime file check. The dry run stops before replacement. Only the checkout's `ArkFramework.exe` is updated. A locked previous image may require removal after exit.
+- `check` verifies installed runtime files. `restart` requests a workbench restart separately.
+- `verify` checks the latest local battle record. Use `--watch 120` to wait for a new result or `--csv FILE` to specify an export.
+
 ### Choose a preset
 
 | Preset | Purpose | Output |
