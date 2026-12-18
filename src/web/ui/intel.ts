@@ -132,9 +132,19 @@ export type TacticalData={
   stats:Record<string,number>;notes:Record<string,string>
 }
 export interface EnemyDetails {
+  applyWay?:string
+  motion?:string
+  damage?:string[]
+  notCountInTotal?:boolean
   values:Record<string,number>
   immune:string[]
-  changes:Record<string,[number|boolean,number|boolean]>
+  changes:Record<string,[number|boolean|string,number|boolean|string]>
+}
+// Database radius is in tiles. Only draw explicit ranged attacks.
+export function enemyRadius(profile?:EnemyDetails){
+  if(!profile||!["RANGED","ALL"].includes(profile.applyWay??""))return 0
+  const r=profile.values.rangeRadius
+  return Number.isFinite(r)&&r>0?r*50:0
 }
 export type RangeTable={units:Record<string,{position:string;phases:string[];skills?:(string|null)[][]}>;ranges:Record<string,Point[]>}
 

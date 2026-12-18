@@ -12,6 +12,11 @@ const vEnemy:ObjectDirective<HTMLImageElement,string>={
 const handbook=useInspection<Handbook>(()=>data.enemies[ui.filter]?.id)
 const extra=computed(()=>details?.[data.enemies[ui.filter]?.id])
 const labels=computed<Record<string,string>>(()=>({
+  applyWay:t("攻击方式","Attack type"),
+  motion:t("移动方式","Movement"),
+  notCountInTotal:t("不计入总数","Excluded from total"),
+  isolateImmune:t("隔离","Isolation"),
+  viewRadius:t("视野半径","View radius"),
   massLevel:t("重量","Weight"),
   baseAttackTime:t("基础攻击间隔","Base interval"),
   attackSpeed:t("攻击速度","ASPD"),
@@ -32,7 +37,16 @@ const labels=computed<Record<string,string>>(()=>({
   maxHp:t("生命","HP"),atk:t("攻击","ATK"),def:t("防御","DEF"),
   magicResistance:t("法抗","RES"),moveSpeed:t("移速","Speed")
 }))
-const stats=["massLevel","baseAttackTime","attackSpeed","rangeRadius","blockVolume","lifePointReduce"]
+const traits=computed<Record<string,string>>(()=>({
+  WALK:t("地面","Ground"),FLY:t("飞行","Flying"),
+  MELEE:t("近战","Melee"),RANGED:t("远程","Ranged"),ALL:t("近远程","Melee and ranged"),NONE:t("无普攻","No basic attack"),
+  PHYSIC:t("物理","Physical"),MAGIC:t("法术","Arts"),HEAL:t("治疗","Healing"),NO_DAMAGE:t("无伤害","No damage")
+}))
+function formatValue(value:number|boolean|string){
+  if(typeof value==="boolean")return value?"✓":"—"
+  return traits.value[value]??value
+}
+const stats=["massLevel","baseAttackTime","attackSpeed","rangeRadius","viewRadius","blockVolume","lifePointReduce"]
 function choose(index:number) {
   ui.filter=ui.filter===index?-1:index
   ui.group="*"
@@ -47,6 +61,12 @@ function choose(index:number) {
         · Lv.{{ data.enemies[ui.filter].level }} · {{ t("法抗","RES") }} {{ data.enemies[ui.filter].resist }}
         · {{ t("移速","Speed") }} {{ data.enemies[ui.filter].speed }}
         <template v-if="extra">
+          <div class="enemyTraits">
+            <span v-if="extra.motion">{{ traits[extra.motion] }}</span>
+            <span v-if="extra.applyWay">{{ traits[extra.applyWay] }}</span>
+            <span v-if="extra.damage?.length" :title="t('图鉴伤害类型','Handbook damage types')">{{ extra.damage.map(formatValue).join(" / ") }}</span>
+            <span v-if="extra.notCountInTotal">{{ labels.notCountInTotal }}</span>
+          </div>
           <div class="enemyStats">
             <template v-for="key in stats" :key="key">
               <span v-if="extra.values[key]!=null&&extra.values[key]>=0">{{ labels[key] }} <b>{{ extra.values[key] }}{{ key==='baseAttackTime'?'s':'' }}</b></span>
@@ -54,7 +74,7 @@ function choose(index:number) {
           </div>
           <div v-if="extra.immune.length">{{ t("免疫","Immunities") }} · {{ extra.immune.map(k=>labels[k]||k).join(" / ") }}</div>
           <div v-if="Object.keys(extra.changes).length" class="enemyChanges">{{ t("关卡修正","Stage changes") }} ·
-            <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ from }} → {{ to }} </span>
+            <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ formatValue(from) }} → {{ formatValue(to) }} </span>
           </div>
         </template>
         <template v-if="handbook?.parts.length">
@@ -86,6 +106,8 @@ function choose(index:number) {
 <style>
 .phaseHeading{font-weight:700;color:var(--mint);margin-top:10px}
 .abilityLine{line-height:1.5;font-size:14px;margin-top:4px;white-space:pre-line}
+.enemyTraits{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.enemyTraits span{font-size:12px;padding:2px 7px;border:1px solid #496172;border-radius:4px;color:#c6deeb}
 .enemyStats{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--soft);margin-block:6px}
 .enemyStats b{color:white}
 .enemyChanges{color:#ffd071}

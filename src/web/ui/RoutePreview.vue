@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,watch} from "vue"
 import {routeSegments,positionAt,type trajectory,type Point} from "./intel"
-const props=defineProps<{lines:Point[][];speed:number;track:ReturnType<typeof trajectory>}>()
+const props=defineProps<{radius?:number;lines:Point[][];speed:number;track:ReturnType<typeof trajectory>}>()
 const path=computed(()=>routeSegments(props.lines))
 const elapsed=ref(0)
 const point=computed(()=>{
@@ -26,6 +26,7 @@ onUnmounted(()=>cancelAnimationFrame(frame))
   <g pointer-events="none">
     <path v-for="(s,i) in path.segments" :key="i" d="M-4 -5L2 0L-4 5" stroke="#ffda81" fill="none" stroke-width="2.5"
       :transform="'translate('+(s.a+s.dx/2)+' '+(s.b+s.dy/2)+') rotate('+Math.atan2(s.dy,s.dx)*180/Math.PI+')'"/>
+    <circle v-if="radius && point && (speed||elapsed)" class="enemyRadius" :cx="point[0]" :cy="point[1]" :r="radius"/>
     <foreignObject v-if="point && (speed||elapsed)" class="routeCursor" :x="point[0]-14" :y="point[1]-14" width="28" height="28"><slot/></foreignObject>
   </g>
 </template>

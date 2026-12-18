@@ -40,7 +40,8 @@ def enemy_details(ref, database):
               if r["level"] <= ref.get("level", 0)] if ref.get("useDb", True) else []
     base, changes = {}, {}
     fields = ("massLevel", "baseAttackTime", "attackSpeed", "blockVolume", "maxHp", "atk",
-              "def", "magicResistance", "moveSpeed", "lifePointReduce", "rangeRadius")
+              "def", "magicResistance", "moveSpeed", "lifePointReduce", "rangeRadius", "viewRadius",
+              "applyWay", "motion", "notCountInTotal")
     for layer in [*layers, ref.get("overwrittenData") or {}]:
         for key, item in {**layer, **(layer.get("attributes") or {})}.items():
             if key not in fields and not key.endswith("Immune"):
@@ -50,7 +51,8 @@ def enemy_details(ref, database):
                 if layer is ref.get("overwrittenData") and key in base and base[key] != value:
                     changes[key] = [base[key], value]
                 base[key] = value
-    return dict(values={k:v for k,v in base.items() if k in fields},
+    profile = {key:base.pop(key) for key in ("applyWay", "motion", "notCountInTotal") if key in base}
+    return dict(**profile, values={k:v for k,v in base.items() if k in fields},
                 immune=[k for k,v in base.items() if k.endswith("Immune") and v], changes=changes)
 
 
@@ -149,6 +151,7 @@ def generate(data, locales, previews, out):
              for k,v in chars.items() if k.startswith("char_")}
     write(out / "metadata.json", dict(units=units, ranges={
         k:[[p["col"],p["row"]] for p in v["grids"]] for k,v in ranges.items()}))
+    handbook = read(data / "excel/enemy_handbook_table.json")["enemyData"]
     notes = {}
     for lang, region in [("zh-CN","cn"),("zh-TW","tw"),("en","en"),("ja","jp"),("ko","kr")]:
         excel = data / "excel" if region == "cn" else locales / region / "gamedata/excel"
@@ -179,6 +182,10 @@ def generate(data, locales, previews, out):
         if not level.get("mapData"):
             continue
         doc = extract(level, key.endswith("#f#"), database)
+        for enemy_id, profile in doc["enemies"].items():
+            damage = handbook.get(enemy_id, {}).get("damageType")
+            if damage:
+                profile["damage"] = damage
         doc.update(id=key, notes=notes.get(key, {}))
         write(out / ("stage-" + key + ".json"), doc)
         count += 1

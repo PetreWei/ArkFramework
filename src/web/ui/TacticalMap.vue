@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -26,6 +26,7 @@ const trace=computed(()=>{
   return traceRoute(info.walk,r,data.cells)
 })
 const path=computed(()=>trace.value?.nodes??checkpoints(data,ui.selected))
+const selectedRadius=computed(()=>enemyRadius(info?.enemies?.[data.enemies[spawn.value?.enemy]?.id]))
 const previewTrack=computed(()=>trace.value&&spawn.value
   ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0,spawnOffset(spawn.value,ui.ordinal)):[])
 function inspect(index:number,ordinal=0){
@@ -444,7 +445,7 @@ defineExpose({pause,inspectTile(label:string){
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
               <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':wait.kind==='WAIT_FOR_PLAY_TIME'?'T':'F' }}{{ wait.time }}s</text>
             </g>
-            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :track="previewTrack" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
+            <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :radius="selectedRadius" :track="previewTrack" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
           </g>
           <g v-if="planning" pointer-events="none">
             <g v-for="a in areas" :key="a.x+','+a.y" class="areaTile">
@@ -467,6 +468,7 @@ defineExpose({pause,inspectTile(label:string){
         <g :transform="transform" v-if="ui.clock>=0" pointer-events="none">
             <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :pointer-events="planning?'none':'all'" @pointerdown.stop @click.stop="inspect(item.index,item.k)" :data-route="item.route"
               :transform="'translate('+item.point.join(' ')+')'">
+              <circle v-if="selectedRadius&&item.index===ui.selected&&item.k===ui.ordinal" class="enemyRadius" :r="selectedRadius"/>
               <foreignObject x="-14" y="-14" width="28" height="28">
                 <EnemyIcon :class="{selected:item.index===ui.selected}" :enemy="data.enemies[item.enemy]" :index="item.enemy"/>
               </foreignObject>
@@ -560,6 +562,7 @@ defineExpose({pause,inspectTile(label:string){
 .playback button:last-child{margin-left:auto}
 .playback button{padding:3px 7px;font-size:12px}
 .playback small{color:#ffcb88}
+:deep(.enemyRadius){fill:#ff765214;stroke:#ff896b;stroke-width:1.5;stroke-dasharray:5 3;pointer-events:none}
 .movingEnemy,.enemyKey .enemyIcon,.spawnReadout .enemyIcon{cursor:pointer}
 .enemyKey{overflow:auto;white-space:nowrap}
 .canvas{container-type:inline-size;flex:1;min-height:0;position:relative;background:var(--bg)}

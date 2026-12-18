@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -134,3 +134,9 @@ assert.equal(clockLabel(timingFor(schedule,base),0.2),"≈3.3s")
 assert.equal(clockLabel(timingFor(schedule,{...base,fragment:3}),3),"≈32s + Δ")
 assert.equal(clockLabel(timingFor(schedule,branchEvent),2),"+2s")
 assert.equal(clockLabel(timingFor(undefined,base),0),"+0s")
+
+assert.equal(enemyRadius({applyWay:"RANGED",values:{rangeRadius:1.75}}),87.5)
+assert.equal(enemyRadius({applyWay:"ALL",values:{rangeRadius:2}}),100)
+assert.equal(enemyRadius({applyWay:"MELEE",values:{rangeRadius:2}}),0)
+assert.equal(enemyRadius({applyWay:"RANGED",values:{rangeRadius:-1}}),0)
+assert.equal(enemyRadius(),0)
