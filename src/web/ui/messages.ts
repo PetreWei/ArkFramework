@@ -1,5 +1,6 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "巡逻":["巡邏","巡回","순찰"],
   "待部署":["待部署","配置待ち","배치 대기"],
   "可部署":["可部署","配置可能","배치 가능"],
   "费用不足":["費用不足","コスト不足","배치 코스트 부족"],

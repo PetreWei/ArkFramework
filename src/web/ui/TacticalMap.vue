@@ -23,10 +23,10 @@ const spawn=computed(()=>data.events[ui.selected])
 const trace=computed(()=>{
   const r=info?.routes[spawn.value?.route]
   if(!info||!r||!path.value.length||info.walk.length!==data.cells.length)return
-  return traceRoute(info.walk,r)
+  return traceRoute(info.walk,r,data.cells)
 })
 const previewTrack=computed(()=>trace.value&&spawn.value
-  ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0):[])
+  ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0,spawnOffset(spawn.value,ui.ordinal)):[])
 function inspect(index:number,ordinal=0){
   const event=data.events[index]
   if(!event)return
@@ -384,7 +384,7 @@ defineExpose({pause,inspectTile(label:string){
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
             <g v-for="(wait,i) in trace?.waits.filter(w=>!w.hidden)" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
-              <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':'F' }}{{ wait.time }}s</text>
+              <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':wait.kind==='WAIT_FOR_PLAY_TIME'?'T':'F' }}{{ wait.time }}s</text>
             </g>
             <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :track="previewTrack" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
           </g>
@@ -475,7 +475,7 @@ defineExpose({pause,inspectTile(label:string){
       <template v-else>
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
       </template>
-      <span id="coord">{{ planning?layer?t("基础范围","Base range"):skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
+      <span id="coord">{{ planning?layer?t("基础范围","Base range"):skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.patrol?"↻ "+t("巡逻","Patrol"):trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
     </div>
   </div>
 </template>

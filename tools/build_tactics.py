@@ -14,6 +14,11 @@ def point(pos):
     return [pos["col"], pos["row"]]
 
 
+CHECKPOINTS = ("MOVE", "WAIT_FOR_SECONDS", "WAIT_FOR_PLAY_TIME", "WAIT_CURRENT_FRAGMENT_TIME",
+               "WAIT_CURRENT_WAVE_TIME", "DISAPPEAR", "APPEAR_AT_POS", "ALERT", "PATROL_MOVE",
+               "WAIT_BOSSRUSH_WAVE")
+
+
 def route_data(route):
     if not route:
         return None
@@ -22,8 +27,11 @@ def route_data(route):
         if not step:
             continue
         kind = step["type"]
-        steps.append([kind, point(step["position"]) if kind in ("MOVE", "APPEAR_AT_POS") else step.get("time", 0)])
-    return dict(mode=route["motionMode"], start=point(route["startPosition"]),
+        if isinstance(kind, int) and 0 <= kind < len(CHECKPOINTS):
+            kind = CHECKPOINTS[kind]
+        spatial = kind in ("MOVE", "APPEAR_AT_POS", "PATROL_MOVE")
+        steps.append([kind, point(step["position"]) if spatial and step.get("position") else step.get("time", 0)])
+    return dict(mode={0: "WALK", 1: "FLY"}.get(route["motionMode"], route["motionMode"]), start=point(route["startPosition"]),
                 end=point(route["endPosition"]), steps=steps, diagonal=route.get("allowDiagonalMove", False))
 
 
@@ -60,9 +68,9 @@ def extract(level, hard, database):
                 x, y = point(unit["position"])
                 devices[f"{x},{y}"] = (unit.get("inst") or {}).get("characterKey")
                 blocked.append([x, y])
-    walk = ["".join("1" if grid["tiles"][i].get("passableMask") == "ALL" else "0" for i in row)
+    walk = ["".join("1" if grid["tiles"][i].get("passableMask") in ("ALL", "WALK_ONLY", 1, 3) else "0" for i in row)
             for row in grid["map"]]
-    heights = ["".join("1" if grid["tiles"][i]["heightType"] == "HIGHLAND" else "0" for i in row)
+    heights = ["".join("1" if grid["tiles"][i]["heightType"] in ("HIGHLAND", 1) else "0" for i in row)
                for row in grid["map"]]
     enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
     return dict(heights=heights, devices=devices, enemies=enemies, stats=stats,

@@ -105,7 +105,7 @@ export function attackArea(points:Point[],x:number,y:number,turn:number):Point[]
 }
 
 // Static terrain only. Prefer straight steps on ties and never cut blocked corners.
-function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
+function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean,cells:Cell[][]):Point[]{
   const open=(x:number,y:number)=>rows[rows.length-1-y]?.[x]==="1"
   type Node={point:Point;cost:number;parent?:Node}
   const queue:Node[]=[{point:start,cost:0}]
@@ -125,7 +125,9 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
     }
     for(const [dx,dy] of steps){
       const point:Point=[x+dx,y+dy],key=point.join()
-      const cost=node.cost+(dx&&dy?Math.SQRT2:1)
+      // Pits are a last resort, not ordinary roads or impassable walls.
+      const pit=cells[rows.length-1-point[1]]?.[point[0]]?.key==="tile_hole"
+      const cost=node.cost+(pit?1_000_000:dx&&dy?Math.SQRT2:1)
       if(cost>=(best.get(key)??Infinity)||!open(...point)||(dx&&dy&&(!open(x+dx,y)||!open(x,y+dy))))continue
       best.set(key,cost)
       queue.push({point,cost,parent:node})
@@ -134,30 +136,41 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean):Point[]{
   return []
 }
 
-export function traceRoute(rows:string[],r:RouteInfo){
+export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[]){
   const pixel=([x,y]:Point):Point=>[x*50+24,(rows.length-1-y)*50+24]
   const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number;hidden:boolean}[]=[]
   let last:Point|undefined=r.start, incomplete=false
   nodes.push(pixel(last))
   function move(to:Point){
     if(last){
-      const p=r.mode==="WALK"?walkPath(rows,last,to,r.diagonal):[last,to]
+      const p=r.mode==="WALK"?walkPath(rows,last,to,r.diagonal,cells):[last,to]
       if(p.length)lines.push(p.map(pixel))
       else incomplete=true
     }
     last=to
     nodes.push(pixel(to))
   }
+  let patrolStart:Point|undefined
   for(const [kind,value] of r.steps){
-    if(kind==="DISAPPEAR")last=undefined
+    if(kind==="DISAPPEAR"){
+      if(typeof value==="number"&&value>0)
+        waits.push({point:nodes[nodes.length-1],hidden:true,kind:"WAIT_FOR_SECONDS",time:value,before:lines.length})
+      last=undefined
+    }
+    else if(kind==="ALERT")continue
+    else if(kind==="PATROL_MOVE"&&Array.isArray(value)){
+      patrolStart??=value
+      move(value)
+    }
     else if(kind==="APPEAR_AT_POS"&&Array.isArray(value)){last=undefined;move(value)}
     else if(kind==="MOVE"&&Array.isArray(value))move(value)
     else if(typeof kind==="string"&&kind.startsWith("WAIT")&&typeof value==="number"&&value>=0)
       waits.push({point:last?pixel(last):nodes[nodes.length-1],hidden:!last,kind,time:value,before:lines.length})
     else incomplete=true
   }
-  if(last)move(r.end)
-  return {lines,nodes,waits,incomplete}
+  // Show one circuit. A finite playback cannot predict when a patrol dies.
+  if(last)move(patrolStart??r.end)
+  return {lines,nodes,waits,incomplete,patrol:!!patrolStart}
 }
 
 // Each segment is independent so a teleport never becomes a visible crossing.
@@ -182,15 +195,15 @@ export function routePosition(path:ReturnType<typeof routeSegments>,distance:num
 }
 
 type Motion={from:Point;to:Point;start:number;end:number}
-export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,start:number){
-  if(trace.incomplete||!Number.isFinite(speed)||speed<=0)return []
+export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,start:number,fragmentOffset=0){
+  if(trace.patrol||trace.incomplete||!Number.isFinite(speed)||speed<=0)return []
   const result:Motion[]=[]
   let time=start
   for(let i=0;i<=trace.lines.length;i++){
     for(const wait of trace.waits){
       if(wait.before!==i)continue
       if(wait.kind!=="WAIT_FOR_SECONDS"&&wait.kind!=="WAIT_CURRENT_FRAGMENT_TIME")return []
-      const end=wait.kind==="WAIT_FOR_SECONDS"?time+wait.time:Math.max(time,wait.time)
+      const end=wait.kind==="WAIT_FOR_SECONDS"?time+wait.time:Math.max(time,wait.time-fragmentOffset)
       if(!wait.hidden&&end>time)result.push({from:wait.point,to:wait.point,start:time,end})
       time=end
     }
@@ -221,7 +234,7 @@ export function playback(data:Intel,info:TacticalData,indexes:number[]){
     const e=data.events[index]
     const route=info.routes[e.route]
     if(e.branch||e.conditional||!route){skipped+=e.count;continue}
-    if(!paths.has(e.route))paths.set(e.route,traceRoute(info.walk,route))
+    if(!paths.has(e.route))paths.set(e.route,traceRoute(info.walk,route,data.cells))
     const trace=paths.get(e.route)!
     for(let k=0;k<e.count;k++){
       const time=spawnOffset(e,k)
