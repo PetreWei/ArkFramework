@@ -31,6 +31,8 @@ async page=>{
   await el(".stageStats").waitFor()
   check((await el(".stageStats b").allTextContents()).join()==="10,99,10,8,1s","1-7 stats")
   await el("#tab-enemies").click()
+  await el('#enemies button.line[title^="enemy_1007_slime_2"]').click()
+  check(/Speed\s+0\.5(?![\d.])/.test(await el(".enemyInfo").innerText()),"1-7 level-adjusted movement speed")
   await el('#enemies button.line[title^="enemy_1028_mocock"]').click()
   check((await el(".enemyTraits").innerText()).includes("Ranged"),"Ranged attack type")
   check((await el(".enemyTraits").innerText()).includes("Physical"),"Handbook damage type")
