@@ -176,7 +176,7 @@ async page=>{
   await el(".step input").press("Tab")
   check(!(await el(".step").innerText()).includes("—"),"DP estimate")
   const charge=await el(".step .charge").innerText()
-  check(charge.includes("37/40")&&charge.includes("Bagpipe +12")&&charge.includes("23s"),"Charge: "+charge)
+  check(charge.includes("37/40")&&charge.includes("Bagpipe +12")&&charge.includes("23s")&&charge.includes("20s"),"Charge: "+charge)
   await el("#planName").fill("North lane")
   await el("#savePlan").click()
   await el(".savedPlan").waitFor()
@@ -241,5 +241,32 @@ async page=>{
   await el('#enemies button.line[title^="enemy_1007_slime"]').click()
   await countHits.check()
   check(await hitValues()==="1,1,1","0-1 hits: "+await comparison.innerText())
+  const scenario=el(".scenario")
+  await scenario.locator("summary").click()
+  await scenario.getByLabel("Guard charges").fill("1")
+  check(await hitValues()==="2,2,2","Guard charges")
+  await scenario.getByLabel("Barrier HP").fill("769")
+  check(await hitValues()==="3,3,3","Barrier HP")
+  await scenario.getByLabel("Phys/Arts reduction").fill("50")
+  check(await hitValues()==="5,5,3","Physical and Arts reduction")
+  await scenario.getByRole("button",{name:"Reset"}).click()
+  check(await hitValues()==="1,1,1","Reset scenario")
+  await el("#plan").click()
+  await el('[data-label="D2"]').click()
+  await el(".placed").first().waitFor({timeout:3000})
+  await el("#fragment").click()
+  await el("#seekFragment").evaluate(async input=>{
+    for(let i=0;i<=Number(input.max);i+=0.5){
+      input.value=String(i)
+      input.dispatchEvent(new Event("input",{bubbles:true}))
+      await new Promise(r=>requestAnimationFrame(r))
+      if(document.querySelector(".projectedTarget"))return
+    }
+    throw Error("No 0-1 target in range")
+  })
+  await el(".enemyKey select").selectOption("hidden")
+  check(!await el(".projectedTarget").count(),"Hidden target selected")
+  await page.getByRole("checkbox",{name:"Reveal",exact:true}).check()
+  check(await el(".projectedTarget").count()===1,"Reveal did not restore candidate")
   return "0-1 hit estimates, 1-7 placement, timeline filters, stage switching and TR-1 inspection passed"
 }

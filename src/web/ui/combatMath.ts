@@ -1,8 +1,24 @@
 // Static estimates follow PRTS "Game data basics" (page 1319).
-// Rates are deltas, final factors are multipliers. Resolve stacking groups first.
-export function attribute(base:number,{flat=0,rate=0,finalFlat=0,factors=[]}:{
-  flat?:number;rate?:number;finalFlat?:number;factors?:number[]
-}={}){
+export const framesPerSecond=30
+export function roundEven(value:number){
+  const low=Math.floor(value)
+  return value-low===0.5 ? low+Math.abs(low%2) : Math.round(value)
+}
+
+// Stack independent modifiers after resolving mutually exclusive sources.
+export type Modifier={flat?:number;rate?:number;finalFlat?:number;factors?:number[]}
+export function stackedAttribute(base:number,mods:Modifier[]){
+  let flat=0,rate=0,finalFlat=0
+  const factors:number[]=[]
+  for(const m of mods){
+    flat+=m.flat??0
+    rate+=m.rate??0
+    finalFlat+=m.finalFlat??0
+    if(m.factors)factors.push(...m.factors)
+  }
+  return attribute(base,{flat,rate,finalFlat,factors})
+}
+export function attribute(base:number,{flat=0,rate=0,finalFlat=0,factors=[]}:Modifier={}){
   return factors.reduce((value,factor)=>value*(factor<0?1+factor:factor),
     (base+flat)*Math.max(0,1+rate)+finalFlat)
 }
@@ -23,6 +39,10 @@ export function hitComparison(attack:number,defense:number,resistance:number,opt
 }={}){
   const power=attack*(options.scale??1)+(options.bonus??0)
   if(![power,defense,resistance].every(Number.isFinite)||power<0)return
+  for(const pen of [options.armorPen,options.artsPen]){
+    const {flat=0,fraction=0}=pen??{}
+    if(!Number.isFinite(flat)||flat<0||!(fraction>=0&&fraction<=1))return
+  }
   const floor=power*0.05
   return {
     physical:Math.max(floor,power-effective(defense,options.armorPen)),
@@ -37,4 +57,25 @@ export function hitsToDefeat(hp:number,damage:number){
   const ratio=hp/damage
   const count=Math.max(1,Math.ceil(ratio-Number.EPSILON*ratio))
   return Number.isSafeInteger(count)?count:undefined
+}
+
+export function healing(attack:number,scale=1,missing=Infinity){
+  if(!Number.isFinite(attack*scale)||attack<0||scale<0||!(missing>=0))return
+  const total=attack*scale
+  return {total,effective:Math.min(total,missing),excess:Math.max(0,total-missing)}
+}
+
+// A constant stream of identical hits against a single non-regenerating barrier.
+// The 5% floor is already applied before independent damage multipliers.
+export function impact(damage:number,hp:number,{multipliers=[],barrier=0,guards=0}:{
+  multipliers?:number[];barrier?:number;guards?:number
+}={}){
+  if(![damage,hp,barrier,...multipliers].every(n=>Number.isFinite(n)&&n>=0)||
+     !Number.isSafeInteger(guards)||guards<0||hp<=0)return
+  const perHit=multipliers.reduce((n,m)=>n*m,damage)
+  if(!Number.isFinite(perHit))return
+  const absorbed=guards?0:Math.min(barrier,perHit)
+  const loss=guards?0:Math.min(hp,perHit-absorbed)
+  const count=hitsToDefeat(hp+barrier,perHit)
+  return {perHit,absorbed,loss,count:count&&Number.isSafeInteger(count+guards)?count+guards:undefined}
 }

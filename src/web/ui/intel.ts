@@ -1,3 +1,5 @@
+import {framesPerSecond} from "./combatMath.ts"
+
 export interface Cell {key:string; terrain:string}
 export type Point = [number,number]
 export interface Enemy {
@@ -151,9 +153,10 @@ export function enemyRadius(profile?:EnemyDetails){
   return Number.isFinite(r)&&r>0?r*50:0
 }
 type Bonus=[elite:number,level:number,potential:number,squad:number,self:number]
-type Charge=[initial:number|null,cost:number,recovery:string|number,rate:number]
+type Charge=[initial:number|null,cost:number,recovery:string|number,rate:number,duration?:number|null,activation?:string,charges?:number]
 export interface TimingData {
   source:string
+  tokens?:Record<string,[string[],(string|null)[]]>
   base:Bonus[]
   upgrades:Record<string,Bonus[][]>
   skills:Record<string,(Charge|null)[][]>
@@ -171,14 +174,17 @@ export function vanguardBonus(data:TimingData,source?:BuildGate){
 
 export function firstCharge(skill:Charge|null|undefined,at:number|undefined,bonus:number,override?:number){
   if(!skill)return
-  const [initial,cost,recovery,rate]=skill
+  const [initial,cost,recovery,rate,duration,activation,charges]=skill
   if(override==null&&(initial==null||!Number.isFinite(initial)||!Number.isFinite(bonus)))return
   const start=override??(initial!+bonus)
   if(!Number.isFinite(start)||!Number.isFinite(cost)||cost<=0||start<0)return
   const remaining=Math.max(0,cost-start)
   const delay=!remaining?0:recovery==="INCREASE_WITH_TIME"&&Number.isFinite(rate)&&rate>0?remaining/rate:undefined
-  const ready=at!=null&&Number.isFinite(at)&&at>=0&&delay!=null?Math.ceil((at+delay)*10-1e-8)/10:undefined
-  return {start:Math.min(start,cost),cost,remaining,recovery,ready,bonus:override==null?bonus:0}
+  const readyFrame=at!=null&&Number.isFinite(at)&&at>=0&&delay!=null
+    ?Math.ceil(at*framesPerSecond-1e-8)+Math.ceil(delay*framesPerSecond-1e-8):undefined
+  const ready=readyFrame==null?undefined:Math.ceil(readyFrame*10/framesPerSecond)/10
+  const active=duration!=null&&Number.isFinite(duration)&&duration>0?duration:undefined
+  return {start:Math.min(start,cost),cost,remaining,recovery,ready,readyFrame,active,activation,charges,bonus:override==null?bonus:0}
 }
 
 export type RangeTable={timing?:TimingData;units:Record<string,{position:string;phases:string[];skills?:(string|null)[][]}>;ranges:Record<string,Point[]>}
@@ -370,4 +376,30 @@ export function playback(data:Intel,info:TacticalData,indexes:number[],assume=fa
     }
   }
   return {tracks,duration:Math.ceil(duration),skipped,conditional}
+}
+
+// Remaining route length, excluding waits and hidden transitions.
+export function remainingTiles(track:Motion[],at:number){
+  const i=track.findIndex(s=>at>=s.start&&at<s.end)
+  if(i<0)return
+  let distance=0
+  for(let j=i;j<track.length;j++){
+    const s=track[j]
+    const portion=j===i?(s.end-at)/(s.end-s.start):1
+    distance+=portion*Math.hypot(s.to[0]-s.from[0],s.to[1]-s.from[1])
+  }
+  return distance/50
+}
+
+export type TargetState={
+  hidden?:boolean;camouflage?:boolean;revealed?:boolean;untargetable?:boolean
+  airborne?:boolean;blockedHere?:boolean;taunt?:number;distance:number;defense?:number;spawnTime?:number
+}
+export function prioritize<T extends TargetState>(candidates:T[],options:{reveal?:boolean;air?:boolean;branch?:string}={}){
+  return candidates.filter(u=>Number.isFinite(u.distance)&&u.distance>=0&&!u.untargetable&&
+    (!u.airborne||options.air)&&(!(u.hidden||u.camouflage)||u.revealed||options.reveal))
+    .sort((a,b)=>Number(!!b.blockedHere)-Number(!!a.blockedHere)||
+      (options.branch==="fastshot"?Number(!!b.airborne)-Number(!!a.airborne):0)||
+      (options.branch==="longrange"?(a.defense??Infinity)-(b.defense??Infinity):0)||
+      (b.taunt??0)-(a.taunt??0)||a.distance-b.distance||(a.spawnTime??0)-(b.spawnTime??0))
 }

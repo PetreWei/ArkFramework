@@ -1,7 +1,7 @@
-import type {RuntimeSnapshot} from "./operationTypes"
+import type {LiveCard,RuntimeSnapshot} from "./operationTypes"
 import type {TimingData} from "./intel"
 
-const framesPerSecond=30
+import {framesPerSecond} from "./combatMath.ts"
 type Unit=NonNullable<RuntimeSnapshot["field"]>["units"][number]
 
 // Range membership does not establish target priority, visibility or actual blocking.
@@ -89,4 +89,39 @@ export function chargeWindow(seconds:number,step:number,sample?:{frame:number;ti
   }
   const a=Math.floor(lo*10+1e-8)/10,b=Math.ceil(hi*10-1e-8)/10
   return a===b?String(b):a+"–"+b
+}
+
+export function cardLimits(card:LiveCard,hud:NonNullable<RuntimeSnapshot["field"]>["hud"]){
+  const cost=card.cost,dp=hud?.dp
+  const deficit=cost!=null&&cost>=0&&dp!=null&&dp>=0?Math.max(0,cost-dp):undefined
+  const slotsFull=!card.ignoresSlots&&hud?.slots===0
+  const cooldown=card.cooldown!=null&&card.cooldown>0?Math.ceil(card.cooldown*10)/10:0
+  return {deficit,slotsFull,cooldown}
+}
+
+// A melee unit can have several simultaneous candidates. Fit the smallest
+// demands first to bound the count, without assigning a real blocking order.
+export function blockLimit(capacity:number,demands:number[]){
+  let n=0
+  for(const cost of demands.filter(x=>x>0).sort((a,b)=>a-b)){
+    if(cost>capacity)break
+    capacity-=cost
+    n++
+  }
+  return n
+}
+
+// Match the configured summon type, not a specific caster instance.
+export function summonSources(builds:{id:string;skill:number}[],timing?:TimingData){
+  const result=new Map<string,string|undefined>()
+  for(const {id,skill} of builds){
+    const tokens=timing?.tokens?.[id]
+    if(!tokens)continue
+    const [shared,skills]=tokens
+    for(const token of [...shared,skills[skill-1]]){
+      if(!token)continue
+      result.set(token,result.has(token)&&result.get(token)!==id?undefined:id)
+    }
+  }
+  return result
 }

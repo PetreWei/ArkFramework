@@ -8,7 +8,7 @@ const data=process.argv[2]??"../ArknightsGameData/zh_CN/gamedata"
 const root="runtime/data/tactics-v1"
 const read=file=>JSON.parse(readFileSync(file,"utf8"))
 const excel=table=>read(join(data,"excel",table+".json"))
-const {units,ranges,timing}=read(join(root,"metadata.json"))
+const {units,ranges,timing}=read(process.argv[3]??join(root,"metadata.json"))
 const chars={...excel("character_table"),...excel("char_patch_table").patchChars}
 const skills=excel("skill_table")
 const report={operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
@@ -20,6 +20,9 @@ for(const [id,op] of Object.entries(chars)){
   if(!id.startsWith("char_"))continue
   report.operators++
   const unit=units[id],table=timing.skills[id]
+  const overrides=(op.skills??[]).map(s=>s.overrideTokenKey)
+  const shared=Object.keys(op.displayTokenDict??{}).filter(tok=>!overrides.includes(tok)).sort()
+  if(shared.length||overrides.some(Boolean))check(JSON.stringify(timing.tokens?.[id])===JSON.stringify([shared,overrides]),id)
   check(unit?.phases.length===op.phases.length&&table?.length===(op.skills?.length??0),id)
   for(const [i,phase] of op.phases.entries())
     check(unit?.phases[i]===phase.rangeId&&(!phase.rangeId||ranges[phase.rangeId]),id)
@@ -32,7 +35,7 @@ for(const [id,op] of Object.entries(chars)){
       check(unit?.skills[i]?.[j]===rank.rangeId&&(!rank.rangeId||ranges[rank.rangeId]),skillId)
       if(rank.skillType==="PASSIVE"||!sp?.spCost){check(charge===null,skillId);continue}
       report.charges++
-      check(JSON.stringify(charge)===JSON.stringify([sp.initSp,sp.spCost,sp.spType,sp.increment])&&
+      check(JSON.stringify(charge)===JSON.stringify([sp.initSp,sp.spCost,sp.spType,sp.increment,rank.duration,rank.skillType,sp.maxChargeTime])&&
         firstCharge(charge,0,0)?.remaining===Math.max(0,sp.spCost-sp.initSp),skillId)
     }
   }

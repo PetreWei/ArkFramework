@@ -22,7 +22,7 @@ const steps=computed(()=>{
   })
 })
 function chargeLabel(c:NonNullable<ReturnType<typeof firstCharge>>){
-  if(c.ready!=null)return t("首次就绪","First ready")+" ≈"+c.ready+"s"
+  if(c.ready!=null)return t("首次就绪","First ready")+" ≈"+c.ready+"s · F"+c.readyFrame
   if(!c.remaining)return t("部署即就绪","Ready on deployment")
   if(c.recovery==="INCREASE_WHEN_ATTACK")return t("攻击回复","Offensive recovery")
   if(c.recovery==="INCREASE_WHEN_TAKEN_DAMAGE")return t("受击回复","Defensive recovery")
@@ -126,6 +126,8 @@ async function readFile(){
           <span v-if="stats.initialSp!=null"> · {{ t("初始技力","Initial SP") }} {{ stats.initialSp }}</span>
           <span v-else-if="charge.bonus&&timingData"> · {{ nameOf(timingData.source) }} +{{ charge.bonus }}</span>
           · {{ chargeLabel(charge) }}
+            <span v-if="charge.active"> · {{t("持续时间","Duration")}} {{charge.active}}s</span>
+            <span v-if="charge.charges&&charge.charges>1"> · {{t("充能次数","Charges")}} ×{{charge.charges}}</span>
         </small>
       </label>
     </template>

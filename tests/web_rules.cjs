@@ -36,7 +36,7 @@ function visit(name, stack = []) {
   const source = ts.transpile(fs.readFileSync(file,"utf8"), {module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022});
   for (const dep of ts.preProcessFile(source).importedFiles) {
     if (dep.fileName.startsWith("./") && !dep.fileName.endsWith(".vue"))
-      visit(dep.fileName.slice(2), [...stack,name]);
+      visit(dep.fileName.slice(2).replace(/\.ts$/, ""), [...stack,name]);
   }
 }
 visit("workbench");

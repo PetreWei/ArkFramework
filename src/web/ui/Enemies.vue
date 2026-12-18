@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {useInspection,type Handbook} from "./inspection"
-import {computed,ref,type ObjectDirective} from "vue"
+import {computed,type ObjectDirective} from "vue"
 import {enemySpeed,type Intel,type EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
-import {attribute,attackInterval,hitComparison,hitsToDefeat} from "./combatMath"
-import {operatorStats} from "./operatorStats"
-import {roster,t,nameOf,type Member} from "./roster"
+import {attackInterval} from "./combatMath"
+import HitPreview from "./HitPreview.vue"
+import {roster,t,type Member} from "./roster"
 const {data,ui,details,member,stats:stageStats}=defineProps<{member?:Member|null;stats?:Record<string,number>;details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
 const speed=computed(()=>{
   const value=enemySpeed(data.enemies[ui.filter],stageStats)
@@ -21,19 +21,6 @@ const interval=computed(()=>{
   const v=extra.value?.values
   if(v&&v.baseAttackTime>0&&Number.isFinite(v.attackSpeed)&&extra.value?.applyWay!=="NONE")
     return Number(attackInterval(v.baseAttackTime,v.attackSpeed).toFixed(3))
-})
-const includeTrust=ref(true)
-const countHits=ref(false)
-const targetHp=computed(()=>Number(data.enemies[ui.filter]?.hp)*((stageStats?.max_hp??100)/100))
-function estimate(damage:number){
-  return countHits.value ? hitsToDefeat(targetHp.value,damage)??"—" : Number(damage.toFixed(2))
-}
-const hits=computed(()=>{
-  const attack=member&&operatorStats(includeTrust.value?member:{...member,trust:0})?.[1]
-  const enemy=data.enemies[ui.filter]
-  if(!enemy||attack==null||!enemy.defense?.trim()||!enemy.resist?.trim())return
-  const def=attribute(Number(enemy.defense),{factors:[(stageStats?.def??100)/100]})
-  return hitComparison(attack,def,Number(enemy.resist))
 })
 const labels=computed<Record<string,string>>(()=>({
   applyWay:t("攻击方式","Attack type"),
@@ -102,14 +89,7 @@ function choose(index:number) {
             <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ formatValue(from) }} → {{ formatValue(to) }} </span>
           </div>
         </template>
-        <div v-if="member&&hits" class="enemyStats hitComparison" :title="t('按面板攻击力分别估算，不含天赋、技能和战斗增益','Separate estimates using panel ATK. Excludes talents, skills and combat buffs.')">
-          <span>{{nameOf(member.id)}} · {{countHits?t("预计命中次数","Estimated hits"):t("单次伤害对比","Damage per hit")}} ≈</span>
-          <label :title="t('仅切换伤害预览，不改变编队信赖','Only changes this preview. Squad trust stays unchanged.')"><input type="checkbox" v-model="includeTrust"> {{t("计入信赖","Include trust")}}</label>
-          <span>{{t("物理","Physical")}} <b>{{estimate(hits.physical)}}</b></span>
-          <span>{{t("法术","Arts")}} <b>{{estimate(hits.arts)}}</b></span>
-          <span>{{t("真实","True")}} <b>{{estimate(hits.trueDamage)}}</b></span>
-          <label :title="t('按满血和固定伤害估算，不含护盾、回复和转阶段','Assumes full HP and identical hits. Excludes shields, healing and phase changes.')"><input type="checkbox" v-model="countHits"> {{t("按次数显示","Show hit count")}}</label>
-        </div>
+        <HitPreview v-if="member" :key="member.id+':'+ui.filter" :member="member" :enemy="data.enemies[ui.filter]" :stats="stageStats"/>
         <template v-if="handbook?.parts.length">
           <div v-for="(part,i) in handbook.parts" :key="i" :class="part.title?'phaseHeading':'abilityLine'">{{ part.text }}</div>
         </template>

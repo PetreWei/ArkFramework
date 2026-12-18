@@ -1,4 +1,4 @@
-import {attackInterval} from "./combatMath"
+import {attackInterval,roundEven} from "./combatMath"
 import {moduleData,operatorData} from "./operatorData"
 import type {Member} from "./roster"
 
@@ -9,9 +9,9 @@ export function operatorStats(member:Member){
   const [limit,start,end]=phase
   const fraction=(member.level-1)/Math.max(1,limit-1)
   const stats=start.slice()
-  end.forEach((max,i)=>{stats[i]=Math.round(start[i]+(max-start[i])*fraction)})
+  end.forEach((max,i)=>{stats[i]=roundEven(start[i]+(max-start[i])*fraction)})
   const trust=Math.floor(Math.min(member.trust??200,100)/2)*2
-  data[2].forEach((bonus,i)=>{stats[i]+=Math.round(bonus*trust/100)})
+  data[2].forEach((bonus,i)=>{stats[i]+=roundEven(bonus*trust/100)})
   for(const [rank,index,value] of data[1]){
     if(member.potential>=rank)stats[index]+=value
   }
@@ -21,5 +21,5 @@ export function operatorStats(member:Member){
     for(const [index,value] of bonuses)stats[index]+=value
   }
   const [hp,atk,def,res,redeploy,cost,block,interval,speed]=stats
-  return [hp,atk,def,res,redeploy,cost,block,Math.round(attackInterval(interval,speed)*100)/100]
+  return [hp,atk,def,res,redeploy,cost,block,roundEven(attackInterval(interval,speed)*100)/100]
 }

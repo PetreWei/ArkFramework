@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {prioritize,remainingTiles,enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -254,6 +254,35 @@ const coverage=computed(()=>{
   if(!anchor||!key||!ranges)return []
   return attackArea(ranges.ranges[key]||[],anchor.x,anchor.y,turn.value).filter(([x,y])=>data.cells[y]?.[x])
 })
+// The playback clock is fragment-relative. Use the visible plan, never infer
+// deployment time or a confirmed lock from a simulated path.
+const assumptions=ref<Record<number,string>>({})
+const reveal=ref(false)
+const air=ref(false)
+watch(()=>stage,()=>{assumptions.value={}})
+watch(picked,id=>{
+  reveal.value=false
+  air.value=["CASTER","SNIPER","SUPPORT"].includes(lookup(id)?.category??"")
+},{immediate:true})
+const projection=computed(()=>{
+  const id=picked.value
+  if(!planning.value||layer.value||ui.clock<0||!visiblePlan.value[id]||hover.value||
+     !coverage.value.length||lookup(id)?.category==="MEDIC")return
+  const cells=new Set(coverage.value.map(([x,y])=>x+","+y))
+  const options=moving.value.flatMap(item=>{
+    const [x,y]=item.point
+    if(!cells.has(Math.floor(x/50)+","+Math.floor(y/50)))return []
+    const distance=remainingTiles(item.track,ui.clock)
+    if(distance==null)return []
+    const motion=info?.enemies?.[data.enemies[item.enemy].id]?.motion
+    const state=assumptions.value[item.enemy]
+    const defense=Number(data.enemies[item.enemy].defense)
+    return [{item,distance,airborne:motion==="FLY",spawnTime:item.time,
+      defense:Number.isFinite(defense)?defense:undefined,
+      hidden:state==="hidden",camouflage:state==="camouflage",taunt:state==="taunt"?1:0}]
+  })
+  return prioritize(options,{air:air.value,reveal:reveal.value,branch:roster.value.training[id]?.branchId})[0]
+})
 function drop(e:DragEvent){
   const id=e.dataTransfer?.getData("text/plain")
   if(id&&ranges)place(tile(e),id)
@@ -468,6 +497,7 @@ defineExpose({pause,inspectTile(label:string){
         <g :transform="transform" v-if="ui.clock>=0" pointer-events="none">
             <g v-for="item in moving" :key="item.index+'-'+item.k" class="movingEnemy" :pointer-events="planning?'none':'all'" @pointerdown.stop @click.stop="inspect(item.index,item.k)" :data-route="item.route"
               :transform="'translate('+item.point.join(' ')+')'">
+              <circle v-if="projection?.item===item" class="projectedTarget" r="18" stroke="#ffe180" fill="none" stroke-dasharray="5 3" stroke-width="2"/>
               <circle v-if="selectedRadius&&item.index===ui.selected&&item.k===ui.ordinal" class="enemyRadius" :r="selectedRadius"/>
               <foreignObject x="-14" y="-14" width="28" height="28">
                 <EnemyIcon :class="{selected:item.index===ui.selected}" :enemy="data.enemies[item.enemy]" :index="item.enemy"/>
@@ -495,6 +525,16 @@ defineExpose({pause,inspectTile(label:string){
         <button @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
       </div>
       <div class="enemyKey">
+        <template v-if="planning&&!layer&&visiblePlan[picked]&&lookup(picked)?.category!=='MEDIC'">
+          <label><input type="checkbox" v-model="air"> {{t("对空","Air")}}</label>
+          <label><input type="checkbox" v-model="reveal"> {{t("反隐","Reveal")}}</label>
+          <select :aria-label="t('索敌试算','Target preview')" :title="t('对当前敌人种类设置假设，未模拟实际阻挡','Assumption for this enemy type. Actual blocking is not simulated.')" :value="assumptions[spawn.enemy]??''" @change="assumptions[spawn.enemy]=($event.target as HTMLSelectElement).value">
+            <option value="">{{data.enemies[spawn.enemy].name}} · {{t("常规","Normal")}}</option>
+            <option value="hidden">{{t("隐匿","Stealth")}}</option>
+            <option value="camouflage">{{t("迷彩","Camouflage")}}</option>
+            <option value="taunt">{{t("嘲讽","Taunt")}}</option>
+          </select>
+        </template>
         <EnemyIcon @click="inspect(sequence.tracks.find(s=>s.enemy===id)!.index)" v-for="id in new Set(sequence.tracks.map(s=>s.enemy))" :key="id" :enemy="data.enemies[id]" :index="id" :class="{selected:id===spawn.enemy}"/>
       </div>
     </div>
@@ -522,6 +562,7 @@ defineExpose({pause,inspectTile(label:string){
         <button v-if="skillRange&&!layer" id="skillRange" :aria-pressed="skillMode" :title="t('技能范围','Skill range')" @click="skillMode=!skillMode">S{{ member?.skill }}</button>
         <button :disabled="!placements[picked]" @click="delete placements[picked]">{{ t("移除","Remove") }}</button>
         <button @click="clearPlan">{{ t("清空","Clear") }}</button>
+        <small v-if="projection">{{t("候选目标","Candidate")}} · {{data.enemies[projection.item.enemy].name}}</small>
         <small>{{ Object.keys(placements).length }} / {{ info?.stats.characterLimit??'—' }}</small>
       </template>
       <template v-else-if="ui.clock>=0&&spawn">
@@ -564,6 +605,8 @@ defineExpose({pause,inspectTile(label:string){
 .playback small{color:#ffcb88}
 :deep(.enemyRadius){fill:#ff765214;stroke:#ff896b;stroke-width:1.5;stroke-dasharray:5 3;pointer-events:none}
 .movingEnemy,.enemyKey .enemyIcon,.spawnReadout .enemyIcon{cursor:pointer}
+.enemyKey label{display:flex;gap:4px;align-items:center}
+.enemyKey select{max-width:45%;font-size:12px;min-height:26px;padding:2px 22px 2px 6px}
 .enemyKey{overflow:auto;white-space:nowrap}
 .canvas{container-type:inline-size;flex:1;min-height:0;position:relative;background:var(--bg)}
 .replaying #field{padding-bottom:160px}

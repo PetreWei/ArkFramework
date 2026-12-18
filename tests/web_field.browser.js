@@ -1,6 +1,8 @@
 // Run only on the isolated English workspace.
 async page=>{
-  const field={token:12,frame:101,speed:1,units:[
+  const field={hud:{dp:6,slots:0},cardsComplete:true,cards:[
+    {id:"char_002_amiya",uid:30,cost:18,status:"cost",visible:true,inHand:true}
+  ],token:12,frame:101,speed:1,units:[
     {id:"char_222_bpipe",x:2,y:3,hp:.75,enemy:false,sp:12,maxSp:40,range:[[2,3],[3,3]]},
     {id:"enemy_1007_slime",instance:9,x:3,y:2,hp:.4,enemy:true}
   ]}
@@ -18,6 +20,7 @@ async page=>{
   await page.getByRole("button",{name:"Live",exact:true}).click()
   const panel=page.locator(".liveField")
   await panel.locator("svg title").first().waitFor({state:"attached"})
+  await panel.locator('.liveCard[title*="DP −12"][title*="Deployment limit reached"]').waitFor()
   const titles=await panel.locator("svg title").allTextContents()
   if(!titles[0].startsWith("D3")||!titles[0].endsWith("75%")||!titles[1].startsWith("C4"))throw Error(String(titles))
   await panel.getByText("SP 12 / 40").click()

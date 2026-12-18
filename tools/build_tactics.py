@@ -142,7 +142,8 @@ def timing_metadata(data, chars, skills):
         sp = rank.get("spData") or {}
         if rank.get("skillType") == "PASSIVE" or not sp.get("spCost"):
             return None
-        return [sp.get("initSp"), sp["spCost"], sp.get("spType"), sp.get("increment")]
+        return [sp.get("initSp"), sp["spCost"], sp.get("spType"), sp.get("increment"),
+                rank.get("duration"), rank.get("skillType"), sp.get("maxChargeTime")]
 
     def bonuses(rows):
         result = []
@@ -165,7 +166,16 @@ def timing_metadata(data, chars, skills):
                               for r in (part.get("addOrOverrideTalentDataBundle") or {}).get("candidates") or []
                               if r.get("talentIndex") == 1])
                      for phase in equipment.get(mid, {}).get("phases", [])] for mid in ids}
-    return dict(source=source, base=base, upgrades=upgrades, skills={
+    tokens = {}
+    for key, char in chars.items():
+        if not key.startswith("char_"):
+            continue
+        shared = set(char.get("displayTokenDict") or {})
+        overrides = [s.get("overrideTokenKey") for s in char.get("skills") or []]
+        shared.difference_update(overrides)
+        if shared or any(overrides):
+            tokens[key] = [sorted(shared), overrides]
+    return dict(source=source, base=base, upgrades=upgrades, tokens=tokens, skills={
         key:[[timing(rank) for rank in skills.get(s["skillId"], {}).get("levels", [])]
              for s in char.get("skills") or []] for key, char in chars.items() if key.startswith("char_")})
 

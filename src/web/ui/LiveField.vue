@@ -8,7 +8,7 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -24,9 +24,18 @@ watch(field,value=>{
   charges.value=observeSp(value)
 })
 const builds=computed(()=>new Map(session.live?.training?.map(m=>[m.id,m])))
+const summons=computed(()=>summonSources(session.live?.training??[],ranges.value?.timing))
+function unitName(id:string){
+  const source=summons.value.get(id)
+  return source?nameOf(source)+" · "+t("召唤物","Summon"):nameOf(id)
+}
 const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])
 const facing=(ordinal?:number)=>ordinal==null?"":(["↑","→","↓","←"][ordinal]??"")
 function cardHint(card:LiveCard){
+  const {deficit,slotsFull,cooldown}=cardLimits(card,field.value?.hud)
+  const reasons=[cooldown?t("再部署","Redeploy")+" "+cooldown+"s":"",
+    deficit?"DP −"+deficit:"",slotsFull?t("部署位已满","Deployment limit reached"):""].filter(Boolean)
+  if(reasons.length&&card.status!=="unknown")return reasons.join(" · ")
   switch(card.status){
     case "ready":return t("可部署","Ready to deploy")
     case "cost":return t("费用不足","Insufficient DP")
@@ -60,12 +69,15 @@ const units=computed(()=>{
     const key=coordName(u.y,u.x)
     const offset=stacks.get(key)||0
     stacks.set(key,offset+1)
-    const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:nameOf(u.id)
+    const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:unitName(u.id)
     const hp=Math.min(1,u.hp)
     const direction=facing(u.facing)
     const seconds=chargeSeconds(u,builds.value.get(u.id),ranges.value?.timing)
     const eta=seconds==null?undefined:chargeWindow(seconds,seconds/(u.maxSp!-u.sp!),u.instance?charges.value.get(u.instance):undefined)
-    return [{...u,hp,direction,eta,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    const build=builds.value.get(u.id)
+    const skill=build&&ranges.value?.timing?.skills[u.id]?.[build.skill-1]?.[build.skillLevel-1]
+    const recovery=skill&&skill[1]===u.maxSp?skill[2]:undefined
+    return [{...u,hp,direction,eta,recovery,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
@@ -86,12 +98,15 @@ const ground=computed(()=>{
   const u=selectedUnit.value
   if(!u||!block.value||ranges.value?.units[u.id]?.position!=="MELEE")return
   const candidates=new Set<string>()
+  const demands:number[]=[]
   for(const target of units.value){
     const profile=info.value?.enemies?.[target.id]
-    if(groundCandidate(u,target,block.value,profile?.motion,profile?.values.blockVolume))
+    if(groundCandidate(u,target,block.value,profile?.motion,profile?.values.blockVolume)){
       candidates.add(target.identity)
+      demands.push(profile?.values.blockVolume??1)
+    }
   }
-  return {candidates,x:u.x*50+24,y:(data.value!.cells.length-1-u.y)*50+24}
+  return {candidates,limit:blockLimit(block.value,demands),x:u.x*50+24,y:(data.value!.cells.length-1-u.y)*50+24}
 })
 const nearby=computed(()=>{
   const chosen=selectedUnit.value
@@ -145,6 +160,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
         <span v-if="info?.enemies?.[selectedUnit.id]?.values.blockVolume!=null">{{t("阻挡需求","Block required")}} {{info.enemies[selectedUnit.id].values.blockVolume}}</span>
         <span v-if="ground" class="same" :title="t('按基础阻挡数和格子边界估算，不含动态效果','Base block and tile boundaries only. Dynamic effects excluded.')">{{t("潜在地面阻挡对象","Possible ground blocks")}} {{field.unitsComplete===false?'≥':''}}{{ground.candidates.size}}</span>
+        <span v-if="ground&&ground.limit<ground.candidates.size">{{t("同时阻挡上限","Concurrent limit")}} {{ground.limit}}</span>
         <span v-if="same" class="same">{{t("同格","Same tile")}} {{same}}</span>
         <span v-if="nearby.size>same" class="reach">{{selectedUnit.enemy?t("远端覆盖干员","Allies covering this tile"):t("其他格内敌人","Enemies in range on other tiles")}} {{nearby.size-same}}</span>
         <small v-if="nearby.size||ground">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
@@ -156,10 +172,12 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <template v-for="u in units" :key="u.identity">
         <button v-if="!u.enemy" :aria-pressed="selected===u.identity" @click="toggle(u.identity)">
-          <strong>{{nameOf(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
+          <strong>{{unitName(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
           <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP sufficient")}}</small>
           <small v-else-if="u.eta!=null" :title="t('仅按自然回复估算','Base SP recovery only')">≈ {{u.eta}}s</small>
+          <small v-else-if="u.recovery==='INCREASE_WHEN_ATTACK'">{{t("攻击回复","Offensive recovery")}}</small>
+          <small v-else-if="u.recovery==='INCREASE_WHEN_TAKEN_DAMAGE'">{{t("受击回复","Defensive recovery")}}</small>
           <template v-if="u.maxSp&&u.sp!=null&&u.sp>=0">
             <progress :max="u.maxSp" :value="u.sp"/>
             <span>SP {{Math.floor(u.sp)}} / {{u.maxSp}}</span>
@@ -177,16 +195,17 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </header>
       <div class="handGrid">
         <div v-for="c in hand" :key="c.id+':'+c.uid" class="liveCard" :data-status="c.status"
-          tabindex="0" :title="cardHint(c)" :aria-label="nameOf(c.id)+' · DP '+(c.cost??'?')+' · '+cardHint(c)">
+          tabindex="0" :title="cardHint(c)" :aria-label="unitName(c.id)+' · DP '+(c.cost??'?')+' · '+cardHint(c)">
           <div class="portrait">
             <img v-portrait="{id:c.id,enemy:false}" alt="">
             <b>{{c.cost??"?"}}</b>
             <span v-if="c.status==='cooldown' && c.cooldown!=null">{{Math.ceil(c.cooldown)}}s</span>
+            <span v-else-if="c.status==='cost'&&cardLimits(c,field.hud).deficit">−{{cardLimits(c,field.hud).deficit}}</span>
             <span v-else-if="c.status==='ready'" class="check">✓</span>
             <span v-else-if="c.status==='slots' || c.status==='blocked'">×</span>
             <span v-else-if="c.status!=='cost'">?</span>
           </div>
-          <small>{{nameOf(c.id)}}</small>
+          <small>{{unitName(c.id)}}</small>
         </div>
       </div>
     </section>
