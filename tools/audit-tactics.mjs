@@ -12,7 +12,7 @@ const {units,ranges,timing}=read(process.argv[3]??join(root,"metadata.json"))
 const chars={...excel("character_table"),...excel("char_patch_table").patchChars}
 const skills=excel("skill_table")
 const report={runeStages:0,restrictedStages:0,obstacleStages:0,parameterStages:0,operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
-  movingUnknown:0,unsupportedSteps:0,patrol:0,adjustedSamples:0,historySamples:0,totalMismatches:0,errors:0}
+  movingUnknown:0,mapOffsets:0,waveWaits:0,bossRest:0,unsupportedSteps:0,patrol:0,adjustedSamples:0,historySamples:0,totalMismatches:0,errors:0}
 function check(ok,id){
   if(!ok&&++report.errors<=10)console.error("Mismatch",id)
 }
@@ -72,7 +72,10 @@ for(const file of readdirSync(root)){
         report.movingUnknown++
     }
     if(r.steps.some(([k])=>k==="PATROL_MOVE"))report.patrol++
-    if(r.steps.some(([k])=>!["MOVE","APPEAR_AT_POS","DISAPPEAR","ALERT","WAIT_CURRENT_FRAGMENT_TIME",
+    if(r.steps.some(([k])=>k==="MAP_OFFSET_MOVE"))report.mapOffsets++
+    if(r.steps.some(([k])=>k==="WAIT_CURRENT_WAVE_TIME"))report.waveWaits++
+    if(r.steps.some(([k])=>k==="WAIT_BOSSRUSH_WAVE"))report.bossRest++
+    if(r.steps.some(([k])=>!["MAP_OFFSET_MOVE","WAIT_CURRENT_WAVE_TIME","MOVE","APPEAR_AT_POS","DISAPPEAR","ALERT","WAIT_CURRENT_FRAGMENT_TIME",
       "WAIT_FOR_SECONDS","PATROL_MOVE"].includes(k)))report.unsupportedSteps++
   }
 }

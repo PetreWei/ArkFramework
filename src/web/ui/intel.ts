@@ -30,12 +30,12 @@ function deploymentType(cell:Cell,info:TacticalData|undefined,x:number,y:number)
 }
 
 export function placementIssue(data:Intel,info:TacticalData|undefined,ranges:RangeTable|undefined,
-  units:Record<string,{x:number;y:number}>,id:string,x:number,y:number,cap=info?.stats?.characterLimit){
+  units:Record<string,{x:number;y:number}>,id:string,x:number,y:number,cap=info?.stats?.characterLimit,observedType?:string){
   const cell=data.cells[y]?.[x],unit=ranges?.units[id]
   if(!cell||!unit||info?.excluded.includes(id))return "restricted"
   const row=data.cells.length-1-y
   if(info?.devices?.[x+","+row]||Object.entries(units).some(([k,p])=>k!==id&&p.x===x&&p.y===y))return "occupied"
-  const type=deploymentType(cell,info,x,y)
+  const type=observedType??deploymentType(cell,info,x,y)
   if(type==="NONE"||info?.blocked.some(([a,b])=>a===x&&b===row))return "restricted"
   if(type!=="ALL"&&type!==unit.position&&unit.position!=="ALL")return "position"
   if(cap&&cap>0&&Object.keys(units).length+(units[id]?0:1)>cap)return "limit"
@@ -45,7 +45,7 @@ export function placementIssue(data:Intel,info:TacticalData|undefined,ranges:Ran
 // A preview only describes geometry. Hand cost, cooldown and slots stay separate.
 export function deploymentCandidates(data:Intel,info:TacticalData|undefined,ranges:RangeTable|undefined,id:string,
   field:{unitsComplete?:boolean;units:{x:number;y:number;enemy:boolean}[]
-    tiles?:{x:number;y:number;occupied?:boolean;deployable?:boolean;terrain?:string}[]}){
+    tiles?:{x:number;y:number;occupied?:boolean;deployable?:boolean;observed?:boolean;terrain?:string}[]}){
   const result=new Set<string>()
   const position=ranges?.units[id]?.position
   if(!info||!position||!["MELEE","RANGED","ALL"].includes(position)||field.unitsComplete!==true||!field.tiles?.length)return
@@ -55,7 +55,7 @@ export function deploymentCandidates(data:Intel,info:TacticalData|undefined,rang
     if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||tile.occupied!==false||
       tile.deployable===false||tile.terrain==="NONE"||occupied.has(x+","+y))continue
     const row=data.cells.length-1-y
-    if(!placementIssue(data,info,ranges,{},id,x,row,0))result.add(coordName(y,x))
+    if(!placementIssue(data,info,ranges,{},id,x,row,0,tile.observed?tile.terrain:undefined))result.add(coordName(y,x))
   }
   return result
 }
@@ -127,8 +127,9 @@ export function spawnOffset(event:Spawn,ordinal:number){
   return Math.round((event.delay+k*event.interval)*1000)/1000
 }
 
-export type RouteInfo={mode:string;start:Point;end:Point;steps:[string|number,Point|number][];diagonal:boolean}
+export type RouteInfo={mode:string;start:Point;end:Point;spawnOffset?:Point;steps:[string|number,Point|number,Point?][];diagonal:boolean}
 export interface FragmentTiming {
+  waveOffset?:number
   start:number
   gates:number
   barrier?:boolean
@@ -261,8 +262,10 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[],mobility?
   const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number;hidden:boolean}[]=[]
   let last:Point|undefined=r.start, incomplete=false
   if(r.mode!=="WALK"&&r.mode!=="FLY")return {lines,nodes,waits,incomplete:true,patrol:false}
-  nodes.push(pixel(last))
-  function move(to:Point){
+  const adjusted=([x,y]:Point,[dx,dy]:Point=[0,0])=>pixel([x+dx,y+dy])
+  nodes.push(adjusted(last,r.spawnOffset))
+  function move(to:Point,offset?:Point){
+    const destination=adjusted(to,offset)
     if(last){
       let p=[last,to]
       if(r.mode==="WALK")p=walkPath(rows,last,to,r.diagonal,cells,obstacles)
@@ -276,14 +279,20 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[],mobility?
           p=walkPath(air,last,to,true,[],new Set())
         }
       }
-      if(p.length)lines.push(p.map(pixel))
+      if(p.length){
+        const path=p.map(pixel)
+        path[0]=nodes[nodes.length-1]
+        if(path.length===1)path.push(destination)
+        else path[path.length-1]=destination
+        lines.push(path)
+      }
       else incomplete=true
     }
     last=to
-    nodes.push(pixel(to))
+    nodes.push(destination)
   }
-  let patrolStart:Point|undefined
-  for(const [kind,value] of r.steps){
+  let patrolStart:Point|undefined,patrolOffset:Point|undefined
+  for(const [kind,value,offset] of r.steps){
     if(kind==="DISAPPEAR"){
       if(typeof value==="number"&&value>0)
         waits.push({point:nodes[nodes.length-1],hidden:true,kind:"WAIT_FOR_SECONDS",time:value,before:lines.length})
@@ -291,39 +300,44 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[],mobility?
     }
     else if(kind==="ALERT")continue
     else if(kind==="PATROL_MOVE"&&Array.isArray(value)){
-      patrolStart??=value
-      move(value)
+      if(!patrolStart){patrolStart=value;patrolOffset=offset}
+      move(value,offset)
     }
-    else if(kind==="APPEAR_AT_POS"&&Array.isArray(value)){last=undefined;move(value)}
-    else if(kind==="MOVE"&&Array.isArray(value))move(value)
+    else if(kind==="APPEAR_AT_POS"&&Array.isArray(value)){last=undefined;move(value,offset)}
+    else if((kind==="MOVE"||kind==="MAP_OFFSET_MOVE")&&Array.isArray(value))move(value,offset)
     else if(typeof kind==="string"&&kind.startsWith("WAIT")&&typeof value==="number"&&value>=0)
-      waits.push({point:last?pixel(last):nodes[nodes.length-1],hidden:!last,kind,time:value,before:lines.length})
+      waits.push({point:nodes[nodes.length-1],hidden:!last,kind,time:value,before:lines.length})
     else incomplete=true
   }
   // Show one circuit. A finite playback cannot predict when a patrol dies.
-  if(last)move(patrolStart??r.end)
+  if(last)move(patrolStart??r.end,patrolOffset)
   return {lines,nodes,waits,incomplete,patrol:!!patrolStart}
 }
 
-// Traverse cell boundaries between tile centers. A corner touch does not count.
+// Tile centers are at 24 + 50n. A corner touch does not count.
 // Each line starts independently so portal crossings never fill the gap.
 export function routeCells(lines:Point[][]){
   const cells=new Set<string>()
   for(const line of lines){
     if(!line.length)continue
-    let x=Math.floor(line[0][0]/50),y=Math.floor(line[0][1]/50)
+    let [ax,ay]=line[0]
+    let x=Math.floor((ax+1)/50),y=Math.floor((ay+1)/50)
     cells.add(x+","+y)
     for(const [px,py] of line.slice(1)){
-      const dx=Math.floor(px/50)-x,dy=Math.floor(py/50)-y
-      const w=Math.abs(dx),h=Math.abs(dy)
-      if(!Number.isFinite(w+h)||w+h>512)return new Set<string>()
-      let i=0,j=0
-      while(i<w||j<h){
-        const cross=(2*i+1)*h-(2*j+1)*w
-        if(cross<=0){x+=Math.sign(dx);i++}
-        if(cross>=0){y+=Math.sign(dy);j++}
+      const tx=Math.floor((px+1)/50),ty=Math.floor((py+1)/50)
+      const steps=Math.abs(tx-x)+Math.abs(ty-y)
+      if(!Number.isFinite(steps)||steps>512)return new Set<string>()
+      const dx=Math.sign(tx-x),dy=Math.sign(ty-y)
+      const w=Math.abs(px-ax),h=Math.abs(py-ay)
+      while(x!==tx||y!==ty){
+        const nextX=x===tx?Infinity:Math.abs(50*(x+(dx>0?1:0))-1-ax)*h
+        const nextY=y===ty?Infinity:Math.abs(50*(y+(dy>0?1:0))-1-ay)*w
+        if(nextX<=nextY)x+=dx
+        if(nextY<=nextX)y+=dy
         cells.add(x+","+y)
       }
+      ax=px
+      ay=py
     }
   }
   return cells
@@ -351,15 +365,19 @@ export function routePosition(path:ReturnType<typeof routeSegments>,distance:num
 }
 
 type Motion={from:Point;to:Point;start:number;end:number}
-export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,start:number,fragmentOffset=0){
+export function trajectory(trace:ReturnType<typeof traceRoute>,speed:number,start:number,fragmentOffset=0,waveOffset?:number){
   if(trace.patrol||trace.incomplete||!Number.isFinite(speed)||speed<=0)return []
   const result:Motion[]=[]
   let time=start
   for(let i=0;i<=trace.lines.length;i++){
     for(const wait of trace.waits){
       if(wait.before!==i)continue
-      if(wait.kind!=="WAIT_FOR_SECONDS"&&wait.kind!=="WAIT_CURRENT_FRAGMENT_TIME")return []
-      const end=wait.kind==="WAIT_FOR_SECONDS"?time+wait.time:Math.max(time,wait.time-fragmentOffset)
+      let end:number
+      if(wait.kind==="WAIT_FOR_SECONDS")end=time+wait.time
+      else if(wait.kind==="WAIT_CURRENT_FRAGMENT_TIME")end=Math.max(time,wait.time-fragmentOffset)
+      else if(wait.kind==="WAIT_CURRENT_WAVE_TIME"&&waveOffset!==undefined)
+        end=Math.max(time,wait.time-waveOffset-fragmentOffset)
+      else return []
       if(!wait.hidden&&end>time)result.push({from:wait.point,to:wait.point,start:time,end})
       time=end
     }
@@ -408,7 +426,7 @@ export function playback(data:Intel,info:TacticalData,indexes:number[],assume=fa
     const trace=paths.get(route)!
     for(let k=0;k<e.count;k++){
       const time=spawnOffset(e,k)
-      const track=trajectory(trace,enemySpeed(data.enemies[e.enemy],info.stats),time)
+      const track=trajectory(trace,enemySpeed(data.enemies[e.enemy],info.stats),time,0,timingFor(info.timeline,e)?.waveOffset)
       if(!track.length){skipped++;continue}
       duration=Math.max(duration,track[track.length-1].end)
       tracks.push({index,k,time,track,enemy:e.enemy,route:e.route,lines:trace.lines})

@@ -29,7 +29,7 @@ export interface RuntimeSnapshot {
     hud?:{life:number;dp:number;slots:number;remaining:number;kills:number;leaks:number;total:number}
     cardsComplete?:boolean
     cards?:LiveCard[]
-    tiles?:{x:number;y:number;terrain?:string;occupied?:boolean;deployable?:boolean}[]
+    tiles?:{x:number;y:number;terrain?:string;observed?:boolean;mobility?:number;obstacle?:boolean;hole?:boolean;occupied?:boolean;deployable?:boolean}[]
     units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;blocked?:boolean;blocker?:number;blockUsed?:number;blockDemand?:number;
       unitCost?:number;withdrawable?:boolean;refundAllowed?:boolean;token?:boolean;hostCardUid?:number;
       attackTarget?:number;attacking?:boolean;attackInterval?:number;castCheck?:boolean;stacked?:boolean;charges?:number;

@@ -19,6 +19,10 @@ CHECKPOINTS = ("MOVE", "WAIT_FOR_SECONDS", "WAIT_FOR_PLAY_TIME", "WAIT_CURRENT_F
                "WAIT_BOSSRUSH_WAVE")
 
 
+def fixed_offset(vec):
+    return [vec.get("x", 0), vec.get("y", 0)] if vec else [0, 0]
+
+
 def route_data(route):
     if not route:
         return None
@@ -29,9 +33,13 @@ def route_data(route):
         kind = step["type"]
         if isinstance(kind, int) and 0 <= kind < len(CHECKPOINTS):
             kind = CHECKPOINTS[kind]
-        spatial = kind in ("MOVE", "APPEAR_AT_POS", "PATROL_MOVE")
+        spatial = kind in ("MOVE", "APPEAR_AT_POS", "PATROL_MOVE", "MAP_OFFSET_MOVE")
         steps.append([kind, point(step["position"]) if spatial and step.get("position") else step.get("time", 0)])
-    return dict(mode={0: "WALK", 1: "FLY"}.get(route["motionMode"], route["motionMode"]), start=point(route["startPosition"]),
+        offset = fixed_offset(step.get("reachOffset"))
+        if spatial and any(offset) and not step.get("randomizeReachOffset"):
+            steps[-1].append(offset)
+    spawn = fixed_offset(route.get("spawnOffset"))
+    return dict(**({"spawnOffset": spawn} if any(spawn) else {}), mode={0: "WALK", 1: "FLY"}.get(route["motionMode"], route["motionMode"]), start=point(route["startPosition"]),
                 end=point(route["endPosition"]), steps=steps, diagonal=route.get("allowDiagonalMove", False))
 
 
@@ -63,6 +71,7 @@ def timeline_data(level):
     gates = 0
     for wi, wave in enumerate(level.get("waves") or [], 1):
         cursor += wave.get("preDelay") or 0
+        wave_start, wave_gates = cursor, gates
         pending = False
         for fi, fragment in enumerate(wave.get("fragments") or [], 1):
             cursor += fragment.get("preDelay") or 0
@@ -89,6 +98,8 @@ def timeline_data(level):
                 span = max(span, delay + duration)
                 barrier |= bool(action.get("blockFragment"))
             item = dict(start=round(cursor, 3), gates=gates)
+            if gates == wave_gates:
+                item["waveOffset"] = round(cursor - wave_start, 3)
             if groups:
                 item["groups"] = groups
             if barrier:

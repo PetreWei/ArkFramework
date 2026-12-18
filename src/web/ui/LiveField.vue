@@ -61,7 +61,18 @@ watch(()=>field.value&&session.live?.stage,async(id,_,cleanup)=>{
     if(!stale&&detail)data.value=detail
   }catch{ /* Speed control remains available without level data. */ }
 },{immediate:true})
-const grid=computed(()=>tiles(data.value?.cells||[]))
+const grid=computed(()=>{
+  const cells=data.value?.cells||[]
+  const live=new Map(field.value?.tiles?.map(tile=>[coordName(tile.y,tile.x),tile]))
+  return tiles(cells,info.value).map(cell=>{
+    const tile=live.get(cell.label)
+    const observed=!!tile?.observed
+    const changed=observed&&(cell.terrain!==tile.terrain||
+      (tile.mobility!==undefined&&cell.mobility!==undefined&&String(tile.mobility)!==cell.mobility))
+    return {...cell,observed,changed,obstacle:tile?.obstacle,hole:tile?.hole}
+  })
+})
+const observedGrid=computed(()=>grid.value.length>0&&grid.value.every(c=>c.observed))
 const units=computed(()=>{
   const board=data.value
   if(!board)return []
@@ -214,6 +225,9 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
     <svg v-if="data?.cells[0]?.length" :viewBox="[0,0,data.cells[0].length*50,data.cells.length*50].join(' ')">
       <g v-for="cell in grid" :key="cell.label" :transform="'translate('+cell.x*50+' '+cell.y*50+')'">
         <rect width="48" height="48" :fill="range.has(cell.label)?'#93642c':cell.fill" :stroke="range.has(cell.label)?'#ffd587':'none'" rx="3"/>
+        <rect v-if="cell.changed" width="48" height="48" fill="none" stroke="#eba653" stroke-dasharray="4 2"/>
+        <circle v-if="cell.hole" cx="24" cy="24" r="12" fill="#090f17"/>
+        <path v-else-if="cell.obstacle" d="M14 14L34 34M34 14L14 34" stroke="#ffa88a" stroke-width="3"/>
         <text x="4" y="13" fill="#ffffff90" font-size="10">{{cell.label}}</text>
       </g>
       <g v-if="previewCard" class="previewTiles">
@@ -249,6 +263,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <span v-if="previewCard.cost!=null">DP {{returned?.cost!=null?returned.cost+' → ':''}}{{previewCard.cost}}</span>
         <span v-if="returned?.change!=null" :title="t('含同期回费和其他变化','Includes recovery and other simultaneous changes')">{{t("离场净变化","Net DP on exit")}} {{returned.change>0?'+':''}}{{returned.change}}</span>
         <span v-if="previewCard.cooldown!=null&&previewCard.cooldown>0">{{t("再部署","Redeploy")}} {{previewCard.cooldown.toFixed(1)}}s</span>
+        <span v-if="grid.length">{{observedGrid?t("实时地形","Live terrain"):t("静态地形","Static terrain")}}</span>
         <span v-if="candidates">{{t("候选格","Candidate tiles")}} {{candidates.size}}</span>
         <span v-else>{{t("部署数据不完整","Incomplete placement data")}}</span>
         <template v-if="anchor">

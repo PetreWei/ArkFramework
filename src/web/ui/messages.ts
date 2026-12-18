@@ -1,5 +1,8 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "休整":["休整","休憩","휴식"],
+  "实时地形":["即時地形","リアルタイム地形","실시간 지형"],
+  "静态地形":["靜態地形","静的地形","정적 지형"],
   "撤退返费估算":["撤退返費估算","撤退時の推定返却コスト","예상 퇴각 반환 코스트"],
   "召唤者":["召喚者","召喚者","소환자"],
   "离场净变化":["離場淨變化","退場時のコスト差","퇴장 시 순 코스트 변화"],

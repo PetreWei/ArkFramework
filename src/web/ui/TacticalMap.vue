@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {groundObstacles,prioritize,remainingTiles,enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {timingFor,groundObstacles,prioritize,remainingTiles,enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -41,7 +41,7 @@ const trace=computed(()=>{
 const path=computed(()=>trace.value?.nodes??checkpoints(data,ui.selected))
 const selectedRadius=computed(()=>enemyRadius(info?.enemies?.[data.enemies[spawn.value?.enemy]?.id]))
 const previewTrack=computed(()=>trace.value&&spawn.value
-  ?trajectory(trace.value,enemySpeed(data.enemies[spawn.value.enemy],info?.stats),0,spawnOffset(spawn.value,ui.ordinal)):[])
+  ?trajectory(trace.value,enemySpeed(data.enemies[spawn.value.enemy],info?.stats),0,spawnOffset(spawn.value,ui.ordinal),timingFor(info?.timeline,spawn.value)?.waveOffset):[])
 function inspect(index:number,ordinal=0){
   const event=data.events[index]
   if(!event)return
@@ -486,7 +486,7 @@ defineExpose({pause,inspectTile(label:string){
             <circle v-for="([x,y],i) in trace?.nodes??path" :key="i" :cx="x" :cy="y" r="4" fill="#ffd071" stroke="#473720" stroke-width="2"/>
             <g v-for="(wait,i) in trace?.waits.filter(w=>!w.hidden)" :key="i" :transform="'translate('+wait.point.join(' ')+')'">
               <rect x="-22" y="-20" width="44" height="15" rx="3" fill="#362810"/>
-              <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':wait.kind==='WAIT_FOR_PLAY_TIME'?'T':'F' }}{{ wait.time }}s</text>
+              <text y="-9" fill="#ffd071" text-anchor="middle" font-size="10">{{ wait.kind==='WAIT_BOSSRUSH_WAVE'?t("休整","Rest"):(wait.kind==='WAIT_FOR_SECONDS'?'+':wait.kind.includes('WAVE')?'W':wait.kind==='WAIT_FOR_PLAY_TIME'?'T':'F')+wait.time+'s' }}</text>
             </g>
             <RoutePreview v-if="trace&&!trace.incomplete&&ui.clock<0" :key="ui.selected" :radius="selectedRadius" :track="previewTrack" :lines="trace.lines" :speed="playing?rate:0"><EnemyIcon class="selected" :enemy="data.enemies[spawn.enemy]" :index="spawn.enemy"/></RoutePreview>
           </g>
