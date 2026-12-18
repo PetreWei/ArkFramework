@@ -147,7 +147,12 @@ export function clockLabel(timing:FragmentTiming|undefined,offset:number){
   return (timing?"≈":"+")+seconds+"s"+(timing?.gates?" + Δ":"")
 }
 
+export type BriefingEntry={
+  phase:"before"|"during"|"after";key:string;files:Record<string,string>
+  wave?:number;fragment?:number;delay?:number
+}
 export type TacticalData={
+  briefings?:BriefingEntry[]
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
   runes?:[string,Record<string,string|number>][]
   tileParams?:Record<string,Record<string,string|number>>

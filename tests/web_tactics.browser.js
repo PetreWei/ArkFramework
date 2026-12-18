@@ -277,5 +277,28 @@ async page=>{
   check(!await el(".projectedTarget").count(),"Hidden target selected")
   await page.getByRole("checkbox",{name:"Reveal",exact:true}).check()
   check(await el(".projectedTarget").count()===1,"Reveal did not restore candidate")
-  return "0-1 hit estimates, 1-7 placement, timeline filters, stage switching and TR-1 inspection passed"
+  await el("#tab-briefing").click()
+  await el(".brief .hint").first().waitFor({timeout:5000})
+  check(await el(".brief nav button").count()===3,"0-1 script phases")
+  check(await el(".brief article").count()===1,"Story spoilers")
+  for(const name of ["Before battle","After battle"]){
+    await el(".brief nav button").filter({hasText:name}).click()
+    await el(".brief article").nth(1).waitFor({timeout:5000})
+  }
+  await el("#selectStage").click()
+  await el("#search").fill("TR-14")
+  await el('[data-stage="tr_14"]').click()
+  await el("#closeTerminal").click()
+  await el("#tab-briefing").click()
+  await el(".brief .hint").nth(1).waitFor({timeout:5000})
+  check(await el(".brief mark").first().innerText()==="Shaw","Tutorial keyword")
+  check((await el(".brief").innerText()).includes("Dobermann"),"Tutorial portrait speaker")
+  for(const locale of ["zh-CN","zh-TW","ja","ko","en"]){
+    await el("#lang").selectOption(locale)
+    await page.waitForFunction(l=>document.documentElement.lang===l,locale)
+    await el(".brief .hint").nth(1).waitFor({timeout:5000})
+  }
+  await el(".brief .pits button").filter({hasText:"C6"}).click()
+  await el('[data-label="C6"].sel').waitFor({state:"attached",timeout:3000})
+  return "TR-14 and 0-1 briefings, 0-1 hit estimates, 1-7 placement, timeline filters, stage switching and TR-1 inspection passed"
 }

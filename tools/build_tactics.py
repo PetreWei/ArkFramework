@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import re
+from briefing import Briefings
 from inspection import generate_inspection
 from build_previews import level_key, read, write
 
@@ -248,9 +249,11 @@ def generate(data, locales, previews, out):
     write(out / "metadata.json", dict(units=units, timing=timing_metadata(data, chars, skills), ranges={
         k:[[p["col"],p["row"]] for p in v["grids"]] for k,v in ranges.items()}))
     handbook = read(data / "excel/enemy_handbook_table.json")["enemyData"]
+    briefings = Briefings(data, out)
     notes = {}
     for lang, region in [("zh-CN","cn"),("zh-TW","tw"),("en","en"),("ja","jp"),("ko","kr")]:
         excel = data / "excel" if region == "cn" else locales / region / "gamedata/excel"
+        briefings.locale(lang, excel)
         generate_inspection(excel, lang, out)
         descriptions = {k:v["name"] for k,v in read(excel / "character_table.json").items() if k.startswith("trap_")}
         enemies = read(excel / "enemy_handbook_table.json")["enemyData"]
@@ -285,6 +288,8 @@ def generate(data, locales, previews, out):
             damage = handbook.get(enemy_id, {}).get("damageType")
             if damage:
                 profile["damage"] = damage
+        if entries := briefings.stage(key, level):
+            doc['briefings'] = entries
         doc.update(id=key, notes=notes.get(key, {}))
         write(out / ("stage-" + key + ".json"), doc)
         count += 1

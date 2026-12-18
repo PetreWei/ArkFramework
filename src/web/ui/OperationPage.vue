@@ -4,6 +4,7 @@ import {nameOf,roster} from "./roster"
 import {catalog,preferences,session} from "./stores"
 import StrategyFile from "./StrategyFile.vue"
 import OperatorPicker from "./OperatorPicker.vue"
+import Briefing from "./Briefing.vue"
 import StageRecords from "./StageRecords.vue"
 import TacticalMap from "./TacticalMap.vue"
 import Enemies from "./Enemies.vue"
@@ -18,9 +19,10 @@ import Terminal from "./Terminal.vue"
 import { fixedSquad, type StageView } from "./stageCatalog"
 const {view} = defineProps<{view:StageView}>()
 import {t} from "./i18n"
-const panes = ["enemies", "timeline","details","records"] as const
+const panes = ["enemies", "timeline","briefing","details","records"] as const
 type Pane = typeof panes[number]
 const labels = computed(()=>({
+  briefing:t("简报","Briefing"),
   details:t("关卡详情","Stage details"),records:t("本关记录","Records"),
   enemies:t("敌人情报","Enemies"),
   timeline:view.current.category==="DUEL"?t("回合","Rounds"):t("时间轴","Timeline")
@@ -159,7 +161,6 @@ const map=ref<InstanceType<typeof TacticalMap>>()
               </div>
             </details>
             <p v-if="info?.excluded.length">{{ t("禁用干员","Excluded operators") }} · {{ info.excluded.map(nameOf).join(" / ") }}</p>
-            <p v-if="briefing" class="briefing">{{ briefing }}</p>
             <div v-if="view.details" class="counts">
               <span>{{ t("战术地图","Tactical map") }} <b>{{ view.details.cells[0]?.length }} × {{ view.details.cells.length }}</b></span>
               <span>{{ t("路线","Route") }} <b>{{ view.details.routes.length }}</b></span>
@@ -168,6 +169,10 @@ const map=ref<InstanceType<typeof TacticalMap>>()
               <span v-if="excluded">{{ t("不计入总数","Excluded from total") }} <b>{{ excluded }}</b></span>
             </div>
           </div>
+        </section>
+        <section v-else-if="active==='briefing'" id="panel-briefing" role="tabpanel" aria-labelledby="tab-briefing">
+          <Briefing v-if="info" :key="view.current.id" :entries="info.briefings||[]" :note="briefing" :pits="special.filter(c=>c.pit).map(c=>c.label)" @inspect="map?.inspectTile($event)"/>
+          <p v-else class="scripted">{{t("本地缺少关卡文件","Level file unavailable locally")}}</p>
         </section>
         <section v-else-if="active==='records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records">
           <StageRecords :key="view.current.id" :view="view"/>
@@ -199,7 +204,6 @@ const map=ref<InstanceType<typeof TacticalMap>>()
 .mapRules{overflow-wrap:anywhere;max-height:14rem;overflow:auto;line-height:1.6}.mapRules summary{color:var(--mint);cursor:pointer}
 .mechanics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .mechanics button{padding:6px 10px;font-size:13px}
-.briefing{white-space:pre-line;line-height:1.55;max-width:82ch}
 .stageStats b{color:var(--mint)}
 
 .operation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"squad stage";--row-height:max(340px,calc(100dvh - var(--top,69px) - 24px));grid-template-rows:var(--row-height);grid-auto-rows:var(--row-height);gap:14px;padding:12px 0;overflow-anchor:none}

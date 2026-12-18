@@ -11,7 +11,8 @@ const excel=table=>read(join(data,"excel",table+".json"))
 const {units,ranges,timing}=read(process.argv[3]??join(root,"metadata.json"))
 const chars={...excel("character_table"),...excel("char_patch_table").patchChars}
 const skills=excel("skill_table")
-const report={runeStages:0,restrictedStages:0,obstacleStages:0,parameterStages:0,operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
+const scripts=new Set()
+const report={briefingStages:0,scripts:0,runeStages:0,restrictedStages:0,obstacleStages:0,parameterStages:0,operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
   movingUnknown:0,mapOffsets:0,waveWaits:0,bossRest:0,unsupportedSteps:0,patrol:0,adjustedSamples:0,historySamples:0,totalMismatches:0,errors:0}
 function check(ok,id){
   if(!ok&&++report.errors<=10)console.error("Mismatch",id)
@@ -42,9 +43,26 @@ for(const [id,op] of Object.entries(chars)){
 }
 const stages=new Map()
 for(const file of readdirSync(root)){
-  if(!/^stage-(?!inspect-|abilities-).*\.json$/.test(file))continue
+  if(!/^stage-(?!brief-|inspect-|abilities-).*\.json$/.test(file))continue
   const d=read(join(root,file))
   report.stages++
+  if(d.briefings?.length)report.briefingStages++
+  for(const item of d.briefings??[]){
+    check(["before","during","after"].includes(item.phase),file+" story phase")
+    if(item.phase==="during")check(!!d.timeline[item.wave+":"+item.fragment],file+" story fragment")
+    for(const key of Object.values(item.files)){
+      if(scripts.has(key))continue
+      scripts.add(key)
+      report.scripts++
+      if(!/^brief-(zh-CN|zh-TW|en|ja|ko)-[a-f0-9]{24}$/.test(key)){
+        check(false,file+" script key")
+        continue
+      }
+      const path=join(root,"stage-"+key+".json")
+      const lines=existsSync(path)&&read(path).lines
+      check(lines?.length>0&&lines.every(line=>line.parts?.every(p=>typeof p==="string")),file+" script text")
+    }
+  }
   if(d.runes?.length)report.runeStages++
   if(groundObstacles(d).size)report.obstacleStages++
   const params=Object.keys(d.tileParams??{})
