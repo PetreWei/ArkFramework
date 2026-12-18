@@ -8,7 +8,7 @@ const readline = require("node:readline")
 
 async function run() {
   const [exe, data, name] = process.argv.slice(2)
-  if (!["connection", "retry", "settings", "capacity", "tactics"].includes(name)) throw Error("Unknown fixture")
+  if (!["connection", "retry", "settings", "capacity", "tactics", "inspection"].includes(name)) throw Error("Unknown fixture")
   const root = fs.mkdtempSync(path.join(process.cwd(), "browser-test-"))
   const link = path.join(root, "data")
   fs.mkdirSync(path.join(root, "config"))

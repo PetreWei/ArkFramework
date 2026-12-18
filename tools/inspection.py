@@ -20,7 +20,7 @@ def describe(row, field="description"):
     return re.sub(r"\{(-?)([^{}:]+)(?::([^{}]*))?\}", replace, text).replace("\\n", "\n").strip()
 
 
-def candidates(group):
+def candidates(group, field=None):
     result = []
     for row in (group or {}).get("candidates") or []:
         if row.get("isHideTalent") or row.get("tokenKey"):
@@ -29,7 +29,14 @@ def candidates(group):
         text = "\n".join(filter(None, [describe(row, field) for field in
                          ("description", "overrideDescripton", "additionalDescription")])) or describe(row, "upgradeDescription")
         if text:
-            result.append(dict(elite=int(str(gate.get("phase", 0)).split("_")[-1]),
+            meta = {}
+            if field == "overrideTraitDataBundle":
+                meta["trait"] = "replace" if row.get("overrideDescripton") else "append"
+            if field == "addOrOverrideTalentDataBundle" and row.get("talentIndex", -1) >= 0:
+                meta["talent"] = row["talentIndex"]
+            if row.get("rangeId"):
+                meta["range"] = row["rangeId"]
+            result.append(dict(**meta, elite=int(str(gate.get("phase", 0)).split("_")[-1]),
                                level=gate.get("level", 1), potential=row.get("requiredPotentialRank", 0)+1,
                                name=row.get("name"), text=text))
     return result
@@ -38,7 +45,8 @@ def candidates(group):
 def skill(row):
     sp = row.get("spData") or {}
     return dict(name=row.get("name"), text=describe(row), sp=sp.get("spCost"),
-                initial=sp.get("initSp"), duration=row.get("duration"), mode=row.get("skillType"))
+                initial=sp.get("initSp"), duration=row.get("duration"), mode=row.get("skillType"),
+                recovery=sp.get("spType"), charges=sp.get("maxChargeTime"))
 
 
 def generate_inspection(excel, lang, out):
@@ -68,7 +76,7 @@ def generate_inspection(excel, lang, out):
         for mid in equip.get(key) or []:
             ranks[mid] = [[rows for part in phase.get("parts") or [] if not part.get("isToken")
                            for field in ("overrideTraitDataBundle", "addOrOverrideTalentDataBundle")
-                           if (rows := candidates(part.get(field)))]
+                           if (rows := candidates(part.get(field), field))]
                           for phase in modules.get(mid, {}).get("phases", [])]
         add(key, dict(text=describe(char), traits=candidates(char.get("trait")),
                       talents=[candidates(t) for t in char.get("talents") or []],

@@ -2,8 +2,8 @@ import {shallowRef,watch} from "vue"
 import {json} from "./api"
 import {preferences,session} from "./stores"
 
-export type Effect={elite:number;level:number;potential:number;name?:string;text:string}
-type Skill={name:string;text:string;sp:number;initial:number;duration:number;mode:string}
+export type Effect={trait?:"replace"|"append";talent?:number;range?:string;elite:number;level:number;potential:number;name?:string;text:string}
+type Skill={recovery?:string|number;charges?:number;name:string;text:string;sp:number;initial:number;duration:number;mode:string}
 export type Profile={text:string;traits:Effect[];talents:Effect[][];skills:Skill[][];modules:Record<string,Effect[][][]>}
 export type Device={name:string;text:string;skills:Skill[]}
 export type Handbook={text:string;parts:{title:boolean;text:string}[]}

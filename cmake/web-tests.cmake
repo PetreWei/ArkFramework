@@ -69,7 +69,7 @@ if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
   add_test(NAME browser_badge COMMAND "${ARK_NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/browser_badge.mjs" "${companion_host}" "${CMAKE_BINARY_DIR}" "${ARK_BROWSER_TEST_DATA}")
   set_tests_properties(browser_badge PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE LABELS browser)
-  foreach(fixture connection retry settings capacity tactics)
+  foreach(fixture connection retry settings capacity tactics inspection)
     add_test(NAME browser_${fixture} COMMAND "${ARK_NODE_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/browser_fixture.cjs"
       "${companion_host}" "${ARK_BROWSER_TEST_DATA}" "${fixture}")
