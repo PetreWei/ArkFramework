@@ -150,3 +150,85 @@ export function blockPartners<T extends Unit>(chosen:T|undefined,units:T[]):T[]{
     return enemy.blocked===true&&enemy.blocker===ally.instance
   })
 }
+
+// A DP delta can include passive recovery or a skill. Never label it a refund.
+type Deployment = {cost?:number; change?:number}
+function emptyDeployments(){
+  return {onField:new Map<number,Deployment>(),returned:new Map<number,Deployment>()}
+}
+
+export function deploymentTracker(){
+  let previous:RuntimeSnapshot["field"]
+  let ledger=emptyDeployments()
+  return (field:RuntimeSnapshot["field"])=>{
+    const before=previous
+    previous=field
+    if(!field||!before||field.token!==before.token||field.frame<before.frame){
+      ledger=emptyDeployments()
+      return ledger
+    }
+    if(field.frame===before.frame){previous=before;return ledger}
+    if(!before.unitsComplete||!field.unitsComplete||!field.cardsComplete||!before.cardsComplete||
+       field.frame-before.frame>framesPerSecond){
+      ledger=emptyDeployments()
+      return ledger
+    }
+    const allies=(sample:NonNullable<typeof field>)=>sample.units.filter((u):u is Unit & {instance:number}=>!u.enemy&&u.instance!=null)
+    const old=allies(before),now=allies(field)
+    const arrived=now.filter(u=>!old.some(a=>a.instance===u.instance))
+    const left=old.filter(u=>!now.some(a=>a.instance===u.instance))
+    if(!arrived.length&&!left.length)return ledger
+    const from=before.hud?.dp,to=field.hud?.dp
+    const change=arrived.length+left.length===1&&from!=null&&to!=null&&from>=0&&to>=0?to-from:undefined
+    // Several summons can share a single card. Keep each deployment separate.
+    const onField=new Map(ledger.onField),returned=new Map(ledger.returned)
+    for(const u of left){
+      const last=onField.get(u.instance)
+      onField.delete(u.instance)
+      if(u.cardUid==null||u.token)continue
+      const card=field.cards?.find(c=>c.uid===u.cardUid&&c.id===u.id&&c.inHand)
+      if(card&&!now.some(v=>v.cardUid===u.cardUid))
+        returned.set(u.cardUid,{cost:last?.cost??u.unitCost,change})
+    }
+    for(const u of arrived){
+      if(u.cardUid==null)continue
+      returned.delete(u.cardUid)
+      const card=before.cards?.find(c=>c.uid===u.cardUid&&c.id===u.id&&c.inHand)
+      if(card)onField.set(u.instance,{cost:card.cost,change})
+    }
+    ledger={onField,returned}
+    return ledger
+  }
+}
+
+export function summonOwner<T extends Unit>(unit:T|undefined,units:T[]){
+  if(!unit?.token||unit.hostCardUid==null)return
+  const matches=units.filter(a=>!a.enemy&&a.token===false&&a.cardUid===unit.hostCardUid)
+  return matches.length===1?matches[0]:undefined
+}
+
+const handClasses=["WARRIOR","SNIPER","TANK","MEDIC","SUPPORT","CASTER","SPECIAL","TOKEN","TRAP","PIONEER"]
+export function orderedHand(cards:LiveCard[],classes:Map<string,string>){
+  function order(id:string){
+    const role=classes.get(id)??(id.startsWith("token_")?"TOKEN":"TRAP")
+    const i=handClasses.indexOf(role)
+    return i<0?handClasses.length:i
+  }
+  return cards.filter(c=>c.inHand&&c.visible&&c.status!=="hidden").sort((a,b)=>{
+    const diff=(a.baseCost??a.rawCost??a.cost??Infinity)-(b.baseCost??b.rawCost??b.cost??Infinity)
+    const role=order(a.id)-order(b.id)
+    if(diff||role)return diff||role
+    const x=a.id.replaceAll("_","!"),y=b.id.replaceAll("_","!")
+    return x<y?-1:x>y?1:0
+  })
+}
+
+export function retreatEstimate(u:Unit,paid:number|undefined,base:number|undefined,branch?:string,mod?:string){
+  if(!u.withdrawable||u.token!==false||u.refundAllowed==null)return
+  if(!u.refundAllowed)return 0
+  if(paid==null||!Number.isInteger(paid)||paid<0)return
+  if(mod==="CHG-X")return paid
+  if(mod==="EXE-X")return Math.floor(paid*4/5)
+  if(base==null||!Number.isInteger(base)||base<0||!branch)return
+  return Math.min(base,branch==="charger"?paid:Math.floor(paid/2))
+}

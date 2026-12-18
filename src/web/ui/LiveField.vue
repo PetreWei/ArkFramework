@@ -4,11 +4,11 @@ import {computed,shallowRef,watch} from "vue"
 import {catalog,session} from "./stores"
 import {control} from "./runtime"
 import {image} from "./images"
-import {nameOf} from "./roster"
+import {nameOf,categories,roster} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -16,11 +16,14 @@ import type {LiveCard} from "./operationTypes"
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
 const {ranges,info}=useTacticalData(()=>field.value?session.live?.stage??"":"",false)
 const track=movementTracker()
+const observeDeployment=deploymentTracker()
+const deployments=shallowRef(observeDeployment(field.value))
 const observeSp=spTracker()
 const movement=shallowRef(track(field.value))
 const charges=shallowRef(observeSp(field.value))
 watch(field,value=>{
   movement.value=track(value)
+  deployments.value=observeDeployment(value)
   charges.value=observeSp(value)
 })
 const builds=computed(()=>new Map(session.live?.training?.map(m=>[m.id,m])))
@@ -29,7 +32,7 @@ function unitName(id:string){
   const source=summons.value.get(id)
   return source?nameOf(source)+" · "+t("召唤物","Summon"):nameOf(id)
 }
-const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])
+const hand=computed(()=>orderedHand(field.value?.cards??[],categories.value))
 const facing=(ordinal?:number)=>ordinal==null?"":(["↑","→","↓","←"][ordinal]??"")
 function cardHint(card:LiveCard){
   const {deficit,slotsFull,cooldown}=cardLimits(card,field.value?.hud)
@@ -132,6 +135,24 @@ const block=computed(()=>{
   const m=builds.value.get(u.id)
   return m?operatorStats(m)?.[6]:undefined
 })
+const owner=computed(()=>summonOwner(selectedUnit.value,units.value))
+const deployment=computed(()=>{
+  const u=selectedUnit.value
+  if(u?.instance!=null)return deployments.value.onField.get(u.instance)
+})
+const refund=computed(()=>{
+  const u=selectedUnit.value
+  if(!u||u.enemy||u.cardUid==null)return
+  const card=field.value?.cards?.find(c=>c.uid===u.cardUid&&c.id===u.id)
+  const build=builds.value.get(u.id),meta=roster.value.training[u.id]
+  const mod=build&&build.moduleLevel>0?meta?.modules.find(m=>m.id===build.module)?.code:undefined
+  return retreatEstimate(u,deployment.value?.cost??u.unitCost,card?.baseCost,meta?.branchId||meta?.branch,mod)
+})
+const returned=computed(()=>{
+  const c=previewCard.value
+  if(c?.uid==null)return
+  return deployments.value.returned.get(c.uid)
+})
 const links=computed(()=>attackLinks(selectedUnit.value,units.value))
 const sourceDamage=computed(()=>{
   const unit=selectedUnit.value,live=session.live
@@ -225,6 +246,9 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       <div v-if="previewCard" class="readout previewInfo">
         <strong>{{unitName(previewCard.id)}}</strong>
         <span>{{cardHint(previewCard)}}</span>
+        <span v-if="previewCard.cost!=null">DP {{returned?.cost!=null?returned.cost+' → ':''}}{{previewCard.cost}}</span>
+        <span v-if="returned?.change!=null" :title="t('含同期回费和其他变化','Includes recovery and other simultaneous changes')">{{t("离场净变化","Net DP on exit")}} {{returned.change>0?'+':''}}{{returned.change}}</span>
+        <span v-if="previewCard.cooldown!=null&&previewCard.cooldown>0">{{t("再部署","Redeploy")}} {{previewCard.cooldown.toFixed(1)}}s</span>
         <span v-if="candidates">{{t("候选格","Candidate tiles")}} {{candidates.size}}</span>
         <span v-else>{{t("部署数据不完整","Incomplete placement data")}}</span>
         <template v-if="anchor">
@@ -236,6 +260,12 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <button v-if="owner" class="blockLink" @click="toggle(owner.identity)">{{t("召唤者","Summoner")}} · {{owner.label}}</button>
+        <span v-if="(deployment?.cost??selectedUnit.unitCost)!=null">{{t("部署费用","Deployment cost")}} {{deployment?.cost??selectedUnit.unitCost}}</span>
+        <span v-if="refund!=null">{{t("撤退返费估算","Estimated retreat refund")}} +{{refund}} DP</span>
+        <span v-if="deployment?.change!=null" :title="t('含同期回费和其他变化','Includes recovery and other simultaneous changes')">ΔDP {{deployment.change>0?'+':''}}{{deployment.change}}</span>
+        <span v-if="selectedUnit.withdrawable===false">{{t("不可手动撤退","Cannot retreat manually")}}</span>
+        <span v-else-if="refund==null&&selectedUnit.withdrawable&&selectedUnit.refundAllowed!=null">{{selectedUnit.refundAllowed?t("允许撤退返费","Retreat refund allowed"):t("撤退不返费","No retreat refund")}}</span>
         <span v-if="selectedUnit.attackInterval">{{t("攻击间隔","Attack interval")}} {{+selectedUnit.attackInterval.toFixed(3)}}s</span>
         <span v-if="selectedUnit.attacking">{{t("攻击中","Attacking")}}</span>
         <button v-for="link in links" :key="link.identity" class="blockLink" @click="toggle(link.identity)">
