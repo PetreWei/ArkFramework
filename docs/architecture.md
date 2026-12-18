@@ -2,26 +2,7 @@
 
 The workbench host, elevated broker and game run in separate processes. The browser connects to the local workbench over loopback HTTP.
 
-```mermaid
-flowchart TB
-  UI[Browser] <-->|Local HTTP| Host
-  subgraph Workbench["ArkFramework.exe · standard user"]
-    Host[Web host and tray] <-->|Provider API| Provider[ArkWorkspace.dll]
-  end
-  Host -->|User consent| Broker["ArkFramework.exe --broker"]
-  Broker -->|Startup| Core
-  Host <-->|PluginStatus2| Core
-  subgraph Game["Game process"]
-    Core[ArkFramework.dll] --> Op[ArkOperation.dll]
-    Core --> Stats[ArkAnalytics.dll]
-    Stats -->|Battle events via core| Op
-  end
-  Provider <-->|Named pipe| Op
-  Provider <--> Store[(Local catalog and squads)]
-  Op --> Records[Trial history]
-  Records --> Provider
-  Stats --> CSV[CSV reports]
-```
+![ArkFramework runtime processes, plugin boundaries and data flow](architecture.svg)
 
 The diagram shows a full local installation. ArkOperation supplies both the workbench provider and the native operation plugin. ArkAnalytics supplies the event producer and CSV exporter. The public framework builds independently of both repositories.
 
