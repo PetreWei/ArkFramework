@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {useInspection,type Device} from "./inspection"
+import {shiftReference} from "./combatMath"
+import {shiftPath} from "./shift"
 import {flash} from "./pages"
 import {lookup} from "./rules"
 import Plans from "./Plans.vue"
@@ -332,6 +334,26 @@ function describe(c:typeof grid.value[number]){
   return [c.description,extra,terrainLabel(c),issue&&!c.hatch?issueLabel(issue):""].filter(Boolean).join(" · ")
 }
 const lockedCell=computed(()=>grid.value.find(c=>c.label===ui.locked))
+const shifting=ref(false),force=ref(2),direction=ref(0)
+const mode=ref<"push"|"effect"|"pull2"|"pull3">("push")
+const targetEnemy=computed(()=>data.enemies[spawn.value?.enemy])
+const shiftEstimate=computed(()=>{
+  const c=lockedCell.value,enemy=targetEnemy.value
+  if(!c||!info||!enemy||planning.value||ui.clock>=0||c.pit)return
+  const profile=info.enemies?.[enemy.id]
+  if(profile?.motion!=="WALK"||routeInfo.value?.mode==="FLY")return
+  const mass=profile.values.massLevel
+  const stats=shiftReference(force.value,mass)
+  if(!stats)return
+  const distance=mode.value==="pull2"?stats.pull[0]:mode.value==="pull3"?stats.pull[1]:stats[mode.value]
+  const path=shiftPath(data.cells,info.walk,obstacles.value,c.x,c.y,direction.value,distance)
+  if(!path)return
+  const label=grid.value.find(tile=>tile.x===path.x&&tile.y===path.y)?.label
+  const status=path.kind==="blocked"?t("遇阻","Blocked"):path.kind==="pit"?t("可能落穴","Possible fall"):
+    path.kind==="edge"?t("地图边界","Map edge"):t("预计终点","Estimated end")
+  return {...path,mass,distance,label,status}
+})
+watch([()=>stage,()=>ui.locked],()=>{shifting.value=false})
 const device=useInspection<Device>(()=>lockedCell.value?.device?.startsWith("trap_")?lockedCell.value.device:undefined)
 const detail=computed(()=>{
   const cell=grid.value.find(c=>c.label===(ui.locked||hover.value))
@@ -517,7 +539,11 @@ defineExpose({pause,inspectTile(label:string){
                 <EnemyIcon :class="{selected:item.index===ui.selected}" :enemy="data.enemies[item.enemy]" :index="item.enemy"/>
               </foreignObject>
             </g>
-          </g>
+        </g>
+        <g :transform="transform" v-if="shifting&&shiftEstimate" pointer-events="none" class="shiftPath">
+            <line :x1="shiftEstimate.x1" :y1="shiftEstimate.y1" :x2="shiftEstimate.x2" :y2="shiftEstimate.y2" stroke="#74f5e8" stroke-width="4"/>
+            <circle :cx="shiftEstimate.x2" :cy="shiftEstimate.y2" r="6" stroke="#101922" :fill="shiftEstimate.kind==='clear'?'#74f5e8':'#ffaa65'"/>
+        </g>
       </svg>
       <p v-else>{{ t("无地图数据","No map data") }}</p>
     </div>
@@ -567,6 +593,25 @@ defineExpose({pause,inspectTile(label:string){
       <button class="routeTest" v-if="info?.walk[lockedCell.y]?.[lockedCell.x]==='1'&&!lockedCell.pit&&!lockedCell.entry&&!lockedCell.goal" @click="toggleObstacle(lockedCell)">
         {{obstacles.has(obstacleKey(lockedCell))?t("模拟移除路障","Preview removal"):t("模拟放置路障","Preview roadblock")}}
       </button>
+      <details v-if="shiftEstimate" class="shiftTest" :open="shifting" @toggle="shifting=($event.target as HTMLDetailsElement).open">
+        <summary>{{t("位移试算","Shift preview")}} · {{targetEnemy.name}} · {{t("重量","Weight")}} {{shiftEstimate.mass}}</summary>
+        <div>
+          <select v-model="mode" :aria-label="t('位移试算','Shift preview')">
+            <option value="push">{{t("弹道推","Projectile push")}}</option>
+            <option value="effect">{{t("特效推","Effect push")}}</option>
+            <option value="pull2">{{t("拉力","Pull")}} · 2</option>
+            <option value="pull3">{{t("拉力","Pull")}} · 3</option>
+          </select>
+          <select v-model.number="force" :aria-label="t('力度等级','Force level')" :title="t('力度等级','Force level')">
+            <option v-for="n in [-1,0,1,2,3,4,5,6]" :key="n" :value="n">{{n}}</option>
+          </select>
+          <select v-model.number="direction" :aria-label="t('位移方向','Shift direction')">
+            <option v-for="(arrow,i) in ['→','↓','←','↑']" :key="arrow" :value="i">{{arrow}}</option>
+          </select>
+        </div>
+        <output>{{t("理论距离","Ideal distance")}} {{+shiftEstimate.distance.toFixed(3)}} · {{shiftEstimate.status}} {{shiftEstimate.label}}</output>
+        <small>{{t("从格心起算，拉力按起距 2 或 3 格。不计免疫、单位碰撞和特殊地形效果。","From tile center. Pull starts 2 or 3 tiles away. Ignores immunity, unit collisions and terrain effects.")}}</small>
+      </details>
       <p v-if="device?.text">{{ device.text }}</p>
       <p v-for="s in device?.skills" :key="s.name"><strong>{{ s.name }}</strong> {{ s.text }}</p>
     </aside>
@@ -609,6 +654,11 @@ defineExpose({pause,inspectTile(label:string){
 </template>
 <style scoped>
 .tileInfo{position:absolute;bottom:66px;left:10px;padding:10px 14px;width:min(330px,92%);max-height:36%;overflow:auto;line-height:1.45;background:#101922f5;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.shiftTest{margin-top:6px}
+.shiftTest summary{cursor:pointer;color:var(--mint)}
+.shiftTest div{display:flex;gap:5px;margin:5px 0}
+.shiftTest select{padding:3px 5px;min-width:0;font-size:13px}
+.shiftTest small{display:block;color:var(--muted)}
 .tileInfo b{color:var(--mint)}
 .tileInfo button{float:right;padding:1px 7px}
 .tileInfo .routeTest{float:none;margin-top:6px}

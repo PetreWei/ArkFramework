@@ -88,7 +88,7 @@ function choose(index:number) {
           </div>
           <details v-if="shift" class="shift">
             <summary>{{t("推拉参考","Shift reference")}} · {{t("重量","Weight")}} {{extra.values.massLevel}}</summary>
-            <label>{{t("力度等级","Force level")}} <select v-model.number="force"><option v-for="n in [0,1,2,3,4,5,6]" :key="n" :value="n">{{n}}</option></select></label>
+            <label>{{t("力度等级","Force level")}} <select v-model.number="force"><option v-for="n in [-1,0,1,2,3,4,5,6]" :key="n" :value="n">{{n}}</option></select></label>
             <label><input v-model="redirected" type="checkbox"> {{t("方向推转径向","Redirected push")}} (−2)</label>
             <div>{{t("推距（弹道 / 特效）","Push (projectile / effect)")}} ≈ {{+shift.push.toFixed(3)}} / {{+shift.effect.toFixed(3)}}</div>
             <div>{{t("拉距（起距 2 / 3 格）","Pull (starting 2 / 3 tiles away)")}} ≈ {{+shift.pull[0].toFixed(3)}} / {{+shift.pull[1].toFixed(3)}}</div>
