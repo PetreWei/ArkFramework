@@ -455,7 +455,7 @@ int serve(const std::filesystem::path& root, const Open& open, int idleSeconds) 
 }
 
 int serve_single(const std::filesystem::path& root, const Open& open, const wchar_t* eventName,
-                 const ConnectionController& controller, const std::function<bool()>& confirmUpdate) {
+                 const ConnectionController& controller, const std::function<bool()>& confirmUpdate, bool restartRequested) {
     const auto directory = runtime::directory_id(root);
     const auto& digest = build_id();
     const auto scope = std::wstring(eventName) + L".Update." + directory;
@@ -486,7 +486,7 @@ int serve_single(const std::filesystem::path& root, const Open& open, const wcha
                 continue;
             }
             broker::ScopedHandle current(OpenEventW(SYNCHRONIZE, FALSE, version.c_str()));
-            const bool restart = eligible && RestartRequest::claim(scope);
+            const bool restart = eligible && (RestartRequest::claim(scope) || restartRequested);
             if (restart || (eligible && !current.valid() && confirmUpdate)) {
                 broker::ScopedHandle request(OpenEventW(EVENT_MODIFY_STATE, FALSE, scope.c_str()));
                 if (request.valid()) {

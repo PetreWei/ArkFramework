@@ -141,7 +141,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
     const bool checkWorkspace = args && !wcscmp(args, L"--check-workspace");
     const bool check = checkWorkspace || (args && !wcscmp(args, L"--check"));
     const bool brokerMode = args && !wcscmp(args, brokerArgs);
-    const bool workbench = !args || !*args || !wcscmp(args, L"--web");
+    const bool restart = args && !wcscmp(args, L"--restart");
+    const bool workbench = restart || !args || !*args || !wcscmp(args, L"--web");
     try {
         if ((workbench || checkWorkspace) && process_elevation().value_or(true)) {
             if (checkWorkspace) return ERROR_ACCESS_DENIED;
@@ -169,7 +170,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
                     return MessageBoxW(nullptr,
                         ark::ui::switchPrompt(),
                         ark::ui::switchTitle(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
-                });
+                }, restart);
             if (result == 6) return notice(ark::ui::exiting(), result);
             return result ? notice(ark::ui::openFailed(), result) : 0;
         }

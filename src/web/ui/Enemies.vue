@@ -99,7 +99,7 @@ function choose(index:number) {
         </template>
         <div v-if="member&&hits" class="enemyStats hitComparison" :title="t('按面板攻击力分别估算，不含天赋、技能和战斗增益','Separate estimates using panel ATK. Excludes talents, skills and combat buffs.')">
           <span>{{nameOf(member.id)}} · {{t("单次伤害对比","Damage per hit")}} ≈</span>
-          <label :title="t('信赖仅用于面板预览，本地开局不传信赖值','Trust applies to the preview only. Local trials omit trust.')"><input type="checkbox" v-model="includeTrust"> {{t("计入信赖","Include trust")}}</label>
+          <label :title="t('仅切换伤害预览，不改变编队信赖','Only changes this preview. Squad trust stays unchanged.')"><input type="checkbox" v-model="includeTrust"> {{t("计入信赖","Include trust")}}</label>
           <span>{{t("物理","Physical")}} <b>{{Number(hits.physical.toFixed(2))}}</b></span>
           <span>{{t("法术","Arts")}} <b>{{Number(hits.arts.toFixed(2))}}</b></span>
           <span>{{t("真实","True")}} <b>{{Number(hits.trueDamage.toFixed(2))}}</b></span>

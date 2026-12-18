@@ -34,6 +34,7 @@ export interface RuntimeSnapshot {
   enemyRules?:boolean
   trialOptions?:boolean
   trialModifiers?:boolean
+  trialTrust?:boolean
   presetFormations?: boolean
   trainingGrounds?: string[]
   connected: boolean

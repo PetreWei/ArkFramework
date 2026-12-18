@@ -19,6 +19,8 @@ cmake --build --preset daily
 
 Open **System** to check the installation and connection status. Closing the browser leaves the host in the Windows tray. Choose **Quit workbench** to stop it.
 
+Use `ArkFramework.exe --restart` after a local deployment to hand off the workbench in the same installation directory. This preserves the broker session. Reload updated game plugins separately while idle.
+
 ## Connect and run a trial
 
 Choose **Authorize connection** in System or the tray and approve the Windows prompt. Once monitoring starts, launch the game normally and sign in. If the broker is waiting for a new launch, restart the game. Keep the window restored.

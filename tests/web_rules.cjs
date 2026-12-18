@@ -176,9 +176,13 @@ async function test() {
   context.postBattle = payload => {
     assert.equal(payload.instance, "new");
     assert.deepEqual({...payload.trialOptions},{initialCost:42,atk:125,max_hp:150,def:80});
+    assert.equal(payload.training[0].trust,37);
     sent++;
     return new Promise(resolve => { resolveStart = resolve; });
   };
+  await run('sendBattle("start")');
+  assert.equal(sent,0);
+  run('live.trialTrust=true;squad.builds[squad.team[0]]={...snapshot().members[0],trust:37}');
   const poll = run("pollBattle()");
   const launch = run('sendBattle("start")');
   await run('sendBattle("start")');
@@ -205,7 +209,7 @@ async function test() {
   assert.equal(run("runtimePhase({connected:true,queued:true,phase:3})"), "returning");
   assert.equal(run("runtimePhase({connected:true,ready:true,phase:1})"), "starting");
   assert.equal(run("runtimePhase({connected:true,suspended:true,owned:true})"), "suspended");
-  run("live.training=[]");
+  run("live.training=[];live.trialTrust=true");
   context.postBattle = async () => { sent++; return {error:"unconfirmed"}; };
   await run('sendBattle("start")');
   assert.ok(run('uncertain && sessionStorage.unconfirmed === "1"'));

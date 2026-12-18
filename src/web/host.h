@@ -18,5 +18,5 @@ using ConnectionController = std::function<Observation(ConnectionAction)>;
 int serve_single(const std::filesystem::path& root, const Open& open,
                  const wchar_t* eventName = L"Local\\ArkFramework.Web.Activate",
                  const ConnectionController& controller = {},
-                 const std::function<bool()>& confirmUpdate = {});
+                 const std::function<bool()>& confirmUpdate = {}, bool restartRequested = false);
 } // namespace ark::web
