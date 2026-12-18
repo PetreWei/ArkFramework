@@ -1,24 +1,35 @@
 <script setup lang="ts">
 import {computed,nextTick,ref,watch} from "vue"
-import {spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
+import {timingFor,clockLabel,type Schedule,spawnOffset,fragments,markers,type Intel,type Spawn} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
 const vEnemy={mounted(el:HTMLImageElement,{value}:{value:string}){roster.value.image(el,value,true)}}
-const {data,ui,canPlay}=defineProps<{duration?:number;canPlay:boolean;data:Intel;ui:Tactics}>()
+const {data,ui,canPlay,schedule}=defineProps<{schedule?:Schedule;duration?:number;canPlay:boolean;data:Intel;ui:Tactics}>()
 const emit=defineEmits<{reveal:[];pause:[]}>()
 const events=ref<HTMLElement>(),limit=ref(10)
 const active=computed(()=>data.events[ui.selected])
 const groups=computed(()=>fragments(data.events,ui.filter))
 const visible=computed(()=>groups.value.filter(g=>ui.group==="*"||ui.group===g.key))
 const currentKey=computed(()=>groups.value.find(g=>g.indexes.includes(ui.selected))?.key)
+const globalTime=ref(false)
+const stamp=(spawn:Spawn,offset:number)=>clockLabel(globalTime.value?timingFor(schedule,spawn):undefined,offset)
+function condition(spawn:Spawn){
+  const matches=timingFor(schedule,spawn)?.groups?.filter(([id,r,d])=>
+    id===data.enemies[spawn.enemy]?.id&&r===spawn.route&&Math.abs(d-spawn.delay)<0.0001)
+  if(matches?.length!==1)return ""
+  const [,,,group,pack,weight,hidden]=matches[0]
+  return [group&&t("随机组","Random group")+" "+group,pack&&t("组合","Pack")+" "+pack,
+    (group||pack)&&weight!=null?t("权重","Weight")+" "+weight:"",
+    hidden&&t("隐藏组","Hidden group")+" "+hidden].filter(Boolean).join(" · ")
+}
 const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
-  ...group, conditional:group.indexes.reduce((n,i)=>{
+  ...group, timing:timingFor(schedule,group.first), conditional:group.indexes.reduce((n,i)=>{
     const e=data.events[i]
     return n+(e.conditional||e.branch?e.count:0)
   },0), rows:group.indexes.map(index=>{
     const spawn=data.events[index]
     const dots=markers(spawn,group.duration)
-    return {index,spawn,dots,left:dots[0]||0,width:dots.length?dots[dots.length-1]-dots[0]:0}
+    return {index,spawn,dots,rule:condition(spawn),left:dots[0]||0,width:dots.length?dots[dots.length-1]-dots[0]:0}
   })
 })))
 const scrubGroup=computed(()=>visible.value.find(g=>g.key===currentKey.value))
@@ -85,7 +96,9 @@ function select(index:number) {
   <section id="timeline" style="margin-top:0">
     <div class="head">
 
-      <small>{{ t("片段内相对秒数 · 橙色为条件出兵","Seconds within fragment · Amber = conditional") }}</small>
+      <button v-if="schedule" id="globalTime" :aria-pressed="globalTime" @click="globalTime=!globalTime">{{ t("全局估算","Global estimate") }}</button>
+      <small v-if="globalTime&&schedule">{{ t("Δ 为未计入的等待时间，分支仍按片段计时","Δ excludes unknown waits. Branches use local time.") }}</small>
+      <small v-else>{{ t("片段内相对秒数 · 橙色为条件出兵","Seconds within fragment · Amber = conditional") }}</small>
       <button v-if="ui.filter>=0" id="clearEnemy" @click="clearFilter" :title="t('全部敌人','All enemies')">
         {{ data.enemies[ui.filter]?.name }} ×
       </button>
@@ -99,33 +112,35 @@ function select(index:number) {
       <span>{{ label(scrubGroup.first) }}</span>
       <input id="scrubTimeline" type="range" min="0" :max="duration??scrubGroup.duration" step="0.1" :aria-label="t('片段时间','Fragment time')"
         :value="ui.clock>=0?ui.clock:active?spawnOffset(active,ui.ordinal):0" @input="scrub">
-      <output>+{{ (ui.clock>=0?ui.clock:active?spawnOffset(active,ui.ordinal):0).toFixed(1) }}s</output>
+      <output>{{ stamp(scrubGroup.first,ui.clock>=0?ui.clock:active?spawnOffset(active,ui.ordinal):0) }}</output>
     </label>
     <label v-if="ui.clock<0 && active && active.count>1" class="spawnCursor">
       <span>{{ data.enemies[active.enemy]?.name }} · {{ ui.ordinal+1 }}/{{ active.count }}</span>
       <input type="range" min="0" :max="active.count-1" v-model.number="ui.ordinal" @input="ui.clock=-1">
       <output :class="{conditional:active.conditional||active.branch}">
-        +{{ spawnOffset(active,ui.ordinal) }}s {{ active.conditional||active.branch?t("条件","Cond."):"" }}
+        {{ stamp(active,spawnOffset(active,ui.ordinal)) }} {{ active.conditional||active.branch?t("条件","Cond."):"" }}
       </output>
     </label>
     <div class="scroll" ref="events" id="events" @scroll="more">
       <p v-if="!sections.length">{{ t("无出兵记录","No spawns") }}</p>
       <template v-for="g in sections" :key="g.key">
         <div class="group">{{ label(g.first) }}　<small>{{ t("波次 / 片段前延迟","Wave / fragment delay") }}　{{ g.first.waveDelay }}s / {{ g.first.fragmentDelay }}s</small>
+          <small v-if="g.timing?.barrier"> · {{ t("等待片段条件","Wait for fragment trigger") }}</small>
+          <small v-if="g.timing?.clear!=null"> · {{ t("等待清场","Wait for clear") }}{{ g.timing.clear>0?' ≤ '+g.timing.clear+'s':'' }}</small>
           <small v-if="g.conditional" class="conditional"> · {{ t("条件","Cond.") }} ×{{ g.conditional }}</small></div>
         <div class="event" aria-hidden="true"><small></small><div class="track">
-          <span v-for="(_,i) in 6" :key="i" class="tick" :style="{left:i*20+'%'}">{{ g.duration*i/5 }}s</span>
+          <span v-for="i in globalTime&&g.timing?[0,0.5,1]:[0,0.2,0.4,0.6,0.8,1]" :key="i" class="tick" :style="{left:i*100+'%'}">{{ globalTime&&g.timing?stamp(g.first,g.duration*i):Math.round(g.duration*i)+"s" }}</span>
         </div></div>
-        <button v-for="{index,spawn,dots,left,width} in g.rows" :key="index" class="event"
+        <button v-for="{index,spawn,dots,left,width,rule} in g.rows" :key="index" class="event"
           :class="{on:index===ui.selected,conditional:spawn.conditional||!!spawn.branch}" :aria-pressed="index===ui.selected"
-          :aria-label="data.enemies[spawn.enemy]?.name+' × '+spawn.count+' +'+spawn.delay+'s'"
-          :data-event="index" :title="data.enemies[spawn.enemy]?.name+' · '+t('间隔 ','Interval ')+spawn.interval+'s'" @click="select(index)">
+          :aria-label="data.enemies[spawn.enemy]?.name+' × '+spawn.count+' '+stamp(spawn,spawn.delay)+' '+rule"
+          :data-event="index" :title="data.enemies[spawn.enemy]?.name+' · '+t('间隔 ','Interval ')+spawn.interval+'s '+rule" @click="select(index)">
           <span class="spawnIcon"><img v-if="data.enemies[spawn.enemy]" :key="spawn.enemy" v-enemy="data.enemies[spawn.enemy].id" :alt="data.enemies[spawn.enemy].name">×{{ spawn.count }}</span>
           <span class="track" aria-hidden="true"><em :style="{left:left+'%',width:width+'%'}"></em>
             <b v-if="ui.clock>=0&&g.key===currentKey&&ui.clock<=g.duration" class="timeLine" :style="{left:100*ui.clock/g.duration+'%'}"></b>
             <i v-for="(position,k) in dots" :key="k" :style="{left:position+'%'}"></i>
           </span>
-          <small>+{{ spawn.delay }}s　{{ spawn.conditional||spawn.branch?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}</small>
+          <small>{{ stamp(spawn,spawn.delay) }}　{{ spawn.conditional||spawn.branch?t("条件","Cond."):!spawn.branch&&spawn.route>=0&&data.routes[spawn.route]?.length?t("路线 ","Route ")+(spawn.route+1):"—" }}<span v-if="rule" class="spawnRule">{{ rule }}</span></small>
         </button>
       </template>
       <button v-if="limit<visible.length" class="moreEvents" @click="limit+=10">{{ t("更多片段","More fragments") }}</button>
@@ -145,6 +160,9 @@ function select(index:number) {
 #timeline .spawnIcon{display:flex;align-items:center;gap:5px;font:12px monospace}
 .spawnIcon img{width:30px;height:30px;border:1px solid var(--line);border-radius:4px}
 #timeline .head{padding:4px 12px;gap:8px;flex-wrap:wrap}
+#globalTime[aria-pressed=true]{color:var(--mint);border-color:currentColor}
+.spawnRule{display:block;overflow-wrap:anywhere}
+#timeline .group .conditional{color:#ffbb65}
 #timeline .head select{padding-block:4px}
 #timeline .event[aria-hidden]{padding-block:0}
 #timeline .head small{font-size:11px;flex:1;min-width:120px}

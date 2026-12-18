@@ -19,6 +19,10 @@ async page=>{
   }
   await page.setViewportSize({width:1440,height:900})
   await tabs.first().press("ArrowDown")
+  await el("#globalTime").click()
+  check((await el("#events button.event small").first().innerText()).includes("≈6s"),"1-7 global spawn time")
+  await el("#globalTime").click()
+  check((await el("#events button.event small").first().innerText()).includes("+3s"),"Fragment clock")
   await el("#scrubTimeline").press("ArrowRight")
   check(Number(await el("#seekFragment").inputValue())>0,"Timeline seek")
   await el("#fragment").click()

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -128,3 +128,9 @@ assert.equal(scenario.tracks.length,9)
 assert.deepEqual(scenario.tracks[3].track[0].from,[24,124])
 assert.deepEqual(scenario.tracks[0].track[0].from,[24,74])
 assert.equal(playback(mixed,{...routes,extraRoutes:[]},[1],true).skipped,3)
+
+const schedule={"1:2":{start:3.1,gates:0},"1:3":{start:29,gates:1}}
+assert.equal(clockLabel(timingFor(schedule,base),0.2),"≈3.3s")
+assert.equal(clockLabel(timingFor(schedule,{...base,fragment:3}),3),"≈32s + Δ")
+assert.equal(clockLabel(timingFor(schedule,branchEvent),2),"+2s")
+assert.equal(clockLabel(timingFor(undefined,base),0),"+0s")

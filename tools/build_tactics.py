@@ -54,6 +54,54 @@ def enemy_details(ref, database):
                 immune=[k for k,v in base.items() if k.endswith("Immune") and v], changes=changes)
 
 
+def timeline_data(level):
+    """Nominal clock in seconds. Unknown clear waits are separate from delays."""
+    result = {}
+    cursor = 0
+    gates = 0
+    for wi, wave in enumerate(level.get("waves") or [], 1):
+        cursor += wave.get("preDelay") or 0
+        pending = False
+        for fi, fragment in enumerate(wave.get("fragments") or [], 1):
+            cursor += fragment.get("preDelay") or 0
+            span = 0
+            barrier = False
+            groups = []
+            for action in fragment.get("actions") or []:
+                if not action or not action.get("managedByScheduler", True):
+                    continue
+                kind = action.get("actionType")
+                delay = action.get("preDelay") or 0
+                duration = 0
+                if kind in ("SPAWN", 0):
+                    duration = max(0, action.get("count", 1) - 1) * (action.get("interval") or 0)
+                    pending |= not action.get("dontBlockWave", False)
+                    group = action.get("randomSpawnGroupKey")
+                    pack = action.get("randomSpawnGroupPackKey")
+                    hidden = action.get("hiddenGroup")
+                    if group or pack or hidden:
+                        groups.append([action.get("key"), action.get("routeIndex"), delay,
+                                       group, pack, action.get("weight"), hidden])
+                elif kind in ("PREVIEW_CURSOR", 1):
+                    duration = 0.3
+                span = max(span, delay + duration)
+                barrier |= bool(action.get("blockFragment"))
+            item = dict(start=round(cursor, 3), gates=gates)
+            if groups:
+                item["groups"] = groups
+            if barrier:
+                item["barrier"] = True
+                gates += 1
+            result[f"{wi}:{fi}"] = item
+            cursor += span
+        cursor += wave.get("postDelay") or 0
+        limit = wave.get("maxTimeWaitingForNextWave", -1)
+        if pending and limit != 0 and wi < len(level["waves"]):
+            item["clear"] = limit
+            gates += 1
+    return result
+
+
 def extract(level, hard, database):
     grid = level["mapData"]
     options = level.get("options") or {}
@@ -81,7 +129,7 @@ def extract(level, hard, database):
     heights = ["".join("1" if grid["tiles"][i]["heightType"] in ("HIGHLAND", 1) else "0" for i in row)
                for row in grid["map"]]
     enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
-    return dict(heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
+    return dict(timeline=timeline_data(level), heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
                 blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
                 extraRoutes=[route_data(r) for r in level.get("extraRoutes") or []],
                 routes=[route_data(r) for r in level.get("routes") or []])

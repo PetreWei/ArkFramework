@@ -106,8 +106,27 @@ export function spawnOffset(event:Spawn,ordinal:number){
 }
 
 export type RouteInfo={mode:string;start:Point;end:Point;steps:[string|number,Point|number][];diagonal:boolean}
+export interface FragmentTiming {
+  start:number
+  gates:number
+  barrier?:boolean
+  clear?:number
+  groups?:[string,number,number,string|null,string|null,number|null,string|null][]
+}
+export type Schedule=Record<string,FragmentTiming>
+
+export function timingFor(schedule:Schedule|undefined,spawn:Spawn){
+  return spawn.branch?undefined:schedule?.[spawn.wave+":"+spawn.fragment]
+}
+
+export function clockLabel(timing:FragmentTiming|undefined,offset:number){
+  const seconds=Math.round(((timing?.start??0)+offset)*1000)/1000
+  return (timing?"≈":"+")+seconds+"s"+(timing?.gates?" + Δ":"")
+}
+
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
+  timeline?:Schedule
   extraRoutes?:(RouteInfo|null)[]
   deployment?:string[];mobility?:string[];heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
   stats:Record<string,number>;notes:Record<string,string>
