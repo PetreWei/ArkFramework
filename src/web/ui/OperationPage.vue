@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {tiles} from "./intel"
+import {excludedSpawns,tiles} from "./intel"
 import {nameOf} from "./roster"
 import {catalog,preferences,session} from "./stores"
 import StrategyFile from "./StrategyFile.vue"
@@ -50,6 +50,7 @@ const info=computed(()=>{
   return {...data,stats}
 })
 provide("mapRanges",ranges)
+const excluded=computed(()=>excludedSpawns(view.details?view.details.enemies:[],info.value?.enemies))
 const special=computed(()=>view.details&&info.value?tiles(view.details.cells,info.value).filter(c=>c.device||c.blocked||c.hazard||c.portal):[])
 const briefing=computed(()=>info.value?.notes[preferences.locale]||info.value?.notes.en)
 const inspection=ref(0)
@@ -158,6 +159,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
               <span>{{ t("路线","Route") }} <b>{{ view.details.routes.length }}</b></span>
               <span>{{ t("波次","Waves") }} <b>{{ view.details.waves }}</b></span>
               <span>{{ t("常规出兵","Main spawns") }} <b>{{ view.details.total }}</b></span>
+              <span v-if="excluded">{{ t("不计入总数","Excluded from total") }} <b>{{ excluded }}</b></span>
             </div>
           </div>
         </section>
@@ -178,6 +180,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
           <div class="counts">
             <span>{{ t("波次","Waves") }} <b>{{ view.details.waves }}</b></span>
             <span>{{ t("常规出兵","Main spawns") }} <b>{{ view.details.total }}</b></span>
+            <span v-if="excluded">{{ t("不计入总数","Excluded from total") }} <b>{{ excluded }}</b></span>
             <span v-if="view.details.branchCount">{{ t("分支出兵","Branch spawns") }} <b>{{ view.details.branchCount }}</b></span>
           </div>
           <Timeline :schedule="info?.timeline" :duration="map?.duration" @pause="map?.pause()" :can-play="!!info" :data="view.details" :ui="ui" @reveal="map?.reveal()"/>

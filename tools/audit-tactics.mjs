@@ -1,0 +1,83 @@
+// Run from the checkout root with node --experimental-strip-types tools/audit-tactics.mjs.
+// Read local inputs only. Emit aggregate counts, never squad or history contents.
+import {readFileSync,readdirSync,existsSync} from "node:fs"
+import {join} from "node:path"
+import {excludedSpawns,firstCharge} from "../src/web/ui/intel.ts"
+
+const data=process.argv[2]??"../ArknightsGameData/zh_CN/gamedata"
+const root="runtime/data/tactics-v1"
+const read=file=>JSON.parse(readFileSync(file,"utf8"))
+const excel=table=>read(join(data,"excel",table+".json"))
+const {units,ranges,timing}=read(join(root,"metadata.json"))
+const chars={...excel("character_table"),...excel("char_patch_table").patchChars}
+const skills=excel("skill_table")
+const report={operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
+  movingUnknown:0,unsupportedSteps:0,patrol:0,adjustedSamples:0,historySamples:0,totalMismatches:0,errors:0}
+function check(ok,id){
+  if(!ok&&++report.errors<=10)console.error("Mismatch",id)
+}
+for(const [id,op] of Object.entries(chars)){
+  if(!id.startsWith("char_"))continue
+  report.operators++
+  const unit=units[id],table=timing.skills[id]
+  check(unit?.phases.length===op.phases.length&&table?.length===(op.skills?.length??0),id)
+  for(const [i,phase] of op.phases.entries())
+    check(unit?.phases[i]===phase.rangeId&&(!phase.rangeId||ranges[phase.rangeId]),id)
+  for(const [i,{skillId}] of (op.skills??[]).entries()){
+    const levels=skills[skillId]?.levels??[]
+    check(table?.[i]?.length===levels.length,skillId)
+    for(const [j,rank] of levels.entries()){
+      report.ranks++
+      const sp=rank.spData,charge=table?.[i]?.[j]
+      check(unit?.skills[i]?.[j]===rank.rangeId&&(!rank.rangeId||ranges[rank.rangeId]),skillId)
+      if(rank.skillType==="PASSIVE"||!sp?.spCost){check(charge===null,skillId);continue}
+      report.charges++
+      check(JSON.stringify(charge)===JSON.stringify([sp.initSp,sp.spCost,sp.spType,sp.increment])&&
+        firstCharge(charge,0,0)?.remaining===Math.max(0,sp.spCost-sp.initSp),skillId)
+    }
+  }
+}
+const stages=new Set()
+for(const file of readdirSync(root)){
+  if(!/^stage-(?!inspect-|abilities-).*\.json$/.test(file))continue
+  const d=read(join(root,file))
+  report.stages++
+  stages.add(d.id)
+  check(file==="stage-"+d.id+".json"&&d.walk.length&&d.walk.every(row=>row.length===d.walk[0].length),file)
+  for(const r of [...d.routes,...d.extraRoutes]){
+    if(!r){report.empty++;continue}
+    report.routes++
+    if(!["FLY","WALK"].includes(r.mode)){
+      report.unknownMode++
+      if(String(r.start)!==String(r.end)||r.steps.some(([,v])=>Array.isArray(v)&&String(v)!==String(r.start)))
+        report.movingUnknown++
+    }
+    if(r.steps.some(([k])=>k==="PATROL_MOVE"))report.patrol++
+    if(r.steps.some(([k])=>!["MOVE","APPEAR_AT_POS","DISAPPEAR","ALERT","WAIT_CURRENT_FRAGMENT_TIME",
+      "WAIT_FOR_SECONDS","PATROL_MOVE"].includes(k)))report.unsupportedSteps++
+  }
+}
+// Compare scheduler totals only for simple stages without random groups or branches.
+const history="runtime/trial-history"
+const catalog=excel("stage_table").stages
+for(const file of existsSync(history)?readdirSync(history):[]){
+  if(!/^\d+\.json$/.test(file))continue
+  const {stage,hud}=read(join(history,file))
+  const key=catalog[stage]?.levelId?.toLowerCase()
+  if(!key||!stages.has(stage)||!Number.isInteger(hud?.schedulerTotal))continue
+  const path=join(data,"levels",key+".json")
+  if(!existsSync(path))continue
+  const level=read(path)
+  if(Object.keys(level.branches??{}).length)continue
+  const spawns=level.waves.flatMap(w=>w.fragments.flatMap(f=>f.actions??[]))
+    .filter(a=>a&&a.managedByScheduler!==false&&["SPAWN",0].includes(a.actionType))
+  if(spawns.some(a=>a.hiddenGroup||a.randomSpawnGroupKey||a.randomSpawnGroupPackKey))continue
+  report.historySamples++
+  const {enemies}=read(join(root,"stage-"+stage+".json"))
+  const excluded=excludedSpawns(spawns.map(a=>({id:a.key,count:a.count})),enemies)
+  if(excluded)report.adjustedSamples++
+  if(hud.schedulerTotal!==spawns.reduce((n,a)=>n+a.count,0)-excluded)report.totalMismatches++
+}
+check(report.stages>0&&report.charges>0,"empty corpus")
+console.log(report)
+if(report.errors)process.exitCode=1

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
-import {firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {excludedSpawns,firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
 assert.equal(coordName(26,1),"AA2")
+const counts=[{id:"soldier",count:8},{id:"civilian",count:2}]
+assert.equal(excludedSpawns(counts),0)
+assert.equal(excludedSpawns(counts,{civilian:{notCountInTotal:true}}),2)
 const cell=key=>({key,terrain:"MELEE"})
 const cells=[[cell("tile_flystart"),cell("tile_wall")],[cell("tile_end"),cell("tile_road")]]
 const grid=tiles(cells)
@@ -39,6 +42,10 @@ const path=traceRoute(terrain,walk)
 assert.equal(path.lines[0].length,5)
 assert.ok(path.lines[0].every(([x,y])=>x!==74||y!==74))
 assert.equal(traceRoute(terrain,{...walk,mode:"FLY"}).lines[0].length,2)
+const unknown=traceRoute(terrain,{...walk,mode:"E_NUM"})
+assert.equal(unknown.incomplete,true)
+assert.deepEqual(unknown.lines,[])
+assert.deepEqual(trajectory(unknown,1,0),[])
 const blocked=traceRoute(["101","101","101"],walk)
 assert.equal(blocked.incomplete,true)
 assert.deepEqual(blocked.lines,[])
@@ -143,6 +150,10 @@ assert.equal(enemyRadius(),0)
 
 const sp=[25,40,"INCREASE_WITH_TIME",1]
 assert.equal(firstCharge(sp,20,12).ready,23)
+const missing=[null,40,"INCREASE_WITH_TIME",1]
+assert.equal(firstCharge(missing,20,12),undefined)
+assert.equal(firstCharge(missing,20,12,0).ready,60)
+assert.equal(firstCharge(sp,NaN,12).ready,undefined)
 assert.equal(firstCharge(sp,20,12,0).ready,60)
 assert.equal(firstCharge(sp,20,12,40).ready,20)
 assert.equal(firstCharge([0,5,"INCREASE_WHEN_ATTACK",1],20,0).ready,undefined)

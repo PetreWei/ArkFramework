@@ -141,13 +141,17 @@ export interface EnemyDetails {
   changes:Record<string,[number|boolean|string,number|boolean|string]>
 }
 // Database radius is in tiles. Only draw explicit ranged attacks.
+export function excludedSpawns(enemies:Pick<Enemy,"id"|"count">[],details?:Record<string,EnemyDetails>){
+  return enemies.reduce((sum,e)=>sum+(details?.[e.id]?.notCountInTotal?e.count:0),0)
+}
+
 export function enemyRadius(profile?:EnemyDetails){
   if(!profile||!["RANGED","ALL"].includes(profile.applyWay??""))return 0
   const r=profile.values.rangeRadius
   return Number.isFinite(r)&&r>0?r*50:0
 }
 type Bonus=[elite:number,level:number,potential:number,squad:number,self:number]
-type Charge=[initial:number,cost:number,recovery:string|number,rate:number]
+type Charge=[initial:number|null,cost:number,recovery:string|number,rate:number]
 export interface TimingData {
   source:string
   base:Bonus[]
@@ -168,11 +172,12 @@ export function vanguardBonus(data:TimingData,source?:BuildGate){
 export function firstCharge(skill:Charge|null|undefined,at:number|undefined,bonus:number,override?:number){
   if(!skill)return
   const [initial,cost,recovery,rate]=skill
-  const start=override??(initial+bonus)
-  if(!Number.isFinite(start)||!(cost>0)||start<0)return
+  if(override==null&&(initial==null||!Number.isFinite(initial)||!Number.isFinite(bonus)))return
+  const start=override??(initial!+bonus)
+  if(!Number.isFinite(start)||!Number.isFinite(cost)||cost<=0||start<0)return
   const remaining=Math.max(0,cost-start)
-  const delay=!remaining?0:recovery==="INCREASE_WITH_TIME"&&rate>0?remaining/rate:undefined
-  const ready=at!=null&&delay!=null?Math.ceil((at+delay)*10-1e-8)/10:undefined
+  const delay=!remaining?0:recovery==="INCREASE_WITH_TIME"&&Number.isFinite(rate)&&rate>0?remaining/rate:undefined
+  const ready=at!=null&&Number.isFinite(at)&&at>=0&&delay!=null?Math.ceil((at+delay)*10-1e-8)/10:undefined
   return {start:Math.min(start,cost),cost,remaining,recovery,ready,bonus:override==null?bonus:0}
 }
 
@@ -221,6 +226,7 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[]){
   const pixel=([x,y]:Point):Point=>[x*50+24,(rows.length-1-y)*50+24]
   const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number;hidden:boolean}[]=[]
   let last:Point|undefined=r.start, incomplete=false
+  if(r.mode!=="WALK"&&r.mode!=="FLY")return {lines,nodes,waits,incomplete:true,patrol:false}
   nodes.push(pixel(last))
   function move(to:Point){
     if(last){
