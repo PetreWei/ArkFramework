@@ -12,7 +12,10 @@ const groups=computed(()=>fragments(data.events,ui.filter))
 const visible=computed(()=>groups.value.filter(g=>ui.group==="*"||ui.group===g.key))
 const currentKey=computed(()=>groups.value.find(g=>g.indexes.includes(ui.selected))?.key)
 const sections=computed(()=>visible.value.slice(0,limit.value).map(group=>({
-  ...group, rows:group.indexes.map(index=>{
+  ...group, conditional:group.indexes.reduce((n,i)=>{
+    const e=data.events[i]
+    return n+(e.conditional||e.branch?e.count:0)
+  },0), rows:group.indexes.map(index=>{
     const spawn=data.events[index]
     const dots=markers(spawn,group.duration)
     return {index,spawn,dots,left:dots[0]||0,width:dots.length?dots[dots.length-1]-dots[0]:0}
@@ -108,7 +111,8 @@ function select(index:number) {
     <div class="scroll" ref="events" id="events" @scroll="more">
       <p v-if="!sections.length">{{ t("无出兵记录","No spawns") }}</p>
       <template v-for="g in sections" :key="g.key">
-        <div class="group">{{ label(g.first) }}　<small>{{ t("波次 / 片段前延迟","Wave / fragment delay") }}　{{ g.first.waveDelay }}s / {{ g.first.fragmentDelay }}s</small></div>
+        <div class="group">{{ label(g.first) }}　<small>{{ t("波次 / 片段前延迟","Wave / fragment delay") }}　{{ g.first.waveDelay }}s / {{ g.first.fragmentDelay }}s</small>
+          <small v-if="g.conditional" class="conditional"> · {{ t("条件","Cond.") }} ×{{ g.conditional }}</small></div>
         <div class="event" aria-hidden="true"><small></small><div class="track">
           <span v-for="(_,i) in 6" :key="i" class="tick" :style="{left:i*20+'%'}">{{ g.duration*i/5 }}s</span>
         </div></div>

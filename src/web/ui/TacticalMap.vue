@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -18,13 +18,14 @@ const field=ref<HTMLElement>(),svg=ref<SVGSVGElement>()
 const width=computed(()=>(data.cells[0]?.length||0)*50)
 const height=computed(()=>data.cells.length*50)
 const grid=computed(()=>tiles(data.cells,info))
-const path=computed(()=>checkpoints(data,ui.selected))
+const routeInfo=computed(()=>spawnRoute(info,spawn.value))
 const spawn=computed(()=>data.events[ui.selected])
 const trace=computed(()=>{
-  const r=info?.routes[spawn.value?.route]
-  if(!info||!r||!path.value.length||info.walk.length!==data.cells.length)return
+  const r=routeInfo.value
+  if(!info||!r||info.walk.length!==data.cells.length)return
   return traceRoute(info.walk,r,data.cells)
 })
+const path=computed(()=>trace.value?.nodes??checkpoints(data,ui.selected))
 const previewTrack=computed(()=>trace.value&&spawn.value
   ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0,spawnOffset(spawn.value,ui.ordinal)):[])
 function inspect(index:number,ordinal=0){
@@ -53,9 +54,16 @@ function stepFragment(direction:number){
   ui.selected=next.indexes[0]
   ui.clock=0
 }
+const assume=ref(false)
+watch([()=>currentGroup.value?.key,()=>ui.filter,()=>ui.clock<0],()=>{assume.value=false})
+function toggleAssumption(){
+  pause()
+  ui.clock=0
+  assume.value=!assume.value
+}
 const sequence=computed(()=>{
   if(!info||!currentGroup.value)return
-  const preview=playback(data,info,currentGroup.value.indexes)
+  const preview=playback(data,info,currentGroup.value.indexes,assume.value)
   return {...preview,duration:Math.max(preview.duration,currentGroup.value.duration)}
 })
 const running=ref(false)
@@ -181,13 +189,13 @@ const visiblePlan=computed(()=>Object.fromEntries(Object.entries(placements.valu
 const routeTiles=computed(()=>trace.value&&!trace.value.incomplete?routeCells(trace.value.lines):new Set<string>())
 const required=computed(()=>{
   const event=spawn.value
-  if(!event||info?.routes[event.route]?.mode!=="WALK")return
+  if(!event||!info||routeInfo.value?.mode!=="WALK")return
   const value=info.enemies?.[data.enemies[event.enemy]?.id]?.values?.blockVolume
   return value!=null&&value>0?value:undefined
 })
 const blocks=computed(()=>{
   const numbers=new Map<string,number>()
-  if(layer.value!=="route"||!spawn.value||info?.routes[spawn.value.route]?.mode!=="WALK")return numbers
+  if(layer.value!=="route"||!info||routeInfo.value?.mode!=="WALK")return numbers
   for(const [id,p] of Object.entries(visiblePlan.value)){
     if(!routeTiles.value.has(p.x+","+p.y)||info.walk[p.y]?.[p.x]!=="1"||info.heights?.[p.y]?.[p.x]!=="0")continue
     const m=members.value[id]
@@ -473,11 +481,14 @@ defineExpose({pause,inspectTile(label:string){
         <b>{{ spawn.branch||'W'+spawn.wave }} / F{{ spawn.fragment }}</b>
         <button id="nextFragment" :aria-label="t('下一片段','Next fragment')" :disabled="groupIndex+1>=groups.length" @click="stepFragment(1)">›</button>
         <span>{{ t("估算","Estimate") }} · {{ ui.clock.toFixed(1) }} / {{ sequence.duration }}s</span>
+        <button v-if="sequence.conditional" id="assumeSpawns" :aria-pressed="assume" :title="t('假设本片段所有可预览条件同时成立','Assume all previewable conditions in this fragment are met')" @click="toggleAssumption">
+          {{ assume?t("假设预览","Hypothetical"):t("包含条件出兵","Include conditional") }} ×{{ sequence.conditional }}
+        </button>
         <small v-if="sequence.skipped">{{ t("未模拟","Skipped") }} ×{{ sequence.skipped }}</small>
         <button :aria-label="t('关闭','Close')" @click="ui.clock=-1">×</button>
       </div>
       <div>
-        <button id="playFragment" :disabled="!sequence.duration" :aria-label="t('播放暂停','Play or pause')" @click="toggle">{{ running?'Ⅱ':'▶' }}</button>
+        <button id="playFragment" :disabled="!sequence.tracks.length" :aria-label="t('播放暂停','Play or pause')" @click="toggle">{{ running?'Ⅱ':'▶' }}</button>
         <input id="seekFragment" type="range" min="0" :max="sequence.duration" step="0.05" v-model.number="ui.clock" @input="pause" :aria-label="t('片段时间','Fragment time')">
         <button @click="rate=rate===4 ? 0.5 : rate*2">{{ rate }}×</button>
       </div>
@@ -515,7 +526,7 @@ defineExpose({pause,inspectTile(label:string){
         <span class="spawnReadout">{{ t("场上敌人","On map") }} · {{ moving.length }}</span>
       </template>
       <template v-else-if="spawn">
-        <select v-if="routes.length" id="routePick" :aria-label="t('路线','Route')" :value="routes.find(([r])=>r===spawn.route)?.[1]??-1" @change="selectRoute">
+        <select v-if="routes.length&&!spawn.branch" id="routePick" :aria-label="t('路线','Route')" :value="routes.find(([r])=>r===spawn.route)?.[1]??-1" @change="selectRoute">
           <option disabled value="-1">—</option>
           <option v-for="[r,i] in routes" :key="r" :value="i">{{ t('路线','Route') }} {{ r+1 }}</option>
         </select>
@@ -543,6 +554,8 @@ defineExpose({pause,inspectTile(label:string){
 .deploymentClock button{padding:3px 6px}
 .playback{position:absolute;bottom:66px;left:10px;right:10px;background:#101922ed;border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px;z-index:2}
 .playback>div{display:flex;align-items:center;gap:10px}
+.playback>div:first-child{flex-wrap:wrap;row-gap:3px}
+#assumeSpawns[aria-pressed=true]{color:#ffcb88;border-color:currentColor}
 .playback input{flex:1;min-width:0;height:20px;accent-color:#62efdb}
 .playback button:last-child{margin-left:auto}
 .playback button{padding:3px 7px;font-size:12px}

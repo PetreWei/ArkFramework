@@ -108,6 +108,7 @@ export function spawnOffset(event:Spawn,ordinal:number){
 export type RouteInfo={mode:string;start:Point;end:Point;steps:[string|number,Point|number][];diagonal:boolean}
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
+  extraRoutes?:(RouteInfo|null)[]
   deployment?:string[];mobility?:string[];heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
   stats:Record<string,number>;notes:Record<string,string>
 }
@@ -271,16 +272,25 @@ export function positionAt(track:Motion[],time:number):Point|undefined{
   return [s.from[0]+k*(s.to[0]-s.from[0]),s.from[1]+k*(s.to[1]-s.from[1])]
 }
 
-export function playback(data:Intel,info:TacticalData,indexes:number[]){
-  const paths=new Map<number,ReturnType<typeof traceRoute>>()
-  let duration=0,skipped=0
+export function spawnRoute(info:TacticalData|undefined,event:Spawn|undefined){
+  if(!event||event.route<0)return
+  return (event.branch?info?.extraRoutes:info?.routes)?.[event.route]??undefined
+}
+
+export function playback(data:Intel,info:TacticalData,indexes:number[],assume=false){
+  const paths=new Map<RouteInfo,ReturnType<typeof traceRoute>>()
+  let duration=0,skipped=0,conditional=0
   const tracks=[]
   for(const index of indexes){
     const e=data.events[index]
-    const route=info.routes[e.route]
-    if(e.branch||e.conditional||!route){skipped+=e.count;continue}
-    if(!paths.has(e.route))paths.set(e.route,traceRoute(info.walk,route,data.cells))
-    const trace=paths.get(e.route)!
+    const route=spawnRoute(info,e)
+    if(!route){skipped+=e.count;continue}
+    if(e.branch||e.conditional){
+      conditional+=e.count
+      if(!assume){skipped+=e.count;continue}
+    }
+    if(!paths.has(route))paths.set(route,traceRoute(info.walk,route,data.cells))
+    const trace=paths.get(route)!
     for(let k=0;k<e.count;k++){
       const time=spawnOffset(e,k)
       const track=trajectory(trace,Number(data.enemies[e.enemy]?.speed),time)
@@ -289,5 +299,5 @@ export function playback(data:Intel,info:TacticalData,indexes:number[]){
       tracks.push({index,k,time,track,enemy:e.enemy,route:e.route,lines:trace.lines})
     }
   }
-  return {tracks,duration:Math.ceil(duration),skipped}
+  return {tracks,duration:Math.ceil(duration),skipped,conditional}
 }

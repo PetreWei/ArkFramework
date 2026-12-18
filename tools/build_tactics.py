@@ -83,6 +83,7 @@ def extract(level, hard, database):
     enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
     return dict(heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
                 blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
+                extraRoutes=[route_data(r) for r in level.get("extraRoutes") or []],
                 routes=[route_data(r) for r in level.get("routes") or []])
 
 

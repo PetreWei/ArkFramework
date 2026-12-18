@@ -115,3 +115,16 @@ assert.deepEqual([...routeCells(disconnected.segments.map(s=>[[s.a,s.b],[s.a+s.d
 assert.deepEqual([...routeCells([[[24,24],[124,124],[24,24]]])],["0,0","1,1","2,2"])
 assert.deepEqual([...routeCells([[[124,74],[24,24]]])],["2,1","1,1","1,0","0,0"])
 assert.equal(routeCells([]).size,0)
+
+const branchEvent={...base,branch:"gate",conditional:true,route:0}
+const mixed={events:[base,branchEvent,{...base,conditional:true}],enemies:[{speed:"1"}]}
+const routes={routes:[walk],extraRoutes:[{...walk,mode:"FLY",start:[0,0]}],walk:terrain}
+const normal=playback(mixed,routes,[0,1,2])
+assert.equal(normal.tracks.length,3)
+assert.equal(normal.conditional,6)
+assert.equal(normal.skipped,6)
+const scenario=playback(mixed,routes,[0,1,2],true)
+assert.equal(scenario.tracks.length,9)
+assert.deepEqual(scenario.tracks[3].track[0].from,[24,124])
+assert.deepEqual(scenario.tracks[0].track[0].from,[24,74])
+assert.equal(playback(mixed,{...routes,extraRoutes:[]},[1],true).skipped,3)
