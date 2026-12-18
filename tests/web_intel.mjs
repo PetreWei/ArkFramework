@@ -286,3 +286,11 @@ assert.equal(places({},"unknown"),undefined)
 assert.equal(places({units:[{x:1,y:0,enemy:false}]}).size,0)
 assert.equal(places({units:[{x:1,y:0,enemy:true}]}).size,1)
 assert.equal(places({tiles:[{x:1,y:0,occupied:false,deployable:false}]}).size,0)
+
+const {blockPartners}=await import("../src/web/ui/liveModel.ts")
+const defender={...ally,instance:2},held={...foe,blocked:true,blocker:2}
+const secondHeld={...held,instance:8}
+assert.deepEqual(blockPartners(defender,[defender,held,secondHeld,foe]),[held,secondHeld])
+assert.deepEqual(blockPartners(held,[defender,held]),[defender])
+assert.deepEqual(blockPartners(defender,[{...held,blocked:false},{...held,blocker:3},{...held,hp:0}]),[])
+assert.deepEqual(blockPartners(held,[]),[])

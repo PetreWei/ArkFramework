@@ -8,7 +8,7 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -131,16 +131,24 @@ const block=computed(()=>{
   const m=builds.value.get(u.id)
   return m?operatorStats(m)?.[6]:undefined
 })
+const partners=computed(()=>blockPartners(selectedUnit.value,units.value))
+const demand=computed(()=>{
+  const u=selectedUnit.value
+  return u?.enemy?u.blockDemand??info.value?.enemies?.[u.id]?.values.blockVolume:undefined
+})
 const ground=computed(()=>{
   const u=selectedUnit.value
   if(!u||!block.value||ranges.value?.units[u.id]?.position!=="MELEE")return
+  if(u.blockUsed!=null&&!units.value.some(t=>t.enemy&&t.blocked==null))return
   const candidates=new Set<string>()
   const demands:number[]=[]
   for(const target of units.value){
+    if(!target.enemy||target.blocked!=null)continue
     const profile=info.value?.enemies?.[target.id]
-    if(groundCandidate(u,target,block.value,profile?.motion,profile?.values.blockVolume)){
+    const need=target.blockDemand??profile?.values.blockVolume??1
+    if(groundCandidate(u,target,block.value,profile?.motion,need)){
       candidates.add(target.identity)
-      demands.push(profile?.values.blockVolume??1)
+      demands.push(need)
     }
   }
   return {candidates,limit:blockLimit(block.value,demands),x:u.x*50+24,y:(data.value!.cells.length-1-u.y)*50+24}
@@ -195,6 +203,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <title>{{u.label}}</title>
         <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
         <rect v-if="nearby.has(u.identity)" class="contact" x="-1" y="-1" width="38" height="38" rx="4" fill="none" stroke-width="3" :stroke="nearby.get(u.identity)==='same'?'#e5a0ff':'#ffd587'"/>
+        <rect v-if="partners.includes(u)" class="blockPartner" x="-3" y="-3" width="42" height="42" rx="5" fill="none" stroke="#59ffbd" stroke-width="3" pointer-events="none"/>
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
@@ -220,12 +229,18 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
         <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
-        <span v-if="info?.enemies?.[selectedUnit.id]?.values.blockVolume!=null">{{t("阻挡需求","Block required")}} {{info.enemies[selectedUnit.id].values.blockVolume}}</span>
+        <span v-if="demand!=null">{{t("阻挡需求","Block required")}} {{demand}}</span>
+        <span v-if="selectedUnit.blockUsed!=null">{{t("已用阻挡","Block used")}} {{selectedUnit.blockUsed}}</span>
+        <span v-if="selectedUnit.blocked===false">{{t("未被阻挡","Unblocked")}}</span>
+        <span v-if="selectedUnit.blocked===true&&!partners.length">{{t("已被阻挡，来源未知","Blocked, source unknown")}}</span>
+        <button v-for="partner in partners" :key="partner.identity" class="blockLink" @click="toggle(partner.identity)">
+          {{selectedUnit.enemy?t("阻挡者","Blocked by"):t("正在阻挡","Blocking")}} · {{partner.label}}
+        </button>
         <span v-if="ground" class="same" :title="t('按基础阻挡数和格子边界估算，不含动态效果','Base block and tile boundaries only. Dynamic effects excluded.')">{{t("潜在地面阻挡对象","Possible ground blocks")}} {{field.unitsComplete===false?'≥':''}}{{ground.candidates.size}}</span>
         <span v-if="ground&&ground.limit<ground.candidates.size">{{t("同时阻挡上限","Concurrent limit")}} {{ground.limit}}</span>
         <span v-if="same" class="same">{{t("同格","Same tile")}} {{same}}</span>
         <span v-if="nearby.size>same" class="reach">{{selectedUnit.enemy?t("远端覆盖干员","Allies covering this tile"):t("其他格内敌人","Enemies in range on other tiles")}} {{nearby.size-same}}</span>
-        <small v-if="nearby.size||ground">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
+        <small v-if="!partners.length&&selectedUnit.blocked==null&&selectedUnit.blockUsed==null&&(nearby.size||ground)">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
       </div>
       <div v-if="enemy" class="enemy">
         <strong>{{enemy.name}}</strong>
@@ -300,6 +315,7 @@ img{pointer-events:none}
 .hand header span{color:var(--mint)}
 .hand header small{color:#ffd587}
 .handGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:230px;overflow:auto}
+.readout .blockLink{display:block;color:#59ffbd;white-space:normal;margin:0;overflow-wrap:anywhere}
 .previewTile{cursor:pointer}
 .previewTile:hover,.previewTile:focus-visible{fill:#53e5d14d;stroke-width:2}
 .previewInfo{align-items:center}

@@ -125,3 +125,13 @@ export function summonSources(builds:{id:string;skill:number}[],timing?:TimingDa
   }
   return result
 }
+
+// Instance IDs are scoped to the current trial. Never infer a link from distance.
+export function blockPartners<T extends Unit>(chosen:T|undefined,units:T[]):T[]{
+  if(!chosen?.instance||chosen.hp===0)return []
+  return units.filter(other=>{
+    if(!other.instance||other.hp===0||other.enemy===chosen.enemy)return false
+    const [enemy,ally]=chosen.enemy?[chosen,other]:[other,chosen]
+    return enemy.blocked===true&&enemy.blocker===ally.instance
+  })
+}

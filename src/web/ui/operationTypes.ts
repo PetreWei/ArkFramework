@@ -28,7 +28,7 @@ export interface RuntimeSnapshot {
     cardsComplete?:boolean
     cards?:LiveCard[]
     tiles?:{x:number;y:number;terrain?:string;occupied?:boolean;deployable?:boolean}[]
-    units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
+    units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;blocked?:boolean;blocker?:number;blockUsed?:number;blockDemand?:number;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}
   id?:string
   customSquad?:boolean
   enemyRules?:boolean

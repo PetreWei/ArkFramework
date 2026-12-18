@@ -6,7 +6,7 @@ async page=>{
   ],hud:{dp:6,slots:0},cardsComplete:true,cards:[
     {id:"char_002_amiya",uid:30,cost:18,status:"cost",visible:true,inHand:true}
   ],token:12,frame:101,speed:1,units:[
-    {id:"char_222_bpipe",x:2,y:3,hp:.75,enemy:false,sp:12,maxSp:40,range:[[2,3],[3,3]]},
+    {id:"char_222_bpipe",instance:2,x:2,y:3,hp:.75,enemy:false,sp:12,maxSp:40,range:[[2,3],[3,3]]},
     {id:"enemy_1007_slime",instance:9,x:3,y:2,hp:.4,enemy:true}
   ]}
   const commands=[]
@@ -63,6 +63,20 @@ async page=>{
   field.units[1].x=2
   field.frame++
   await panel.getByText("Same tile 1").waitFor()
+  field.units[0].blockUsed=2
+  Object.assign(field.units[1],{blocked:true,blocker:2,blockDemand:2,x:3})
+  field.frame++
+  await panel.locator(".blockLink").filter({hasText:"Blocked by"}).click({timeout:5000})
+  await panel.getByText("Block used 2").waitFor()
+  if(await panel.locator(".blockPartner").count()!==1)throw Error("Missing blocker link")
+  await panel.locator(".blockLink").filter({hasText:"Blocking"}).click()
+  field.units[1].blocker=42
+  field.frame++
+  await panel.getByText("Blocked, source unknown").waitFor()
+  field.units[1].blocked=false
+  field.frame++
+  await panel.getByText("Unblocked",{exact:true}).waitFor()
+  if(await panel.locator(".blockPartner").count())throw Error("Stale blocker")
   await panel.getByRole("button",{name:"Shortcuts"}).click()
   await panel.locator("#liveKeys input").first().press("K")
   await page.keyboard.press("Escape")
