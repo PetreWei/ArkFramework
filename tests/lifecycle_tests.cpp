@@ -851,12 +851,20 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
 void check_plugin_reload(const fs::path& input, bool web = false) {
     const auto file = fs::canonical(input);
     ARK_CHECK(file.extension() == L".dll");
-    // Only clean a directory created by this invocation. A failed run retains
-    // its diagnostics without blocking a later run when Windows recycles a PID.
-    const auto root = fs::current_path() / ("reload-check-" + std::to_string(GetCurrentProcessId()) +
-                                            "-" + std::to_string(GetTickCount64()));
+    const auto root = fs::temp_directory_path() /
+                      ("reload-check-" + std::to_string(GetCurrentProcessId()) + "-" +
+                       std::to_string(GetTickCount64()));
+    // Never remove a directory that predates this invocation.
     ARK_CHECK(fs::create_directory(root));
-    run_reload_cycles(root, file, web);
+    try {
+        run_reload_cycles(root, file, web);
+    } catch (...) {
+        // Preserve the test failure even when a DLL is still locked.
+        std::error_code error;
+        fs::remove_all(root, error);
+        if (error) fwprintf(stderr, L"Cleanup failed for %ls (%d)\n", root.c_str(), error.value());
+        throw;
+    }
     fs::remove_all(root);
     puts("PASS 5 queued plugin reloads with new shadow copies and final unload");
 }
