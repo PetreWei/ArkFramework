@@ -1,6 +1,6 @@
 import {maxSquadMembers} from "./capacity"
 import type {Placement} from "./tactics"
-import type {Intel,RangeTable,TacticalData} from "./intel"
+import {placementIssue,type Intel,type RangeTable,type TacticalData} from "./intel"
 import type {Member} from "./roster"
 import {operatorStats} from "./operatorStats"
 
@@ -16,11 +16,7 @@ export function parseUnits(raw:unknown):Units{
   return units
 }
 export function canPlace(data:Intel,info:TacticalData|undefined,ranges:RangeTable|undefined,units:Units,id:string,x:number,y:number){
-  const field=data.cells[y]?.[x],unit=ranges?.units[id]
-  if(!field||!unit||info?.excluded.includes(id)||field.terrain==="NONE")return false
-  if(field.terrain!=="ALL"&&field.terrain!==unit.position&&unit.position!=="ALL")return false
-  if(info?.blocked.some(([a,b])=>a===x&&b===data.cells.length-1-y))return false
-  return !Object.entries(units).some(([k,p])=>k!==id&&x===p.x&&y===p.y)
+  return !placementIssue(data,info,ranges,units,id,x,y)
 }
 // Scheduled times are battle-relative. Never infer them from fragment clocks.
 export function schedule(units:Units,builds:Record<string,Member>,stats:Record<string,number>){

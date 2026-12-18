@@ -21,6 +21,24 @@ export function coordName(row:number,col:number) {
     label=String.fromCharCode(65+(n-1)%26)+label
   return label+(col+1)
 }
+const positions=["NONE","MELEE","RANGED","ALL"]
+function deploymentType(cell:Cell,info:TacticalData|undefined,x:number,y:number){
+  const code=info?.deployment?.[y]?.[x]
+  return positions[Number(code)]??(positions.includes(cell.terrain)?cell.terrain:"NONE")
+}
+
+export function placementIssue(data:Intel,info:TacticalData|undefined,ranges:RangeTable|undefined,
+  units:Record<string,{x:number;y:number}>,id:string,x:number,y:number,cap=info?.stats?.characterLimit){
+  const cell=data.cells[y]?.[x],unit=ranges?.units[id]
+  if(!cell||!unit||info?.excluded.includes(id))return "restricted"
+  const row=data.cells.length-1-y
+  if(info?.devices?.[x+","+row]||Object.entries(units).some(([k,p])=>k!==id&&p.x===x&&p.y===y))return "occupied"
+  const type=deploymentType(cell,info,x,y)
+  if(type==="NONE"||info?.blocked.some(([a,b])=>a===x&&b===row))return "restricted"
+  if(type!=="ALL"&&type!==unit.position&&unit.position!=="ALL")return "position"
+  if(cap&&cap>0&&Object.keys(units).length+(units[id]?0:1)>cap)return "limit"
+}
+
 export function tiles(cells:Cell[][],info?:TacticalData) {
   return cells.flatMap((row,y)=>row.map((c,x)=>{
     const entry=c.key.startsWith("tile_start")||c.key==="tile_flystart"
@@ -32,13 +50,16 @@ export function tiles(cells:Cell[][],info?:TacticalData) {
     const pit=/^tile_(hole|blackhole)/.test(c.key)
     const portal=/^tile_(tunel|tunnel|teleport)/.test(c.key)
     const hazard=/^tile_(hole|lava|volcano|burn|corrosion|poison|infection|icemist|deepwater|water|blackhole)/.test(c.key)
-    const wall=info?.heights?info.heights[y]?.[x]==="1":c.key==="tile_wall"||c.terrain==="RANGED"
+    const terrain=deploymentType(c,info,x,y)
+    const mobility=info?.mobility?.[y]?.[x]
+    const height=info?.heights?.[y]?.[x]
+    const wall=height===undefined?c.key==="tile_wall":height==="1"
     const fill=entry?"#833a38":goal?"#20558b":c.key==="tile_forbidden"?"#1b2731":pit?"#090f17":portal?"#51426a":water?"#245369":hazard?"#673e32":wall?"#647582":"#344450"
     const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const label=coordName(bottom,x)
-    const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")+" · "+c.terrain
-    return {x,y,label,key:c.key.replace(/^tile_/,""),terrain:c.terrain,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
-      hatch:entry||goal||blocked||c.terrain==="NONE"}
+    const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")
+    return {x,y,label,key:c.key.replace(/^tile_/,""),terrain,mobility,height,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
+      hatch:!!device||blocked||terrain==="NONE"}
   }))
 }
 export function checkpoints(intel:Intel,index:number):Point[] {
@@ -87,7 +108,7 @@ export function spawnOffset(event:Spawn,ordinal:number){
 export type RouteInfo={mode:string;start:Point;end:Point;steps:[string|number,Point|number][];diagonal:boolean}
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
-  heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
+  deployment?:string[];mobility?:string[];heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
   stats:Record<string,number>;notes:Record<string,string>
 }
 export interface EnemyDetails {

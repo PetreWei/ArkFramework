@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -94,3 +94,19 @@ assert.deepEqual(positionAt(trajectory(tunnel,1,0),2),[124,124])
 const delayed=traceRoute(terrain,{...walk,steps:[["WAIT_CURRENT_FRAGMENT_TIME",6]]})
 assert.equal(trajectory(delayed,1,0,4)[0].end,2)
 assert.equal(trajectory(delayed,1,4)[0].end,6)
+
+const map={cells:[[cell("tile_road"),cell("tile_wall"),cell("tile_road")]]}
+const meta={heights:["010"],deployment:["231"],mobility:["320"],blocked:[],excluded:[],stats:{characterLimit:1}}
+const profiles={units:{a:{position:"MELEE"},b:{position:"RANGED"}}}
+const field=tiles(map.cells,meta)
+assert.equal(field[0].wall,false)
+assert.equal(field[0].terrain,"RANGED")
+assert.equal(field[1].mobility,"2")
+assert.equal(placementIssue(map,meta,profiles,{},"a",0,0),"position")
+assert.equal(placementIssue(map,meta,profiles,{},"b",0,0),undefined)
+assert.equal(placementIssue(map,meta,profiles,{a:{x:2,y:0}},"b",1,0),"limit")
+assert.equal(placementIssue(map,meta,profiles,{a:{x:2,y:0}},"a",1,0),undefined)
+assert.equal(placementIssue(map,meta,profiles,{a:{x:1,y:0}},"b",1,0),"occupied")
+assert.equal(placementIssue(map,{...meta,devices:{"1,0":"trap"}} ,profiles,{},"a",1,0),"occupied")
+assert.equal(placementIssue(map,{...meta,blocked:[[1,0]]},profiles,{},"a",1,0),"restricted")
+assert.equal(placementIssue(map,{...meta,excluded:["a"]},profiles,{},"a",1,0),"restricted")

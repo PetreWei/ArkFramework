@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import {useInspection,type Device} from "./inspection"
 import {flash} from "./pages"
-import {canPlace} from "./strategy"
 import {lookup} from "./rules"
 import Plans from "./Plans.vue"
 import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
-import {trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -152,15 +151,15 @@ watch([()=>info,()=>ranges,restoredPlan,team],()=>{
   }else flash(t("编队或地形不匹配","Squad or terrain mismatch"))
 },{immediate:true,flush:"post"})
 function legal(x:number,y:number,id:string,units=placements.value){
-  return canPlace(data,info,ranges,units,id,x,y)
+  return !placementIssue(data,info,ranges,units,id,x,y,effectiveStats.value.characterLimit)
 }
 function place(label:string,id=picked.value){
   const c=grid.value.find(c=>c.label===label)
   if(!c||!team.value.includes(id))return
   const existing=Object.keys(placements.value).find(k=>placements.value[k].x===c.x&&placements.value[k].y===c.y)
   if(existing){picked.value=existing;return}
-  if(!legal(c.x,c.y,id))return
-  if(!placements.value[id]&&info&&effectiveStats.value.characterLimit>0&&Object.keys(placements.value).length>=effectiveStats.value.characterLimit)return
+  const issue=placementIssue(data,info,ranges,placements.value,id,c.x,c.y,effectiveStats.value.characterLimit)
+  if(issue){flash(issueLabel(issue));return}
   const facing=picked.value===id?turn.value:placements.value[id]?.turn??0
   placements.value[id]={x:c.x,y:c.y,turn:facing,at:placements.value[id]?.at}
   picked.value=id
@@ -227,9 +226,23 @@ function jump(delta:number){
   ui.route=true
 }
 
+function issueLabel(issue:string){
+  if(issue==="limit")return t("部署上限","Deployment limit")
+  if(issue==="occupied")return t("已占用","Occupied")
+  if(issue==="position")return t("部署类型不符","Incompatible position")
+  return t("不可部署","Restricted")
+}
+function terrainLabel(c:typeof grid.value[number]){
+  const height=c.height===undefined?"":c.wall?t("高台","High ground"):t("低地","Low ground")
+  const movement=[t("禁止通行","Impassable"),t("仅地面通行","Ground only"),t("仅飞行通行","Air only"),t("地空通行","Ground and air")][Number(c.mobility)]
+  const slot=c.hatch?issueLabel(c.device?"occupied":"restricted"):c.terrain==="MELEE"?t("近战位","Melee"):
+    c.terrain==="RANGED"?t("远程位","Ranged"):t("近远程位","Melee or ranged")
+  return [height,movement,slot].filter(Boolean).join(" · ")
+}
 function describe(c:typeof grid.value[number]){
-  const extra=c.device?names[c.device]||c.device:c.blocked?t("不可部署","Restricted"):""
-  return [c.description,extra].filter(Boolean).join(" · ")
+  const extra=c.device?names[c.device]||c.device:""
+  const issue=planning.value&&picked.value&&placementIssue(data,info,ranges,placements.value,picked.value,c.x,c.y,effectiveStats.value.characterLimit)
+  return [c.description,extra,terrainLabel(c),issue&&!c.hatch?issueLabel(issue):""].filter(Boolean).join(" · ")
 }
 const lockedCell=computed(()=>grid.value.find(c=>c.label===ui.locked))
 const device=useInspection<Device>(()=>lockedCell.value?.device?.startsWith("trap_")?lockedCell.value.device:undefined)
@@ -440,7 +453,7 @@ defineExpose({pause,inspectTile(label:string){
     <aside v-if="lockedCell&&!planning&&ui.clock<0" class="tileInfo">
       <button @click="ui.locked=''" :aria-label="t('关闭','Close')">×</button>
       <b>{{ lockedCell.label }} · {{ device?.name||names[lockedCell.device||'']||lockedCell.device||lockedCell.key }}</b>
-      <div>{{ lockedCell.blocked||lockedCell.hatch?t("不可部署","Restricted"):lockedCell.terrain }}</div>
+      <div>{{ terrainLabel(lockedCell) }}</div>
       <p v-if="device?.text">{{ device.text }}</p>
       <p v-for="s in device?.skills" :key="s.name"><strong>{{ s.name }}</strong> {{ s.text }}</p>
     </aside>

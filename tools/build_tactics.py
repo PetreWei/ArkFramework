@@ -68,12 +68,20 @@ def extract(level, hard, database):
                 x, y = point(unit["position"])
                 devices[f"{x},{y}"] = (unit.get("inst") or {}).get("characterKey")
                 blocked.append([x, y])
-    walk = ["".join("1" if grid["tiles"][i].get("passableMask") in ("ALL", "WALK_ONLY", 1, 3) else "0" for i in row)
-            for row in grid["map"]]
+    # Deployment, elevation and movement are independent tile attributes.
+    def masks(field, names):
+        codes = {name: str(i) for i, name in enumerate(names)}
+        codes.update({i: str(i) for i in range(len(names))})
+        return ["".join(codes.get(grid["tiles"][i].get(field), "?") for i in row)
+                for row in grid["map"]]
+
+    deployment = masks("buildableType", ("NONE", "MELEE", "RANGED", "ALL"))
+    mobility = masks("passableMask", ("NONE", "WALK_ONLY", "FLY_ONLY", "ALL"))
+    walk = ["".join("1" if code in "13" else "0" for code in row) for row in mobility]
     heights = ["".join("1" if grid["tiles"][i]["heightType"] in ("HIGHLAND", 1) else "0" for i in row)
                for row in grid["map"]]
     enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
-    return dict(heights=heights, devices=devices, enemies=enemies, stats=stats,
+    return dict(heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
                 blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
                 routes=[route_data(r) for r in level.get("routes") or []])
 
