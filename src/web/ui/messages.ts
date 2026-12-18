@@ -1,5 +1,8 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "覆盖格":["覆蓋格","範囲内","범위 내"],
+  "路线覆盖":["路線覆蓋","ルート範囲","경로 범위"],
+  "非医疗基础范围与地面阻挡数，不含动态效果":["非醫療基礎範圍與地面阻擋數，不含動態效果","医療以外の基本範囲と地上のブロック数。動的効果は除外","의료 제외 기본 범위와 지상 저지 수. 동적 효과 제외"],
   "近远程位":["近遠程位","近距離・遠距離","근거리·원거리"],
   "远程位":["遠程位","遠距離","원거리"],
   "近战位":["近戰位","近距離","근거리"],

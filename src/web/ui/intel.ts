@@ -194,6 +194,30 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[]){
   return {lines,nodes,waits,incomplete,patrol:!!patrolStart}
 }
 
+// Traverse cell boundaries between tile centers. A corner touch does not count.
+// Each line starts independently so portal crossings never fill the gap.
+export function routeCells(lines:Point[][]){
+  const cells=new Set<string>()
+  for(const line of lines){
+    if(!line.length)continue
+    let x=Math.floor(line[0][0]/50),y=Math.floor(line[0][1]/50)
+    cells.add(x+","+y)
+    for(const [px,py] of line.slice(1)){
+      const dx=Math.floor(px/50)-x,dy=Math.floor(py/50)-y
+      const w=Math.abs(dx),h=Math.abs(dy)
+      if(!Number.isFinite(w+h)||w+h>512)return new Set<string>()
+      let i=0,j=0
+      while(i<w||j<h){
+        const cross=(2*i+1)*h-(2*j+1)*w
+        if(cross<=0){x+=Math.sign(dx);i++}
+        if(cross>=0){y+=Math.sign(dy);j++}
+        cells.add(x+","+y)
+      }
+    }
+  }
+  return cells
+}
+
 // Each segment is independent so a teleport never becomes a visible crossing.
 export function routeSegments(lines:Point[][]){
   let distance=0

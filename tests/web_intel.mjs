@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -110,3 +110,8 @@ assert.equal(placementIssue(map,meta,profiles,{a:{x:1,y:0}},"b",1,0),"occupied")
 assert.equal(placementIssue(map,{...meta,devices:{"1,0":"trap"}} ,profiles,{},"a",1,0),"occupied")
 assert.equal(placementIssue(map,{...meta,blocked:[[1,0]]},profiles,{},"a",1,0),"restricted")
 assert.equal(placementIssue(map,{...meta,excluded:["a"]},profiles,{},"a",1,0),"restricted")
+
+assert.deepEqual([...routeCells(disconnected.segments.map(s=>[[s.a,s.b],[s.a+s.dx,s.b+s.dy]]))],["0,0","0,1","4,0","5,0"])
+assert.deepEqual([...routeCells([[[24,24],[124,124],[24,24]]])],["0,0","1,1","2,2"])
+assert.deepEqual([...routeCells([[[124,74],[24,24]]])],["2,1","1,1","1,0","0,0"])
+assert.equal(routeCells([]).size,0)

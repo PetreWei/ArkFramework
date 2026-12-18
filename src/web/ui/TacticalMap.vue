@@ -6,7 +6,8 @@ import Plans from "./Plans.vue"
 import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
-import {placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {operatorStats} from "./operatorStats"
+import {routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -177,9 +178,27 @@ const lastPlacement=computed(()=>Math.max(0,...Object.values(placements.value).m
 watch([placements,planning,lastPlacement],()=>{planTime.value=null})
 const visiblePlan=computed(()=>Object.fromEntries(Object.entries(placements.value).filter(([,p])=>
   planTime.value===null||p.at!=null&&p.at<=planTime.value)))
+const routeTiles=computed(()=>trace.value&&!trace.value.incomplete?routeCells(trace.value.lines):new Set<string>())
+const required=computed(()=>{
+  const event=spawn.value
+  if(!event||info?.routes[event.route]?.mode!=="WALK")return
+  const value=info.enemies?.[data.enemies[event.enemy]?.id]?.values?.blockVolume
+  return value!=null&&value>0?value:undefined
+})
+const blocks=computed(()=>{
+  const numbers=new Map<string,number>()
+  if(layer.value!=="route"||!spawn.value||info?.routes[spawn.value.route]?.mode!=="WALK")return numbers
+  for(const [id,p] of Object.entries(visiblePlan.value)){
+    if(!routeTiles.value.has(p.x+","+p.y)||info.walk[p.y]?.[p.x]!=="1"||info.heights?.[p.y]?.[p.x]!=="0")continue
+    const m=members.value[id]
+    const count=m?operatorStats(m)?.[6]:undefined
+    if(count!=null)numbers.set(id,count)
+  }
+  return numbers
+})
 const areas=computed(()=>{
   if(!layer.value||!ranges)return []
-  const counts=new Map<string,number>()
+  const counts=new Map<string,Set<string>>()
   for(const [id,p] of Object.entries(visiblePlan.value)){
     const medic=lookup(id)?.category==="MEDIC"
     if(medic!==(layer.value==="medic"))continue
@@ -188,15 +207,27 @@ const areas=computed(()=>{
     const key=ranges.units[id]?.phases[m.elite]
     for(const [x,y] of attackArea(ranges.ranges[key]??[],p.x,p.y,p.turn)){
       const pos=x+","+y
-      counts.set(pos,(counts.get(pos)??0)+1)
+      if(!counts.has(pos))counts.set(pos,new Set())
+      counts.get(pos)!.add(id)
     }
   }
   return grid.value.flatMap(({x,y})=>{
-    const count=counts.get(x+","+y)??0
-    if(layer.value==="gaps"?count||info?.walk[y]?.[x]!=="1":!count)return []
-    return [{x,y,count,color:!count?"#f96262":layer.value==="medic"?"#39e5ae":"#ffbc50"}]
+    const key=x+","+y
+    const ids=counts.get(key)
+    const count=ids?.size??0
+    if(layer.value==="route"){
+      if(!routeTiles.value.has(key))return []
+    }else if(layer.value==="gaps"?count||info?.walk[y]?.[x]!=="1":!count)return []
+    return [{x,y,count,ids,color:!count?"#f96262":layer.value==="medic"?"#39e5ae":"#ffbc50"}]
   })
 })
+const routeSummary=computed(()=>{
+  const cells=areas.value
+  const need=required.value
+  return t("覆盖格","Covered tiles")+" "+cells.filter(a=>a.count).length+"/"+cells.length+
+    (need===undefined?"":" · "+t("阻挡需求","Block required")+" "+need)
+})
+watch(routeTiles,cells=>{if(!cells.size&&layer.value==="route")layer.value=""})
 const skillMode=ref(false)
 const member=computed(()=>preset?builds?.[inspection.value]:roster.value.builds[picked.value])
 const skillRange=computed(()=>{
@@ -241,6 +272,11 @@ function terrainLabel(c:typeof grid.value[number]){
 }
 function describe(c:typeof grid.value[number]){
   const extra=c.device?names[c.device]||c.device:""
+  if(planning.value&&layer.value){
+    const area=areas.value.find(a=>a.x===c.x&&a.y===c.y)
+    const owners=area?.ids?[...area.ids].map(id=>nameOf(id)).join(", "):""
+    return [c.description,extra,terrainLabel(c),owners].filter(Boolean).join(" · ")
+  }
   const issue=planning.value&&picked.value&&placementIssue(data,info,ranges,placements.value,picked.value,c.x,c.y,effectiveStats.value.characterLimit)
   return [c.description,extra,terrainLabel(c),issue&&!c.hatch?issueLabel(issue):""].filter(Boolean).join(" · ")
 }
@@ -352,6 +388,7 @@ defineExpose({pause,inspectTile(label:string){
           <option value="">{{ t("单人","Selected") }}</option>
           <option value="attack">{{ t("非医疗范围","Non-Medics") }}</option>
           <option value="medic">{{ t("医疗范围","Medics") }}</option>
+          <option v-if="routeTiles.size" value="route">{{ t("路线覆盖","Route coverage") }}</option>
           <option value="gaps">{{ t("未覆盖地面","Ground gaps") }}</option>
         </select>
         <button id="coords" :aria-pressed="ui.labels" @click="ui.labels=!ui.labels">{{ t("坐标","Grid") }}</button>
@@ -410,6 +447,11 @@ defineExpose({pause,inspectTile(label:string){
             <g v-for="(p,id) in visiblePlan" :key="id" class="placed" :transform="'translate('+p.x*50+' '+p.y*50+')'">
               <rect width="48" height="48" fill="#121b24" :stroke="picked===id?'#62efdb':'white'" stroke-width="2"/>
               <foreignObject x="3" y="3" width="42" height="42"><img v-avatar="String(id)" :alt="nameOf(String(id))" width="42" height="42"></foreignObject>
+              <g v-if="blocks.has(String(id))" class="blockBadge">
+                <rect x="1" y="31" width="22" height="16" rx="3" fill="#121b24"/>
+                <text x="12" y="43" text-anchor="middle" font-size="12" font-weight="bold"
+                  :fill="required!=null&&blocks.get(String(id))!<required?'#ff8888':'white'">{{ blocks.get(String(id)) }}</text>
+              </g>
               <path d="M41 14L52 24L41 34Z" fill="#62efdb" stroke="#0d1c26" :transform="'rotate('+p.turn*90+' 24 24)'"/>
             </g>
           </g>
@@ -488,7 +530,7 @@ defineExpose({pause,inspectTile(label:string){
       <template v-else>
       <span v-for="[color,name] in legend" :key="color"><i :style="{background:color}"></i>{{ name }}</span>
       </template>
-      <span id="coord">{{ planning?layer?t("基础范围","Base range"):skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.patrol?"↻ "+t("巡逻","Patrol"):trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
+      <span id="coord" :class="{routeSummary:planning&&layer==='route'}" :title="planning&&layer==='route'?t('非医疗基础范围与地面阻挡数，不含动态效果','Non-Medic base ranges and ground block counts. Dynamic effects excluded.'):undefined">{{ planning&&layer==='route'?routeSummary:planning?layer?t("基础范围","Base range"):skillMode?t("技能范围","Skill range"):t("基础范围","Base range"):detail || (trace&&ui.route?trace.patrol?"↻ "+t("巡逻","Patrol"):trace.incomplete?t("路线不完整","Partial route"):t("估算路线","Estimated route"):width/50+" × "+height/50) }}</span>
     </div>
   </div>
 </template>
@@ -528,6 +570,6 @@ defineExpose({pause,inspectTile(label:string){
 .legend button,.legend select{flex:none;max-width:32%;padding:4px 7px;font-size:13px}
 .legend [aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 .spawnReadout{white-space:normal;min-width:100px;line-height:1.2}
-@container (max-width:540px){#coord{display:none}.legend{gap:4px}}
+@container (max-width:540px){#coord:not(.routeSummary){display:none}.routeSummary{flex:none}.legend{gap:4px}}
 @media(max-width:860px){.legend{font-size:10px}.controls button{padding-inline:4px}}
 </style>
