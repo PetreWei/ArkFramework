@@ -8,7 +8,7 @@ import {nameOf,categories,roster} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {effectTracker,orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {stateCode,effectTracker,orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -22,8 +22,24 @@ const effectLabels=computed<Record<string,string>>(()=>({
   silence:t("沉默","Silence"),sleep:t("沉睡","Sleep"),disarm:t("缴械","Disarm"),
   fear:t("恐惧","Fear"),levitate:t("浮空","Levitate"),invincible:t("无敌","Invincible"),
   camouflage:t("迷彩","Camouflage"),epRecovery:t("元素爆发恢复中","Elemental recovery"),
-  unbalanced:t("失衡","Unbalanced")
+  doze:t("小睡","Doze"),palsy:t("麻痹","Palsy"),palsying:t("麻痹震颤","Tremor")
 }))
+const stateLabels=computed<Record<string,string>>(()=>({
+  DEFAULT:t("默认状态","Default"),IDLE:t("待机","Idle"),ATTACK:t("普通攻击","Attack"),
+  COMBAT:t("阻挡攻击","Blocked combat"),SKILL:t("技能","Skill"),STUN:t("晕眩","Stun"),
+  DEAD:t("死亡","Dead"),DISAPPEAR:t("消失","Disappear"),FROZEN:t("冻结","Frozen"),
+  REBORN:t("重生","Rebirth"),DYING:t("濒死","Dying"),DIALOG:t("对话","Dialogue"),
+  DOZE:t("小睡","Doze"),MOVE:t("移动","Moving"),REACH_EXIT:t("抵达终点","Reached exit"),
+  UNBALANCE:t("失衡","Unbalanced"),FALLDOWN:t("坠落","Falling"),BLINK:t("闪现","Blink"),
+  LEVITATE:t("浮空","Levitate"),PALSY:t("麻痹震颤","Tremor")
+}))
+function stateName(enemy:boolean,id:number){
+  const code=stateCode(enemy,id)
+  if(!code)return "#"+id
+  if(code==="BORN")return enemy?t("出生","Spawning"):t("部署中","Deploying")
+  return stateLabels.value[code]??code
+}
+const changes=computed(()=>field.value?.stateChanges?.slice().reverse()??[])
 const track=movementTracker()
 const observeDeployment=deploymentTracker()
 const deployments=shallowRef(observeDeployment(field.value))
@@ -290,6 +306,10 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <span v-if="selectedUnit.stateId!=null" class="stateId" :title="stateCode(selectedUnit.enemy,selectedUnit.stateId)">
+          {{t("状态机","State")}} · {{stateName(selectedUnit.enemy,selectedUnit.stateId)}} <code v-if="stateCode(selectedUnit.enemy,selectedUnit.stateId)">#{{selectedUnit.stateId}}</code>
+          <small v-if="selectedUnit.stateSince!=null">{{t("已观测","Observed")}} {{((field.frame-selectedUnit.stateSince)/30).toFixed(1)}}s</small>
+        </span>
         <span v-if="selectedUnit.currentHp!=null&&selectedUnit.maximumHp!=null">HP {{Math.ceil(selectedUnit.currentHp)}} / {{Math.ceil(selectedUnit.maximumHp)}}</span>
         <span v-if="selectedUnit.displayedShield" class="shield">{{t("护盾显示值","Displayed shield")}} {{+selectedUnit.displayedShield.toFixed(1)}}</span>
         <span class="effect" v-for="key in selectedUnit.effects" :key="key">
@@ -349,6 +369,17 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </template>
     </aside>
     </div>
+    <details class="stateLog">
+      <summary>{{t("观测到的状态变化","Observed state changes")}} · {{changes.length}}</summary>
+      <small>{{t("保留最近 24 次，采样间可能遗漏短暂状态","Last 24 changes. Brief states may be missed between samples.")}}</small>
+      <div>
+        <p v-for="(c,i) in changes" :key="i">
+          <time>{{(c.frame/30).toFixed(2)}}s</time>
+          <span>{{c.enemy?data?.enemies.find(e=>e.id===c.id)?.name||c.id:unitName(c.id)}} #{{c.instance}}</span>
+          <span :title="c.from+' → '+c.to">{{stateName(c.enemy,c.from)}} → {{stateName(c.enemy,c.to)}}</span>
+        </p>
+      </div>
+    </details>
     <section v-if="field.cardsComplete!=null" class="hand">
       <header>
         <strong>{{t("待部署","In hand")}} · {{hand.length}}</strong>
@@ -381,6 +412,12 @@ fieldset{display:flex;flex-wrap:wrap;gap:6px;padding:0;border:none;align-items:c
 output{margin-left:auto;color:var(--mint);font-variant-numeric:tabular-nums}
 button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 svg{display:block;margin:10px auto 0;width:100%;height:clamp(220px,34vh,460px)}
+.stateId{color:var(--mint)}
+.stateLog{margin:10px 0;font-size:13px}
+.stateLog summary{cursor:pointer;font-weight:600}
+.stateLog small,.stateLog time{color:var(--soft)}
+.stateLog div{max-height:175px;overflow:auto}
+.stateLog p{display:grid;grid-template-columns:5em 1fr 1fr;gap:8px;margin:0;padding:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .readout .effect{color:#ffd587;border:1px solid #795d35;padding:3px 7px;border-radius:4px}
 .effect small{color:var(--soft);margin-left:4px}
 .readout .shield{color:#83c6ff}

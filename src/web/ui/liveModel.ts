@@ -4,6 +4,13 @@ import type {TimingData} from "./intel"
 import {framesPerSecond} from "./combatMath.ts"
 type Unit=NonNullable<RuntimeSnapshot["field"]>["units"][number]
 
+// PRTS shared state IDs. Keep unknown or stage-specific values visible as raw IDs.
+const characterStates=["DEFAULT","IDLE","ATTACK","COMBAT","SKILL","STUN","DEAD","BORN","DISAPPEAR","FROZEN","REBORN","DYING","DIALOG","DOZE"]
+const enemyStates=["DEFAULT","MOVE","ATTACK","COMBAT","STUN","DEAD","BORN","REACH_EXIT","REBORN","UNBALANCE","FALLDOWN","DISAPPEAR","BLINK","FROZEN","LEVITATE","DIALOG","PALSY"]
+export function stateCode(enemy:boolean,id:number){
+  return Number.isInteger(id)?(enemy?enemyStates:characterStates)[id]:undefined
+}
+
 // Measure consecutive observations in simulation time, never infer an expiry time.
 export function effectTracker(){
   let previous=new Map<string,number>()

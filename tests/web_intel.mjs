@@ -300,8 +300,16 @@ assert.equal(places({units:[{x:1,y:0,enemy:false}]}).size,0)
 assert.equal(places({units:[{x:1,y:0,enemy:true}]}).size,1)
 assert.equal(places({tiles:[{x:1,y:0,occupied:false,deployable:false}]}).size,0)
 
-const {effectTracker}=await import("../src/web/ui/liveModel.ts")
+const {effectTracker,stateCode}=await import("../src/web/ui/liveModel.ts")
 {
+for(const [enemy,ids] of [[false,14],[true,17]]){
+  for(let i=0;i<ids;i++)assert.ok(stateCode(enemy,i))
+  assert.equal(stateCode(enemy,ids),undefined)
+}
+assert.equal(stateCode(false,4),"SKILL")
+assert.equal(stateCode(true,4),"STUN")
+assert.equal(stateCode(true,10),"FALLDOWN")
+assert.equal(stateCode(false,10),"REBORN")
 const observe=effectTracker()
 const status=(frame,token=1,effects=["stun"])=>observe({frame,token,units:[{id:"u",instance:1,effects}]}).get(1)?.get("stun")
 assert.equal(status(0),0)

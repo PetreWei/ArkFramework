@@ -52,8 +52,12 @@ async page=>{
   await panel.getByText("SP 12 / 40").click()
   if(await panel.locator('rect[fill="#93642c"]').count()!==2)throw Error("Attack tiles")
   await panel.getByText("≈ 27–28s").waitFor()
-  Object.assign(field.units[0],{effects:["stun","cold"],currentHp:750,maximumHp:1000,displayedShield:42})
+  field.stateChanges=[{instance:2,id:"char_222_bpipe",enemy:false,frame:field.frame,from:4,to:5}]
+  Object.assign(field.units[0],{stateId:5,stateSince:field.frame+1,effects:["stun","cold"],currentHp:750,maximumHp:1000,displayedShield:42})
   field.frame++
+  await panel.locator(".stateId").filter({hasText:"Stun #5"}).waitFor({timeout:5000})
+  await panel.locator(".stateLog summary").click()
+  await panel.getByText("Skill → Stun").waitFor({timeout:5000})
   await panel.getByText("HP 750 / 1000",{exact:true}).waitFor({timeout:5000})
   await panel.getByText("Displayed shield 42").waitFor({timeout:5000})
   await panel.locator(".effect").filter({hasText:"Stun"}).waitFor({timeout:5000})

@@ -19,6 +19,12 @@ The workbench sends edits through the provider. The native owner thread validate
 
 Both readers use [BattleStats](../include/ark/damage_stats.h) to classify accepted events and reject duplicate sequences. Independent cursors let live charts and CSV export advance at different rates. A confirmed battle end can produce history while the previous page is still loading. The next launch waits for a stable page.
 
+## Live unit state
+
+The operation plugin reads the current state ID separately from skill activity and effect flags. An operator with an active skill can still be idle or attacking. The UI uses separate character and enemy mappings and displays unknown IDs numerically. Each trial retains the latest 24 observed state changes in memory. The frame marks the first observation of the new state. Short transitions can fall between samples, and a missing unit alone does not establish a death or fall.
+
+For mechanics and data, start with the [PRTS mechanics index](https://prts.wiki/w/%E6%A8%A1%E6%9D%BF:%E6%9C%BA%E5%88%B6%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%AF%BC%E8%88%AA). Check [state machines](https://prts.wiki/w/%E7%8A%B6%E6%80%81%E6%9C%BA) and [abnormal effects](https://prts.wiki/w/%E5%BC%82%E5%B8%B8%E6%95%88%E6%9E%9C) separately. Verify version-sensitive mappings against local trials.
+
 ## Version boundaries
 
 | Boundary | Contract | Upgrade together |
