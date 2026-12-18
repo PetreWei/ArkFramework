@@ -73,11 +73,11 @@ def run(exe, root, real, offline=False):
             assert request("/api/v1/logs")[0] == b""
         settings = read("system")
         assert settings["pid"] == proc.pid
-        assert [(p["id"], p["name"]) for p in settings["plugins"]] == [(1, "local_battle.dll"), (2, "damage_meter.dll")]
+        assert [(p["id"], p["name"]) for p in settings["plugins"]] == [(1, "ArkOperation.dll"), (2, "ArkAnalytics.dll")]
         form = {**auth, "Origin": "http://" + url.netloc, "Content-Type": "text/plain"}
         request(system, 403, auth, "POST", "english=1")
         request(system, 403, dict(form, Origin="https://example.org"), "POST", "english=1")
-        for invalid in ("plugin:128:1:1", "plugin:03:1:1", "plugin:3x:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1", "locale=../../test", "locale=xx"):
+        for invalid in ("plugin:214748365:1:1", "plugin:03:1:1", "plugin:3x:1:1", "plugin:0:8:1", "plugin:../x.dll", "english=2", "path=1", "locale=../../test", "locale=xx"):
             request(system, 400, form, "POST", invalid)
         request(system, 503, form, "POST", "connect")
         if not real:

@@ -1,6 +1,6 @@
-// Battle event service provided by damage_meter.dll.
+// Battle event service provided by ArkAnalytics.dll.
 //
-// Consumers declare `damage_meter.dll` as a dependency and acquire
+// Consumers declare `ArkAnalytics.dll` as a dependency and acquire
 // ARK_BATTLE_SERVICE_NAME through `require_service`.
 #pragma once
 

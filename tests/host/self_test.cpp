@@ -3,7 +3,7 @@
 namespace ark::test_host {
 namespace {
 
-constexpr char kDamageMeter[] = "damage_meter.dll";
+constexpr char kAnalytics[] = "ArkAnalytics.dll";
 
 } // namespace
 
@@ -20,7 +20,7 @@ void advance_self_test(SelfTestState& state, FrameworkControl control,
     switch (state) {
     case SelfTestState::Initial:
         if (present && replay_complete(history)) {
-            control("reload", kDamageMeter);
+            control("reload", kAnalytics);
             state = SelfTestState::ReloadingDamage;
         }
         break;

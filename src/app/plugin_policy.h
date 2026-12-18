@@ -8,10 +8,10 @@ namespace ark::app {
 struct ManagedPlugin { const char* key; const char* file; };
 inline constexpr ManagedPlugin registry[] = {
     {"", ""}, // retired
-    {"ark.operation", "local_battle.dll"},
-    {"ark.analytics", "damage_meter.dll"},
+    {"ark.operation", "ArkOperation.dll"},
+    {"ark.analytics", "ArkAnalytics.dll"},
 };
-static_assert(std::size(registry) < runtime::slot_count);
+static_assert(std::size(registry) < runtime::page_size);
 inline bool manageable(std::string_view file) {
     return file.size() > 4 && file.size() < 256 &&
         file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._- ") == std::string_view::npos &&

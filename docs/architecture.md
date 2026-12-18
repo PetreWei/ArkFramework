@@ -20,7 +20,7 @@ The standalone [SDK](plugin-sdk.md#standalone-sdk) exposes two headers through `
 
 The manager validates safe DLL leaf names before consulting the host policy. The application supplies `permitted_plugin` and `open_plugin_control` at link time. The worker owns the control object and polls it after queued requests. If the worker exits with an exception, the manager rejects further requests and the core transitions to failed on its next health check. Neither function is part of the public SDK.
 
-The core publishes PluginStatus1 for each runtime directory. Slot zero stays retired. Slots 1 and 2 retain the original built-in IDs. Slots 3 through 127 are allocated on first active observation and never recycled within a session. A core restart requires a fresh System snapshot. Upgrade the host and core together. The plugin ABI remains unchanged.
+The core publishes PluginStatus2 for each runtime directory. Slot zero stays retired. Slots 1 and 2 retain the original built-in IDs. Additional slots grow in pages of 128 entries. IDs from 3 onward are allocated on first active observation and never recycled within a session. A core restart requires a fresh System snapshot. Upgrade the host and core together. The plugin ABI remains unchanged.
 
 Review ABI and frame changes together with the runtime and fixture migration. The previous ABI included ImGui context and input callbacks. Existing ABI 1 plugins cannot consume the ABI 2 table. Browser features, application-specific services and release packaging can be reviewed separately.
 
@@ -104,8 +104,8 @@ System identifies other plugins by file key. Disk inventory alone confers no con
 
 | Key | Display name | Existing file | Management slot |
 | --- | --- | --- | --- |
-| `ark.operation` | Operation | `local_battle.dll` | 1 |
-| `ark.analytics` | Analytics | `damage_meter.dll` | 2 |
+| `ark.operation` | Operation | `ArkOperation.dll` | 1 |
+| `ark.analytics` | Analytics | `ArkAnalytics.dll` | 2 |
 
 The workbench loads an optional Operation provider from `ArkWorkspace.dll`. The provider table in `include/ark/provider_api.h` defines the lifetime and callback shape. The operation contract in `include/ark/workspace.h` binds the query IDs and protocol version. The export remains `ark_workspace_open_v1`. Existing data directories, storage keys, wire fields and service names remain valid.
 

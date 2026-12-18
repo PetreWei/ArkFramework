@@ -103,7 +103,7 @@ An in-process host can call `ark_framework_with_service(name, abi, minimum_size,
 
 ## Battle event service
 
-Declare `damage_meter.dll` as a dependency to request `ark.battle.events` and `ArkBattleEventsApiV1` from `include/ark/battle.h`.
+Declare `ArkAnalytics.dll` as a dependency to request `ark.battle.events` and `ArkBattleEventsApiV1` from `include/ark/battle.h`.
 
 - `read(after, buffer, capacity, status)` returns up to 4096 events after the given sequence. Start at zero and retain the last sequence to avoid double counting.
 - Events include `BattleStart`, `Damage`, `Elemental`, `BattleEnd` and `Clock`. A partial history indicates a late connection or truncation. An overrun means the reader fell behind the 65,536-event buffer.

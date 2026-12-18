@@ -13,7 +13,7 @@ await isolated(async(root,launch)=>{
   const owner=launch(mode)
   const api=await client(owner)
   mkdirSync(join(root,"plugins"),{recursive:true})
-  for(const name of ["extra.dll","workspace.dll","notes.txt","DAMAGE_METER.dll"])
+  for(const name of ["extra.dll","workspace.dll","notes.txt","ARKANALYTICS.dll"])
     writeFileSync(join(root,"plugins",name),"")
   const initial=await api.system()
   assert.deepEqual(initial.plugins.map(p=>[p.key,p.id]),[

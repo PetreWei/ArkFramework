@@ -9,7 +9,7 @@ cmake, build, config, analytics = sys.argv[1:]
 web = {"ArkFramework.exe", "LICENSE", "licenses/VUE-LICENSE.txt", "licenses/cpp-httplib.txt"}
 full = web | {"licenses/MinHook.txt", "runtime/ArkBootstrap.dll", "runtime/ArkFramework.dll"}
 if analytics == "1":
-    full.add("runtime/plugins/damage_meter.dll")
+    full.add("runtime/plugins/ArkAnalytics.dll")
 
 for component, expected in [("Web", web), ("", full)]:
     with tempfile.TemporaryDirectory() as directory:

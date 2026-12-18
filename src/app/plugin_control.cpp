@@ -1,4 +1,5 @@
 #include "plugin_policy.h"
+#include <vector>
 #include "../core/plugin_control.h"
 #include "../core/plugin_manager.h"
 
@@ -11,18 +12,20 @@ namespace {
 class WorkbenchControl final : public PluginControl {
     PluginManager& manager_;
     runtime::Channel channel_;
-    std::array<bool, runtime::slot_count> known_{};
+    std::vector<bool> known_;
     // Never resolve command targets from the writable status mapping.
-    std::array<std::string, runtime::slot_count> files_{};
-    size_t count_ = std::size(app::registry);
+    std::vector<std::string> files_;
 
     void discover(const std::string& file) {
-        if (count_ == files_.size() || !app::manageable(file)) return;
-        for (size_t i = 1; i < count_; ++i)
+        if (files_.size() > runtime::max_id || !app::manageable(file)) return;
+        for (size_t i = 1; i < files_.size(); ++i)
             if (!_stricmp(files_[i].c_str(), file.c_str())) return;
-        files_[count_] = file;
-        strcpy_s(channel_.get()->names[count_], file.c_str());
-        ++count_;
+        const size_t id = files_.size();
+        auto* page = channel_.page(id);
+        if (!page) return;
+        strcpy_s(page->names[id % runtime::page_size], file.c_str());
+        files_.push_back(file);
+        known_.push_back(true);
     }
     ULONGLONG next_update_ = 0;
 
@@ -31,7 +34,7 @@ class WorkbenchControl final : public PluginControl {
         if (!status) return;
         const auto snapshot = manager_.views();
         for (const auto& view : snapshot) if (view.active) discover(view.file);
-        for (size_t i = 1; i < count_; ++i) {
+        for (size_t i = 1; i < files_.size(); ++i) {
             auto state = known_[i] ? runtime::Inactive : runtime::Missing;
             for (const auto& view : snapshot) {
                 if (_stricmp(view.file.c_str(), files_[i].c_str())) continue;
@@ -41,8 +44,9 @@ class WorkbenchControl final : public PluginControl {
                         view.state == PluginState::Unloaded ? runtime::Inactive : runtime::Busy;
                 break;
             }
-            InterlockedExchange(&status->states[i], state);
+            InterlockedExchange(&channel_.page(i)->states[i % runtime::page_size], state);
         }
+        InterlockedExchange(&status->count, static_cast<LONG>(files_.size()));
         const auto now = GetTickCount64();
         InterlockedExchange64(&status->tick, static_cast<LONG64>(now));
         next_update_ = now + 500;
@@ -51,7 +55,8 @@ class WorkbenchControl final : public PluginControl {
 public:
     WorkbenchControl(PluginManager& manager, const std::filesystem::path& root)
         : manager_(manager), channel_(root, true) {
-        for (size_t i = 1; i < count_; ++i) files_[i] = app::registry[i].file;
+        for (const auto& entry : app::registry) files_.emplace_back(entry.file);
+        known_.resize(files_.size());
         publish();
     }
 

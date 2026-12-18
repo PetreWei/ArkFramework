@@ -4,7 +4,7 @@ A native plugin framework for Windows x64 Unity IL2CPP games with a browser work
 
 - **Core** `ArkFramework.dll` manages plugin loading, unloading, hot reload and shared services.
 - **Launcher** `ArkFramework.exe` opens the local workbench in your browser.
-- **Optional Analytics plugin** `plugins/damage_meter.dll` collects damage events and produces operator statistics.
+- **Optional Analytics plugin** `plugins/ArkAnalytics.dll` collects damage events and produces operator statistics.
 
 > For study and research. Third-party tools may violate a game's terms of service. Use at your own risk.
 
@@ -17,6 +17,8 @@ Closing the tab leaves ArkFramework in the Windows tray. The companion checks th
 The workbench shares connections across tabs where supported and caches stage details. Companion builds store squad slots in Windows SQLite. Tabs navigate independently and detect conflicting draft saves. Battle commands pause while minimized and the last damage snapshot stays visible until the window returns. See [architecture](docs/architecture.md) and [migration](docs/browser.md#migration). The release includes an initial `SHA256SUMS` manifest.
 
 ## Plugins
+
+When upgrading, stop the game and workbench and remove previous plugin DLLs before installing ArkOperation.dll and ArkAnalytics.dll. Both the host and core must use the same status protocol.
 
 Use System to load, reload or unload supported plugins. A plugin can delay unloading while it is busy.
 
@@ -176,7 +178,7 @@ Releases use `runtime` for plugins, logs and settings. Development builds use th
 
 `ctest --preset browser` includes the following checks.
 
-- With Analytics enabled, `damage_meter_tests` covers event history, statistics and stage name indexing.
+- With Analytics enabled, `analytics_tests` covers event history, statistics and stage name indexing.
 - `lifecycle_tests` checks real DLLs, dependencies, services and shutdown.
 - `native_hook_tests` checks shared chains, enable and disable operations and cross-thread teardown.
 

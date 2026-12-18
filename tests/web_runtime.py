@@ -42,10 +42,10 @@ if __name__ == "__main__":
     runtime = root / "runtime" if (root / "runtime").is_dir() else root
     targets = [root / "ArkFramework.exe", runtime / "ArkFramework.dll",
                runtime / "ArkBootstrap.dll"]
-    if (runtime / "plugins/damage_meter.dll").exists():
-        targets.append(runtime / "plugins/damage_meter.dll")
-    if (runtime / "plugins/local_battle.dll").exists():
-        targets.append(runtime / "plugins/local_battle.dll")
+    if (runtime / "plugins/ArkAnalytics.dll").exists():
+        targets.append(runtime / "plugins/ArkAnalytics.dll")
+    if (runtime / "plugins/ArkOperation.dll").exists():
+        targets.append(runtime / "plugins/ArkOperation.dll")
     if (root / "ArkWorkspace.dll").exists():
         targets.append(root / "ArkWorkspace.dll")
     for path in targets:

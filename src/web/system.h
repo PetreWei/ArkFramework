@@ -92,10 +92,13 @@ public:
                 if (!managed) extras.insert(name);
             }
         }
-        if (s) for (size_t i = std::size(app::registry); i < runtime::slot_count; ++i) {
-            const auto state = InterlockedCompareExchange(&s->states[i], 0, 0);
+        if (s) for (size_t i = std::size(app::registry); i <= runtime::max_id && i < static_cast<size_t>(s->count); ++i) {
+            auto* page = channel.page(i);
+            if (!page) break;
+            const auto offset = i % runtime::page_size;
+            const auto state = InterlockedCompareExchange(&page->states[offset], 0, 0);
             if (!state) continue;
-            const auto& leaf = s->names[i];
+            const auto& leaf = page->names[offset];
             std::string name(leaf, strnlen_s(leaf, sizeof leaf));
             if (!app::manageable(name)) continue;
             auto it = std::find_if(extras.begin(), extras.end(), [&](const auto& f) {
@@ -115,14 +118,18 @@ public:
     int change(size_t id, int action, const std::string& pid) {
         using namespace std::chrono_literals;
         if (id == 0) return 400;
-        if (id >= runtime::slot_count || action < runtime::Load || action > runtime::Reload)
+        if (id > runtime::max_id || action < runtime::Load || action > runtime::Reload)
             return 400;
         std::unique_lock lock(commands_, std::try_to_lock);
         if (!lock) return 409;
         runtime::Channel channel(root_, false);
         if (!channel.fresh()) return 503;
         auto* s = channel.get();
-        if (std::to_string(s->pid) != pid || !s->states[id] || s->states[id] == runtime::Busy)
+        if (std::to_string(s->pid) != pid || s->count <= static_cast<LONG>(id)) return 409;
+        auto* page = channel.page(id);
+        if (!page) return 409;
+        const auto state = page->states[id % runtime::page_size];
+        if (!state || state == runtime::Busy)
             return 409;
         if (runtime_window_minimized(root_)) return 409;
         const LONG command = static_cast<LONG>(id * 10 + action);

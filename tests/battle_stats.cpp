@@ -1,7 +1,7 @@
 #include <ark/damage_stats.h>
 #include <limits>
 
-using namespace ark::damage_meter;
+using namespace ark::analytics;
 
 int main() {
     BattleStats stats;

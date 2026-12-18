@@ -8,7 +8,7 @@ namespace ark::test_host {
 
 using FrameworkControl = void (*)(const char* operation, const char* filename);
 
-// Reload of damage_meter.dll between two replays.
+// Reload of ArkAnalytics.dll between two replays.
 enum class SelfTestState {
     Initial,
     ReloadingDamage,

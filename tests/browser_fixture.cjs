@@ -14,7 +14,7 @@ async function run() {
   fs.mkdirSync(path.join(root, "config"))
   fs.mkdirSync(path.join(root, "plugins"))
   fs.writeFileSync(path.join(root, "config/workspace.ini"), "[ui]\nlocale=en\n")
-  fs.writeFileSync(path.join(root, "plugins/local_battle.dll"), "")
+  fs.writeFileSync(path.join(root, "plugins/ArkOperation.dll"), "")
   fs.symlinkSync(path.resolve(data), link, "junction")
   const host = spawn(exe, [root, "fixture"], {windowsHide:true})
   let browser

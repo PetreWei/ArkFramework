@@ -11,7 +11,7 @@
 
 #include <ark/battle.h>
 
-namespace ark::damage_meter {
+namespace ark::analytics {
 
 inline constexpr std::size_t kDamageTypeCount = 4;
 inline constexpr std::array<const char*, kDamageTypeCount> kDamageTypeNames = {
@@ -156,4 +156,4 @@ private:
     }
 };
 
-} // namespace ark::damage_meter
+} // namespace ark::analytics

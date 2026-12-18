@@ -132,7 +132,7 @@ async function battleChecks(api,pipe,seen){
 await isolated(async(base,launch)=>{
   const root=join(base,"unpacked 8.x")
   for(const folder of ["config","data","plugins"])mkdirSync(join(root,folder),{recursive:true})
-  writeFileSync(join(root,"plugins/local_battle.dll"),"")
+  writeFileSync(join(root,"plugins/ArkOperation.dll"),"")
   writeFileSync(join(root,"data/resource-index.tsv"),
     "ark-resources-v1\t1\t1\nS\tmain_00-01\tTest\t0-1\tMAIN\t0\nC\tchar_286_cast3\tTest\tT1\tWARRIOR\t1\n")
   const enemy={lifePointReduce:1,notCountInTotal:false}

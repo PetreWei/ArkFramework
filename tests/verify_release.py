@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as temp:
     root = Path(temp) / "test release"
     names = ["ArkFramework.exe", "LICENSE", "licenses/MinHook.txt", "licenses/VUE-LICENSE.txt",
              "licenses/cpp-httplib.txt", "runtime/ArkBootstrap.dll", "runtime/ArkFramework.dll",
-             "runtime/plugins/damage_meter.dll"]
+             "runtime/plugins/ArkAnalytics.dll"]
     for name in names:
         file = root / name
         file.parent.mkdir(exist_ok=True, parents=True)
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as temp:
     target.unlink()
     checksum.unlink()
     sums.write_bytes(original)
-    for name in ["ArkWorkspace.dll", "runtime/workspace.db", "runtime/workspace.db-wal", "runtime/plugins/local_battle.dll",
+    for name in ["ArkWorkspace.dll", "runtime/workspace.db", "runtime/workspace.db-wal", "runtime/plugins/ArkOperation.dll",
                  "runtime/private.json", "debug.pdb"]:
         extra = root / name
         extra.touch()

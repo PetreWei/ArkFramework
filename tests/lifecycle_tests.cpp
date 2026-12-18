@@ -62,7 +62,7 @@ struct Environment {
 HMODULE loaded_module(const fs::path& root, const wchar_t* stem = L"fixture") {
     const auto prefix = std::wstring(stem) + L"-";
     for (auto& file : fs::directory_iterator(root / "cache")) {
-        if (!file.path().filename().wstring().starts_with(prefix)) {
+        if (_wcsnicmp(file.path().filename().c_str(), prefix.c_str(), prefix.size()) != 0) {
             continue;
         }
         if (auto module = GetModuleHandleW(file.path().c_str())) {
@@ -802,20 +802,34 @@ void run_reload_cycles(const fs::path& root, const fs::path& file, bool web) {
 #ifdef ARK_TEST_WEB_CONTROL
     static_assert(std::size(ark::app::registry) == 3);
     static_assert(std::string_view(ark::app::registry[0].file).empty());
-    static_assert(std::string_view(ark::app::registry[1].file) == "local_battle.dll");
-    static_assert(std::string_view(ark::app::registry[2].file) == "damage_meter.dll");
+    static_assert(std::string_view(ark::app::registry[1].file) == "ArkOperation.dll");
+    static_assert(std::string_view(ark::app::registry[2].file) == "ArkAnalytics.dll");
     bool verified = false;
     for (size_t i = 1; i <= std::size(ark::app::registry); ++i) {
         if (name != (i == std::size(ark::app::registry) ? "extra_test.dll" : ark::app::registry[i].file)) continue;
         ark::web::System console(root);
         const auto pid = std::to_string(GetCurrentProcessId());
         if (web) {
+            {
+                const auto probe = root / "paging";
+                fs::create_directories(probe);
+                ark::runtime::Channel writer(probe, true);
+                constexpr size_t id = ark::runtime::page_size;
+                auto* page = writer.page(id);
+                ARK_CHECK(page && page != writer.get());
+                strcpy_s(page->names[0], "overflow.dll");
+                page->states[0] = ark::runtime::Active;
+                writer.get()->count = id + 1;
+                writer.get()->tick = GetTickCount64();
+                const auto json = ark::web::System(probe).describe(false, {}, "test");
+                ARK_CHECK(json.find("\"id\":" + std::to_string(id) + ",\"key\":\"file:overflow.dll\"") != std::string::npos);
+            }
             const auto report = console.describe(false, {}, "test");
             ARK_CHECK(report.find(R"("id":3,"key":"file:extra_test.dll")") != std::string::npos);
             ARK_CHECK(console.change(4, ark::runtime::Load, pid) == 409);
         }
         ARK_CHECK(console.change(0, ark::runtime::Load, pid) == 400);
-        ARK_CHECK(console.change(ark::runtime::slot_count, ark::runtime::Load, pid) == 400);
+        ARK_CHECK(console.change(ark::runtime::max_id + 1, ark::runtime::Load, pid) == 400);
         ARK_CHECK(console.change(i, ark::runtime::Unload, "0") == 409);
         ARK_CHECK(console.change(i, ark::runtime::Reload, pid) == 204);
         ARK_CHECK(loaded_module(root, stem.c_str()));

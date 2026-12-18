@@ -135,7 +135,7 @@ async page=>{
   await page.locator("#diagnosticReport").click()
   const summary=fs.readFileSync(await (await reportDownload).path(),"utf8")
   if(!summary.includes("3221225477 (0xC0000005)") || !summary.includes("Connection = gameFirst") ||
-      !summary.includes("Plugin 1 =") || summary.includes("detail line") || summary.includes("local_battle.dll"))
+      !summary.includes("Plugin 1 =") || summary.includes("detail line") || summary.includes("ArkOperation.dll"))
     throw Error("Connection diagnostic summary mismatch")
   lastFailure={code:launchError,observedAtMs:Date.UTC(2026,11,17,9,30)}
   launchError=0
