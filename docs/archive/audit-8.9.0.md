@@ -1,7 +1,7 @@
 # 8.9.0 architecture review
 
 Reviewed framework 8c77c57 and local companion 16da598 on 2026-12-17.
-Scope covers lifecycle, communication, storage, UI state and packaging. This review records the pre-refactor baseline. See the [current architecture](architecture.md) for the follow-up changes.
+Scope covers lifecycle, communication, storage, UI state and packaging. This review records the pre-refactor baseline. See the [current architecture](../architecture.md) for the follow-up changes.
 
 ## P0 - prevent a lost squad edit
 
