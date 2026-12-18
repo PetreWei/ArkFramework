@@ -27,7 +27,7 @@ The diagram shows a full local installation. ArkOperation supplies both the work
 
 ## Ownership
 
-- The host owns the tray, browser session, HTTP authorization and connection requests. The [broker](broker-privileges.md) handles elevated startup only.
+- The host owns the tray, browser session, HTTP authorization and connection requests. The [broker](#broker-privileges) handles elevated startup only.
 - The [core](../src/core/plugin_manager.h) owns plugin lifetimes, dependency ordering, callback dispatch and service leases. The [application policy](../src/app/plugin_policy.h) assigns management identities.
 - The provider owns catalog queries, saved squads and history reads. The host invokes its [versioned function table](../include/ark/workspace.h) and copies responses before returning them to the browser.
 - The operation plugin owns one native session, including its endpoint, page state, observation caches and current trial. Analytics owns event history and export state for its own lifetime.
@@ -48,4 +48,32 @@ Both readers use [BattleStats](../include/ark/damage_stats.h) to classify accept
 
 Slot zero is reserved. Operation and Analytics use IDs 1 and 2. Other active plugins receive session-local IDs in pages of 128. The core retains its own filename mapping. Restarting the core invalidates the previous inventory. See [plugin management](plugin-sdk.md#management).
 
-The [archived audit](archive/audit-8.9.0.md) describes the system before this refactor.
+## Broker privileges
+
+The browser and workbench host run with ordinary user privileges. Only the connection broker requests elevation. See [first connection](../README.md#connect-and-run-a-trial).
+
+The host accepts an authenticated, same-origin connection request and queues it for the host loop. The tray uses the same admission rules. A pending request occupies the connection slot, preventing duplicate launches.
+
+The host chooses its own executable and fixed `--broker` mode. Browser requests cannot select a program, supply arguments or grant elevation. Windows presents the consent prompt. The host records launch failures, including declined consent, for inspection in System.
+
+### Lifetime
+
+The headless broker monitors game startup and publishes connection phases. The host logs transitions. The broker checks the host lifetime marker and stop signal while waiting. Only the owning session can cancel its wait. Closing a browser tab leaves the tray host running.
+
+### Interactive acceptance
+
+On Windows, decline one request and confirm that System reports the failure. Retry, approve once and check that no broker console appears. Cancel a pending wait, authorize again and start the game. Confirm the state advances in System. Quit the host during a separate pending wait and verify the broker exits. Automated fixtures cannot validate the Windows consent UI.
+
+## Connection troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Authorization declined | Retry when ready to approve the Windows prompt. |
+| Waiting for launch | Start the game or use **Stop waiting** if this host owns the wait. |
+| Game minimized | Restore the game so native updates resume. |
+| Stale status | Check the current process and last update time in System. A previous failure may remain visible after recovery. |
+| Operation unavailable | Check the provider and native plugin versions against the [contracts](#version-boundaries). |
+| Edit timed out | Refresh the current state before retrying. The edit may already have reached the game. |
+| Home visible but start unavailable | Keep the home page stable. Recovery requires 30 frames and three seconds with gaps no longer than 500 ms. |
+
+For a failure report, include the build version, current phase, timestamp and relevant host log lines. Omit session credentials, local data and unrelated log entries.

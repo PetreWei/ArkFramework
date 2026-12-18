@@ -19,14 +19,102 @@ cmake --build --preset daily
 
 Open **System** to check the installation and connection status. Closing the browser leaves the host in the Windows tray. Choose **Quit workbench** to stop it.
 
-## Documentation
+## Connect and run a trial
 
-- [Workbench](docs/browser.md) — first launch, operations, records and local storage
-- [Build and test](docs/build.md) — presets, integration prerequisites and packaging
-- [Architecture](docs/architecture.md) — process boundaries, services and data flow
-- [Plugin SDK](docs/plugin-sdk.md) — contracts, dependencies and safe reload
-- [Connection troubleshooting](docs/status-broker.md) — session state and recovery
-- [Privilege boundary](docs/broker-privileges.md) — authorization and broker lifetime
+Choose **Authorize connection** in System or the tray and approve the Windows prompt. Once monitoring starts, launch the game normally and sign in. If the broker is waiting for a new launch, restart the game. Keep the window restored.
+
+Local trials require the optional operation components. For connection issues, see [troubleshooting](docs/architecture.md#connection-troubleshooting).
+
+1. In **Operation**, open **Stage → Select** to browse the Terminal. The stage code switches operations within the current chapter.
+2. Check the selected formation in **Squad**. For custom squads, double-click an operator to add or remove them and drag to reorder. Edits save to the selected squad. Preset formations allow inspection only.
+3. Review enemy routes on the map and spawn timing in **Intelligence** below the panels. Route previews are estimates.
+4. Choose **Start** and deploy manually in the game. Follow statistics in **Live**. After the battle ends, check **History** before retrying.
+
+## Local files
+
+The optional `ArkWorkspace.dll` sits beside the executable. The runtime directory contains the core, plugins, configuration, logs, catalog and cache. Preserve the squad database (`workspace.db`), trial records (`trial-history/*.json`) and exports (`exports/*.csv`) when moving installations. See [migration](#public-release).
+
+## Development
+
+See [runtime architecture](docs/architecture.md) for process boundaries and protocols, or the [plugin SDK](docs/plugin-sdk.md) to build a plugin.
+
+### Choose a preset
+
+| Preset | Purpose | Output |
+| --- | --- | --- |
+| daily | Install a runnable workbench without test targets | build/msvc-daily/release |
+| core | Build native libraries and fixtures without Node.js | build/core |
+| web | Iterate on the web host and resource tests | build/msvc-web |
+| browser | Test the public distribution | build/msvc-browser |
+| integration | Test with sibling components and local data | build/msvc-integration |
+
+```powershell
+cmake --preset browser
+cmake --build --preset browser
+ctest --preset browser --output-on-failure
+```
+
+Replace `browser` with `core` for the native suite. Python 3.9+ enables additional checks and is required for the packaging scripts. Check the registered tests with `ctest --preset browser -N` before comparing results across machines.
+
+### Optional integration
+
+The [integration preset](CMakePresets.json) expects sibling ArkOperation and ArkAnalytics checkouts, a local `runtime/data/resource-index.tsv` and the sibling file `ArknightsGameData/zh_CN/gamedata/excel/stage_table.json`. Browser tests need Playwright available to Node and Chromium. Set `ARK_CHROMIUM` to override the browser executable.
+
+```powershell
+cmake -S ../ArkOperation --preset release
+cmake --build ../ArkOperation/out/msvc -j 4
+ctest --test-dir ../ArkOperation/out/msvc --output-on-failure
+cmake --preset integration
+cmake --build --preset integration
+ctest --preset integration --output-on-failure
+```
+
+For custom layouts, set `ARK_TEST_COMPANION` to the provider DLL, `ARK_NATIVE_TEST_BUILD` to the configured operation build and `ARK_ANALYTICS_SOURCE` to the analytics source directory. Use `cmake --build --preset integration --target regression` for the focused suite. Mock sessions cannot verify Windows consent or live gameplay.
+
+### Verify a record
+
+Run one of these commands from the source root with Node.js. The watcher waits for a new record. Neither command starts a battle.
+
+```powershell
+node --experimental-strip-types tools/verify-battle.mjs --latest --stage 0-1
+node --experimental-strip-types tools/verify-battle.mjs --watch 180 --stage 0-1
+```
+
+Use `--csv <path>` to compare an analytics export. A consistent record can still describe a defeat.
+
+### Rebuild optional data
+
+Use local game data and inspect staged output before replacing a working catalog. Keep generated files out of source control.
+
+```powershell
+python tools/build_catalog.py --output build/catalog-next
+python tools/audit_catalog.py --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
+python tools/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
+```
+
+To refresh localized names in the checkout, run the following in a Python environment with the sibling language data available.
+
+```powershell
+python -m pip install opencc-python-reimplemented==0.1.7
+python tools/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
+```
+
+## Public release
+
+Choose an unused destination. The packaging script builds the browser distribution, runs tests and writes a checksum manifest and archive.
+
+```powershell
+cmake -P cmake/package.cmake
+cmake "-Doutput=package/ArkFramework-browser" -P cmake/verify-release.cmake
+```
+
+The verifier checks the inventory and hashes against the existing manifest. Keep private DLLs, local indexes, session data and records out of public packages. To migrate user data, stop both installations and use a separate destination.
+
+```powershell
+cmake "-Dsource=runtime" "-Dtarget=package/ArkFramework-browser/runtime" -P cmake/migrate-runtime.cmake
+```
+
+Keep the source until you verify the destination. Resolve conflicting user files individually.
 
 ## License and credits
 
