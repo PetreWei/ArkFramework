@@ -294,3 +294,22 @@ assert.deepEqual(blockPartners(defender,[defender,held,secondHeld,foe]),[held,se
 assert.deepEqual(blockPartners(held,[defender,held]),[defender])
 assert.deepEqual(blockPartners(defender,[{...held,blocked:false},{...held,blocker:3},{...held,hp:0}]),[])
 assert.deepEqual(blockPartners(held,[]),[])
+
+const {attackLinks}=await import("../src/web/ui/liveModel.ts")
+const shooter={...defender,attackTarget:foe.instance}
+assert.deepEqual(attackLinks(shooter,[shooter,foe,secondHeld]),[foe])
+assert.deepEqual(attackLinks(foe,[foe,shooter]),[shooter])
+assert.deepEqual(attackLinks({...shooter,attackTarget:8},[foe,secondHeld]),[secondHeld])
+assert.deepEqual(attackLinks(shooter,[{...foe,hp:0},secondHeld]),[])
+assert.deepEqual(attackLinks(defender,[foe]),[])
+assert.equal(chargeSeconds({...ally,recoveryRate:1.5},build,timing),2)
+for(const patch of [{canRecover:false},{recoveryStopped:true},{recoveryRate:0},{spCost:5}])
+  assert.equal(chargeSeconds({...ally,...patch},build,timing),undefined)
+
+const {chargeLimit}=await import("../src/web/ui/liveModel.ts")
+const charged={...ally,stacked:true,charges:1}
+assert.equal(chargeLimit(charged,1),undefined)
+assert.equal(chargeLimit(charged,3),3)
+assert.equal(chargeLimit({...charged,charges:0},3),3)
+assert.equal(chargeLimit({...charged,charges:4},3),undefined)
+assert.equal(chargeLimit({...charged,stacked:false},3),undefined)

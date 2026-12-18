@@ -12,11 +12,19 @@ export function contact(a:Unit,b:Unit){
   if(ally.range?.some(([x,y])=>x===enemy.x&&y===enemy.y))return "range"
 }
 
+export function chargeLimit(u:Unit,capacity?:number){
+  if(!u.stacked||!capacity||capacity<=1||!Number.isInteger(capacity)||u.charges==null||
+     !Number.isInteger(u.charges)||u.charges<0||u.charges>capacity)return
+  return capacity
+}
+
 export function chargeSeconds(u:Unit,build:Pick<NonNullable<RuntimeSnapshot["training"]>[number],"id"|"skill"|"skillLevel">|undefined,timing?:TimingData){
   if(!build||build.id!==u.id||u.enemy||u.active||u.ready||u.sp==null||!Number.isFinite(u.sp)||u.sp<0)return
   const skill=timing?.skills[u.id]?.[build.skill-1]?.[build.skillLevel-1]
   if(!skill||skill[1]!==u.maxSp||skill[2]!=="INCREASE_WITH_TIME"||!Number.isFinite(skill[3])||skill[3]<=0||u.sp>=skill[1])return
-  return (skill[1]-u.sp)/skill[3]
+  if(u.recoveryStopped||u.canRecover===false||u.spCost!=null&&u.spCost!==skill[1])return
+  const rate=u.recoveryRate??skill[3]
+  if(Number.isFinite(rate)&&rate>0)return (skill[1]-u.sp)/rate
 }
 
 // Only retain the last observed tile change for each continuously visible enemy.
@@ -59,7 +67,7 @@ export function spTracker(){
     const next=new Map<number,Sample>()
     if(field&&Number.isInteger(field.frame)&&field.frame>0&&field.frame<0xffffffff){
       for(const u of field.units){
-        if(!u.instance||u.enemy||u.active||u.ready||u.sp==null||!Number.isInteger(u.sp)||
+        if(!u.instance||u.enemy||u.active||u.ready||u.recoveryStopped||u.canRecover===false||u.sp==null||!Number.isInteger(u.sp)||
           u.sp<0||!u.maxSp||u.sp>=u.maxSp)continue
         const sample:Sample={id:u.id,frame:field.frame,sp:u.sp,cap:u.maxSp}
         const old=token===field.token?previous.get(u.instance):undefined
@@ -124,6 +132,13 @@ export function summonSources(builds:{id:string;skill:number}[],timing?:TimingDa
     }
   }
   return result
+}
+
+// Only the current primary attack trigger is observed. An impact may arrive later.
+export function attackLinks<T extends Unit>(chosen:T|undefined,units:T[]){
+  if(!chosen?.instance||chosen.hp===0)return []
+  return units.filter(other=>other.instance&&other.instance!==chosen.instance&&other.hp!==0&&
+    (chosen.attackTarget===other.instance||other.attackTarget===chosen.instance))
 }
 
 // Instance IDs are scoped to the current trial. Never infer a link from distance.

@@ -8,7 +8,7 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -76,8 +76,9 @@ const units=computed(()=>{
     const eta=seconds==null?undefined:chargeWindow(seconds,seconds/(u.maxSp!-u.sp!),u.instance?charges.value.get(u.instance):undefined)
     const build=builds.value.get(u.id)
     const skill=build&&ranges.value?.timing?.skills[u.id]?.[build.skill-1]?.[build.skillLevel-1]
-    const recovery=skill&&skill[1]===u.maxSp?skill[2]:undefined
-    return [{...u,hp,direction,eta,recovery,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    const rank=skill&&skill[1]===(u.spCost??u.maxSp)?skill:undefined
+    const limit=chargeLimit(u,rank?.[6])
+    return [{...u,hp,direction,eta,recovery:rank?.[2],activation:rank?.[5],limit,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
@@ -130,6 +131,12 @@ const block=computed(()=>{
   if(!u||u.enemy)return
   const m=builds.value.get(u.id)
   return m?operatorStats(m)?.[6]:undefined
+})
+const links=computed(()=>attackLinks(selectedUnit.value,units.value))
+const sourceDamage=computed(()=>{
+  const unit=selectedUnit.value,live=session.live
+  if(!unit||unit.enemy||!live?.damage||live.damage.available===false||live.damage.stage!==live.stage)return
+  return live.damage.rows.find(row=>row.id===unit.id)?.actual
 })
 const partners=computed(()=>blockPartners(selectedUnit.value,units.value))
 const demand=computed(()=>{
@@ -203,6 +210,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <title>{{u.label}}</title>
         <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
         <rect v-if="nearby.has(u.identity)" class="contact" x="-1" y="-1" width="38" height="38" rx="4" fill="none" stroke-width="3" :stroke="nearby.get(u.identity)==='same'?'#e5a0ff':'#ffd587'"/>
+        <circle v-if="links.includes(u)" class="targetLink" cx="18" cy="18" r="23" fill="none" stroke="#ff7960" stroke-dasharray="5 3" stroke-width="3" pointer-events="none"/>
         <rect v-if="partners.includes(u)" class="blockPartner" x="-3" y="-3" width="42" height="42" rx="5" fill="none" stroke="#59ffbd" stroke-width="3" pointer-events="none"/>
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
@@ -228,6 +236,17 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <span v-if="selectedUnit.attackInterval">{{t("攻击间隔","Attack interval")}} {{+selectedUnit.attackInterval.toFixed(3)}}s</span>
+        <span v-if="selectedUnit.attacking">{{t("攻击中","Attacking")}}</span>
+        <button v-for="link in links" :key="link.identity" class="blockLink" @click="toggle(link.identity)">
+          {{selectedUnit.attackTarget===link.instance?t("攻击目标","Attack target"):t("被锁定","Targeted by")}} · {{link.label}}
+        </button>
+        <span v-if="sourceDamage!=null">{{t("该来源累计伤害","Source damage total")}} {{Math.round(sourceDamage)}}</span>
+        <span v-if="selectedUnit.activation==='MANUAL'">{{t("手动触发","Manual trigger")}}</span>
+        <span v-else-if="selectedUnit.activation==='AUTO'">{{t("自动触发","Auto trigger")}}</span>
+        <span v-if="selectedUnit.limit">{{t("充能次数","Charges")}} {{selectedUnit.charges}} / {{selectedUnit.limit}}</span>
+        <span v-if="selectedUnit.recovery==='INCREASE_WITH_TIME'&&selectedUnit.recoveryRate!=null&&!selectedUnit.active&&!selectedUnit.recoveryStopped&&selectedUnit.canRecover!==false">{{+selectedUnit.recoveryRate.toFixed(2)}} SP/s</span>
+        <span v-if="selectedUnit.ready&&!selectedUnit.active&&selectedUnit.castCheck!=null">{{selectedUnit.castCheck?t("释放检查通过","Cast check passed"):t("释放检查未通过","Cast check failed")}}</span>
         <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
         <span v-if="demand!=null">{{t("阻挡需求","Block required")}} {{demand}}</span>
         <span v-if="selectedUnit.blockUsed!=null">{{t("已用阻挡","Block used")}} {{selectedUnit.blockUsed}}</span>
@@ -240,7 +259,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <span v-if="ground&&ground.limit<ground.candidates.size">{{t("同时阻挡上限","Concurrent limit")}} {{ground.limit}}</span>
         <span v-if="same" class="same">{{t("同格","Same tile")}} {{same}}</span>
         <span v-if="nearby.size>same" class="reach">{{selectedUnit.enemy?t("远端覆盖干员","Allies covering this tile"):t("其他格内敌人","Enemies in range on other tiles")}} {{nearby.size-same}}</span>
-        <small v-if="!partners.length&&selectedUnit.blocked==null&&selectedUnit.blockUsed==null&&(nearby.size||ground)">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
+        <small v-if="!links.length&&!partners.length&&selectedUnit.blocked==null&&selectedUnit.blockUsed==null&&(nearby.size||ground)">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
       </div>
       <div v-if="enemy" class="enemy">
         <strong>{{enemy.name}}</strong>
@@ -252,7 +271,8 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
           <strong>{{unitName(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
           <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP sufficient")}}</small>
-          <small v-else-if="u.eta!=null" :title="t('仅按自然回复估算','Base SP recovery only')">≈ {{u.eta}}s</small>
+          <small v-else-if="u.recoveryStopped">{{t("技力回复暂停","SP recovery paused")}}</small>
+          <small v-else-if="u.eta!=null" :title="u.recoveryRate==null?t('仅按自然回复估算','Base SP recovery only'):undefined">≈ {{u.eta}}s</small>
           <small v-else-if="u.recovery==='INCREASE_WHEN_ATTACK'">{{t("攻击回复","Offensive recovery")}}</small>
           <small v-else-if="u.recovery==='INCREASE_WHEN_TAKEN_DAMAGE'">{{t("受击回复","Defensive recovery")}}</small>
           <template v-if="u.maxSp&&u.sp!=null&&u.sp>=0">
