@@ -30,3 +30,11 @@ export function hitComparison(attack:number,defense:number,resistance:number,opt
     trueDamage:power
   }
 }
+
+// Full HP, identical independent hits, no shields, regeneration or phase gates.
+export function hitsToDefeat(hp:number,damage:number){
+  if(!Number.isFinite(hp)||hp<=0||!Number.isFinite(damage)||damage<=0)return
+  const ratio=hp/damage
+  const count=Math.max(1,Math.ceil(ratio-Number.EPSILON*ratio))
+  return Number.isSafeInteger(count)?count:undefined
+}
