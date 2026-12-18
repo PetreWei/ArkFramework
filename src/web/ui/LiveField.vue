@@ -9,7 +9,7 @@ import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
 import {summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
-import {tiles,coordName,type Intel} from "./intel"
+import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
 
@@ -82,6 +82,43 @@ const units=computed(()=>{
   })
 })
 const selected=shallowRef("")
+const cardKey=(card:LiveCard)=>card.id+":"+card.uid
+const previewKey=shallowRef("")
+const previewCard=computed(()=>hand.value.find(c=>cardKey(c)===previewKey.value))
+const previewBuild=computed(()=>previewCard.value&&builds.value.get(previewCard.value.id))
+const anchor=shallowRef("")
+const rotation=shallowRef(0)
+const skillMode=shallowRef(false)
+const candidates=computed(()=>{
+  const card=previewCard.value
+  if(!card||!field.value||!data.value)return
+  return deploymentCandidates(data.value,info.value,ranges.value,card.id,field.value)
+})
+const skillKey=computed(()=>{
+  const m=previewBuild.value
+  return m&&ranges.value?.units[m.id]?.skills?.[m.skill-1]?.[m.skillLevel-1]
+})
+const projected=computed(()=>{
+  const at=grid.value.find(cell=>cell.label===anchor.value)
+  const m=previewBuild.value
+  if(!at||!m||!data.value||!ranges.value)return
+  const key=skillMode.value?skillKey.value:ranges.value.units[m.id]?.phases[m.elite]
+  if(!key||!ranges.value.ranges[key])return
+  return new Set(attackArea(ranges.value.ranges[key],at.x,at.y,rotation.value)
+    .filter(([x,y])=>data.value?.cells[y]?.[x]).map(([x,y])=>coordName(data.value!.cells.length-1-y,x)))
+})
+function chooseCard(card?:LiveCard){
+  selected.value=""
+  previewKey.value=card&&previewKey.value!==cardKey(card)?cardKey(card):""
+  anchor.value=""
+  rotation.value=0
+  skillMode.value=false
+}
+function chooseTile(label:string){
+  if(candidates.value?.has(label))anchor.value=anchor.value===label?"":label
+}
+watch(previewCard,card=>{if(!card&&previewKey.value)chooseCard()})
+watch(candidates,available=>{if(anchor.value&&!available?.has(anchor.value))anchor.value=""})
 const selectedUnit=computed(()=>units.value.find(u=>u.identity===selected.value))
 const previous=computed(()=>{
   const u=selectedUnit.value
@@ -120,8 +157,11 @@ const nearby=computed(()=>{
 const same=computed(()=>[...nearby.value.values()].filter(v=>v==="same").length)
 const enemy=computed(()=>selectedUnit.value?.enemy?data.value?.enemies.find(e=>e.id===selectedUnit.value?.id):undefined)
 const range=computed(()=>new Set(selectedUnit.value?.range?.map(([x,y])=>coordName(y,x))))
-watch(()=>field.value?.token,()=>{selected.value=""})
-const toggle=(id:string)=>selected.value=selected.value===id?"":id
+watch(()=>field.value?.token,()=>chooseCard())
+function toggle(id:string){
+  if(previewKey.value)chooseCard()
+  selected.value=selected.value===id?"":id
+}
 const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boolean}}){image(el,value.id,value.enemy)}}
 </script>
 <template>
@@ -140,8 +180,18 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <rect width="48" height="48" :fill="range.has(cell.label)?'#93642c':cell.fill" :stroke="range.has(cell.label)?'#ffd587':'none'" rx="3"/>
         <text x="4" y="13" fill="#ffffff90" font-size="10">{{cell.label}}</text>
       </g>
+      <g v-if="previewCard" class="previewTiles">
+        <g v-for="cell in grid" :key="cell.label" :transform="'translate('+cell.x*50+' '+cell.y*50+')'">
+          <rect v-if="projected?.has(cell.label)" class="previewRange" width="48" height="48" fill="#ffbb464d" stroke="#ffd587" pointer-events="none"/>
+          <rect v-if="candidates?.has(cell.label)" class="previewTile" width="44" height="44" x="2" y="2" rx="3"
+            fill="#53e5d121" stroke="#53e5d1" :stroke-width="anchor===cell.label?3:1"
+            role="button" tabindex="0" :aria-label="cell.label" :aria-pressed="anchor===cell.label"
+            @click="chooseTile(cell.label)" @keydown.enter.prevent="chooseTile(cell.label)" @keydown.space.prevent="chooseTile(cell.label)"/>
+          <text v-if="anchor===cell.label" class="direction" x="24" y="32">{{["→","↓","←","↑"][rotation]}}</text>
+        </g>
+      </g>
       <circle v-if="ground" class="groundRadius" :cx="ground.x" :cy="ground.y" :r="groundRadius*50" fill="#e5a0ff14" stroke="#e5a0ff" stroke-dasharray="4 3" pointer-events="none"/>
-      <g v-for="u in units" :key="u.identity" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.identity)" @keydown.enter.prevent="toggle(u.identity)">
+      <g v-for="u in units" :key="u.identity" :pointer-events="previewCard&&u.enemy?'none':undefined" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.identity)" @keydown.enter.prevent="toggle(u.identity)">
         <title>{{u.label}}</title>
         <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
         <rect v-if="nearby.has(u.identity)" class="contact" x="-1" y="-1" width="38" height="38" rx="4" fill="none" stroke-width="3" :stroke="nearby.get(u.identity)==='same'?'#e5a0ff':'#ffd587'"/>
@@ -155,6 +205,18 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </g>
     </svg>
     <aside>
+      <div v-if="previewCard" class="readout previewInfo">
+        <strong>{{unitName(previewCard.id)}}</strong>
+        <span>{{cardHint(previewCard)}}</span>
+        <span v-if="candidates">{{t("候选格","Candidate tiles")}} {{candidates.size}}</span>
+        <span v-else>{{t("部署数据不完整","Incomplete placement data")}}</span>
+        <template v-if="anchor">
+          <button type="button" :aria-label="t('旋转','Rotate')" @click="rotation=(rotation+1)%4">{{anchor}} {{["→","↓","←","↑"][rotation]}} ↻</button>
+          <button v-if="skillKey" :aria-pressed="skillMode" @click="skillMode=!skillMode">{{t("技能范围","Skill range")}}</button>
+        </template>
+        <button type="button" @click="chooseCard()">{{t("关闭","Close")}}</button>
+        <small>{{t("仅预览地形和占用，不执行部署","Terrain and occupancy preview only. No deployment.")}}</small>
+      </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
         <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
@@ -194,9 +256,10 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <small v-if="!field.cardsComplete">{{t("手牌信息不完整","Incomplete hand data")}}</small>
       </header>
       <div class="handGrid">
-        <div v-for="c in hand" :key="c.id+':'+c.uid" class="liveCard" :data-status="c.status"
+        <button v-for="c in hand" :key="cardKey(c)" type="button" class="liveCard"
+          :aria-pressed="previewKey===cardKey(c)" @click="chooseCard(c)" :data-status="c.status"
           tabindex="0" :title="cardHint(c)" :aria-label="unitName(c.id)+' · DP '+(c.cost??'?')+' · '+cardHint(c)">
-          <div class="portrait">
+          <span class="portrait">
             <img v-portrait="{id:c.id,enemy:false}" alt="">
             <b>{{c.cost??"?"}}</b>
             <span v-if="c.status==='cooldown' && c.cooldown!=null">{{Math.ceil(c.cooldown)}}s</span>
@@ -204,9 +267,9 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
             <span v-else-if="c.status==='ready'" class="check">✓</span>
             <span v-else-if="c.status==='slots' || c.status==='blocked'">×</span>
             <span v-else-if="c.status!=='cost'">?</span>
-          </div>
+          </span>
           <small>{{unitName(c.id)}}</small>
-        </div>
+        </button>
       </div>
     </section>
   </section>
@@ -237,9 +300,14 @@ img{pointer-events:none}
 .hand header span{color:var(--mint)}
 .hand header small{color:#ffd587}
 .handGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:230px;overflow:auto}
-.liveCard{background:#19222c;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.previewTile{cursor:pointer}
+.previewTile:hover,.previewTile:focus-visible{fill:#53e5d14d;stroke-width:2}
+.previewInfo{align-items:center}
+.previewInfo button{display:block;width:auto;margin:0;padding:4px 9px}
+.liveCard[aria-pressed=true]{outline:2px solid #ffd587;outline-offset:-2px}
+.liveCard{display:block;padding:0;min-width:0;white-space:normal;cursor:pointer;background:#19222c;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .liveCard[data-status=ready]{border-color:var(--mint)}
-.portrait{position:relative;aspect-ratio:1;background:#293846}
+.portrait{display:block;position:relative;aspect-ratio:1;background:#293846}
 .portrait img{width:100%;height:100%;object-fit:cover;display:block}
 .liveCard:not([data-status=ready]) img{opacity:.55}
 .portrait b,.portrait span{position:absolute;background:#0e161ee6;padding:1px 4px;font:600 13px/1.4 system-ui}

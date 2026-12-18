@@ -1,5 +1,8 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "候选格":["候選格","配置候補マス","배치 후보 칸"],
+  "部署数据不完整":["部署資料不完整","配置データ不足","배치 정보 부족"],
+  "仅预览地形和占用，不执行部署":["僅預覽地形和佔用，不執行部署","地形と占有状態のプレビューのみ。配置は実行しません","지형과 점유 상태만 표시하며 배치하지 않습니다"],
   "召唤物":["召喚物","召喚物","소환물"],
   "索敌试算":["索敵試算","ターゲット試算","목표 계산"],
   "反隐":["反隱","ステルス看破","은신 감지"],

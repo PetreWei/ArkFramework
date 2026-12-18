@@ -276,3 +276,13 @@ assert.equal(owners.get("drone"),undefined)
 assert.equal(owners.get("robot"),"a")
 assert.equal(firstCharge([0,1,"INCREASE_WITH_TIME",2],0.01,0).readyFrame,16)
 assert.equal(firstCharge([0,1,"INCREASE_WITH_TIME",2],0.01,0).ready,0.6)
+
+const {deploymentCandidates}=await import("../src/web/ui/intel.ts")
+const placement={unitsComplete:true,units:[],tiles:[{x:1,y:0,occupied:false}]}
+const places=(patch={},id="a")=>deploymentCandidates(map,meta,profiles,id,{...placement,...patch})
+assert.deepEqual([...places()],["A2"])
+assert.equal(places({unitsComplete:false}),undefined)
+assert.equal(places({},"unknown"),undefined)
+assert.equal(places({units:[{x:1,y:0,enemy:false}]}).size,0)
+assert.equal(places({units:[{x:1,y:0,enemy:true}]}).size,1)
+assert.equal(places({tiles:[{x:1,y:0,occupied:false,deployable:false}]}).size,0)

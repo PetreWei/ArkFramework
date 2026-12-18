@@ -1,6 +1,9 @@
 // Run only on the isolated English workspace.
 async page=>{
-  const field={hud:{dp:6,slots:0},cardsComplete:true,cards:[
+  const field={unitsComplete:true,tiles:[
+    {x:1,y:4,terrain:"RANGED",occupied:false},{x:2,y:4,terrain:"RANGED",occupied:true},
+    {x:1,y:3,terrain:"MELEE",occupied:false},{x:3,y:4,terrain:"RANGED",occupied:false,deployable:false}
+  ],hud:{dp:6,slots:0},cardsComplete:true,cards:[
     {id:"char_002_amiya",uid:30,cost:18,status:"cost",visible:true,inHand:true}
   ],token:12,frame:101,speed:1,units:[
     {id:"char_222_bpipe",x:2,y:3,hp:.75,enemy:false,sp:12,maxSp:40,range:[[2,3],[3,3]]},
@@ -15,12 +18,35 @@ async page=>{
       if(command==="step")field.frame++
       else field.speed=+command
     }
-    return route.fulfill({json:{field,training:[{id:"char_222_bpipe",level:90,elite:2,potential:6,skill:3,skillLevel:10,module:"",moduleLevel:0}],instance:"fixture",owned:true,phase:2,stage:"main_00-01",connected:true}})
+    return route.fulfill({json:{field,training:[{id:"char_002_amiya",elite:2,skill:3,skillLevel:10},{id:"char_222_bpipe",level:90,elite:2,potential:6,skill:3,skillLevel:10,module:"",moduleLevel:0}],instance:"fixture",owned:true,phase:2,stage:"main_00-01",connected:true}})
   })
   await page.getByRole("button",{name:"Live",exact:true}).click()
   const panel=page.locator(".liveField")
   await panel.locator("svg title").first().waitFor({state:"attached"})
   await panel.locator('.liveCard[title*="DP −12"][title*="Deployment limit reached"]').waitFor()
+  await panel.locator(".liveCard").click()
+  const preview=panel.locator(".previewInfo")
+  await preview.getByText("Candidate tiles 1").waitFor({timeout:5000})
+  await panel.locator('.previewTile[aria-label="E2"]').click()
+  const area=()=>panel.locator(".previewRange").evaluateAll(nodes=>nodes.map(n=>n.parentElement.getAttribute("transform")).join())
+  const right=await area()
+  await preview.getByRole("button",{name:"Rotate"}).click()
+  const down=await area()
+  if(!right||!down||right===down)throw Error("Live preview rotation")
+  await preview.getByRole("button",{name:"Skill range"}).click()
+  if(await area()===down)throw Error("Live skill preview")
+  field.tiles[0].occupied=true
+  field.frame++
+  await preview.getByText("Candidate tiles 0").waitFor({timeout:5000})
+  if(await area())throw Error("Stale preview after tile occupation")
+  field.unitsComplete=false
+  field.frame++
+  await preview.getByText("Incomplete placement data").waitFor({timeout:5000})
+  field.unitsComplete=true
+  field.cards=[]
+  field.frame++
+  await preview.waitFor({state:"detached",timeout:5000})
+  if(commands.length)throw Error("Preview issued a game command")
   const titles=await panel.locator("svg title").allTextContents()
   if(!titles[0].startsWith("D3")||!titles[0].endsWith("75%")||!titles[1].startsWith("C4"))throw Error(String(titles))
   await panel.getByText("SP 12 / 40").click()

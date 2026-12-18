@@ -41,6 +41,25 @@ export function placementIssue(data:Intel,info:TacticalData|undefined,ranges:Ran
   if(cap&&cap>0&&Object.keys(units).length+(units[id]?0:1)>cap)return "limit"
 }
 
+// The board is top-down. Runtime tile and unit coordinates start at the bottom.
+// A preview only describes geometry. Hand cost, cooldown and slots stay separate.
+export function deploymentCandidates(data:Intel,info:TacticalData|undefined,ranges:RangeTable|undefined,id:string,
+  field:{unitsComplete?:boolean;units:{x:number;y:number;enemy:boolean}[]
+    tiles?:{x:number;y:number;occupied?:boolean;deployable?:boolean;terrain?:string}[]}){
+  const result=new Set<string>()
+  const position=ranges?.units[id]?.position
+  if(!info||!position||!["MELEE","RANGED","ALL"].includes(position)||field.unitsComplete!==true||!field.tiles?.length)return
+  const occupied=new Set(field.units.filter(u=>!u.enemy).map(u=>u.x+","+u.y))
+  for(const tile of field.tiles){
+    const {x,y}=tile
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||tile.occupied!==false||
+      tile.deployable===false||tile.terrain==="NONE"||occupied.has(x+","+y))continue
+    const row=data.cells.length-1-y
+    if(!placementIssue(data,info,ranges,{},id,x,row,0))result.add(coordName(y,x))
+  }
+  return result
+}
+
 export function tiles(cells:Cell[][],info?:TacticalData) {
   return cells.flatMap((row,y)=>row.map((c,x)=>{
     const entry=c.key.startsWith("tile_start")||c.key==="tile_flystart"
