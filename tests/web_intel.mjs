@@ -168,3 +168,27 @@ const source={elite:2,level:90,potential:5,module:"x",moduleLevel:2}
 assert.deepEqual(vanguardBonus(buffs,source).slice(3),[8,2])
 assert.deepEqual(vanguardBonus(buffs,{...source,potential:1}).slice(3),[6,0])
 assert.equal(vanguardBonus(buffs,{...source,elite:1}),undefined)
+
+const {chargeSeconds,contact,movementTracker}=await import("../src/web/ui/liveModel.ts")
+const ally={id:"a",enemy:false,x:1,y:1,hp:1,range:[[2,1]],sp:7,maxSp:10}
+const foe={id:"b",enemy:true,x:2,y:1,hp:1,instance:7}
+assert.equal(contact(ally,foe),"range")
+assert.equal(contact(foe,ally),"range")
+assert.equal(contact(ally,{...foe,x:1}),"same")
+assert.equal(contact(ally,{...foe,hp:0}),undefined)
+assert.equal(contact(ally,ally),undefined)
+const build={id:"a",skill:1,skillLevel:1}
+const timing={skills:{a:[[[0,10,"INCREASE_WITH_TIME",1]]]}}
+assert.equal(chargeSeconds(ally,build,timing),3)
+for(const patch of [{active:true},{ready:true},{maxSp:11},{sp:-1},{sp:NaN}])
+  assert.equal(chargeSeconds({...ally,...patch},build,timing),undefined)
+assert.equal(chargeSeconds(ally,build,{skills:{a:[[[0,10,"INCREASE_WHEN_ATTACK",1]]]}}),undefined)
+const trackTiles=movementTracker()
+const sample=(frame,x,token=1)=>trackTiles({frame,token,units:[{...foe,x}]}).get(7).from
+assert.equal(sample(1,2),undefined)
+assert.deepEqual(sample(3,3),[2,1])
+assert.deepEqual(sample(4,3),[2,1])
+assert.equal(sample(5,4,2),undefined)
+assert.equal(sample(1,1,2),undefined)
+trackTiles(undefined)
+assert.equal(sample(2,3,2),undefined)

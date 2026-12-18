@@ -33,14 +33,14 @@ export function tactics(selection:number) {
   return ui
 }
 
-export function useTacticalData(id:()=>string){
+export function useTacticalData(id:()=>string,withAbilities=true){
   const info=shallowRef<TacticalData>()
   const ranges=shallowRef<RangeTable>()
   const abilities=shallowRef<Record<string,string>>({})
   const enabled=()=>session.info?.tactics
   watch([id,enabled],async ([key,ready],_,cleanup)=>{
     info.value=undefined
-    if(!ready)return
+    if(!ready||!key)return
     let stale=false
     cleanup(()=>{stale=true})
     const doc=await json("tactics/"+encodeURIComponent(key)).catch(()=>null)
@@ -51,7 +51,7 @@ export function useTacticalData(id:()=>string){
   },{immediate:true})
   watch([()=>preferences.locale,enabled],async ([lang,ready],_,cleanup)=>{
     abilities.value={}
-    if(!ready)return
+    if(!ready||!withAbilities)return
     let stale=false
     cleanup(()=>{stale=true})
     const text=await json("tactics/abilities-"+lang).catch(()=>null)

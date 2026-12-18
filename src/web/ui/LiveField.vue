@@ -6,11 +6,19 @@ import {control} from "./runtime"
 import {image} from "./images"
 import {nameOf} from "./roster"
 import {levelData} from "./selection"
+import {operatorStats} from "./operatorStats"
+import {useTacticalData} from "./tactics"
+import {chargeSeconds,contact,movementTracker} from "./liveModel"
 import {tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
 
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
+const {ranges,info}=useTacticalData(()=>field.value?session.live?.stage??"":"",false)
+const track=movementTracker()
+const movement=shallowRef(track(field.value))
+watch(field,value=>{movement.value=track(value)})
+const builds=computed(()=>new Map(session.live?.training?.map(m=>[m.id,m])))
 const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])
 const facing=(ordinal?:number)=>ordinal==null?"":(["↑","→","↓","←"][ordinal]??"")
 function cardHint(card:LiveCard){
@@ -50,12 +58,33 @@ const units=computed(()=>{
     const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:nameOf(u.id)
     const hp=Math.min(1,u.hp)
     const direction=facing(u.facing)
-    return [{...u,hp,direction,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    return [{...u,hp,direction,eta:chargeSeconds(u,builds.value.get(u.id),ranges.value?.timing),identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
 const selected=shallowRef("")
 const selectedUnit=computed(()=>units.value.find(u=>u.identity===selected.value))
+const previous=computed(()=>{
+  const u=selectedUnit.value
+  const point=u?.enemy&&u.instance?movement.value.get(u.instance)?.from:undefined
+  return point?coordName(point[1],point[0]):undefined
+})
+const block=computed(()=>{
+  const u=selectedUnit.value
+  if(!u||u.enemy)return
+  const m=builds.value.get(u.id)
+  return m?operatorStats(m)?.[6]:undefined
+})
+const nearby=computed(()=>{
+  const chosen=selectedUnit.value
+  const result=new Map<string,string>()
+  if(chosen)for(const u of units.value){
+    const kind=contact(chosen,u)
+    if(kind)result.set(u.identity,kind)
+  }
+  return result
+})
+const same=computed(()=>[...nearby.value.values()].filter(v=>v==="same").length)
 const enemy=computed(()=>selectedUnit.value?.enemy?data.value?.enemies.find(e=>e.id===selectedUnit.value?.id):undefined)
 const range=computed(()=>new Set(selectedUnit.value?.range?.map(([x,y])=>coordName(y,x))))
 watch(()=>field.value?.token,()=>{selected.value=""})
@@ -81,6 +110,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       <g v-for="u in units" :key="u.identity" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.identity)" @keydown.enter.prevent="toggle(u.identity)">
         <title>{{u.label}}</title>
         <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
+        <rect v-if="nearby.has(u.identity)" class="contact" x="-1" y="-1" width="38" height="38" rx="4" fill="none" stroke-width="3" :stroke="nearby.get(u.identity)==='same'?'#e5a0ff':'#ffd587'"/>
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
@@ -90,6 +120,14 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </g>
     </svg>
     <aside>
+      <div v-if="selectedUnit" class="readout">
+        <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
+        <span v-if="info?.enemies?.[selectedUnit.id]?.values.blockVolume!=null">{{t("阻挡需求","Block required")}} {{info.enemies[selectedUnit.id].values.blockVolume}}</span>
+        <span v-if="same" class="same">{{t("同格","Same tile")}} {{same}}</span>
+        <span v-if="nearby.size>same" class="reach">{{selectedUnit.enemy?t("远端覆盖干员","Allies covering this tile"):t("其他格内敌人","Enemies in range on other tiles")}} {{nearby.size-same}}</span>
+        <small v-if="nearby.size">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
+      </div>
       <div v-if="enemy" class="enemy">
         <strong>{{enemy.name}}</strong>
         <span>HP {{enemy.hp}} · {{t("攻击","ATK")}} {{enemy.attack}} · {{t("防御","DEF")}} {{enemy.defense}}</span>
@@ -100,6 +138,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
           <strong>{{nameOf(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
           <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP full")}}</small>
+          <small v-else-if="u.eta!=null" :title="t('仅按自然回复估算','Base SP recovery only')">≈ {{u.eta}}s</small>
           <template v-if="u.maxSp&&u.sp!=null&&u.sp>=0">
             <progress :max="u.maxSp" :value="u.sp"/>
             <span>SP {{Math.floor(u.sp)}} / {{u.maxSp}}</span>
@@ -140,6 +179,10 @@ button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 svg{display:block;margin:10px auto 0;width:100%;height:clamp(220px,34vh,460px)}
 .fieldBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:12px}
 .unit{cursor:pointer}
+.readout{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px;font-size:13px;background:#19222c;margin-bottom:6px}
+.readout small{width:100%;color:var(--muted)}
+.same{color:#e5a0ff}
+.reach{color:#ffd587}
 aside{max-height:clamp(220px,34vh,460px);overflow:auto;margin-top:10px}
 aside button,.enemy{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;width:100%;margin-bottom:6px;padding:8px;text-align:left;font-size:13px}
 aside strong{overflow-wrap:anywhere;white-space:normal}
