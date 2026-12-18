@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -28,7 +28,7 @@ const trace=computed(()=>{
 const path=computed(()=>trace.value?.nodes??checkpoints(data,ui.selected))
 const selectedRadius=computed(()=>enemyRadius(info?.enemies?.[data.enemies[spawn.value?.enemy]?.id]))
 const previewTrack=computed(()=>trace.value&&spawn.value
-  ?trajectory(trace.value,Number(data.enemies[spawn.value.enemy]?.speed),0,spawnOffset(spawn.value,ui.ordinal)):[])
+  ?trajectory(trace.value,enemySpeed(data.enemies[spawn.value.enemy],info?.stats),0,spawnOffset(spawn.value,ui.ordinal)):[])
 function inspect(index:number,ordinal=0){
   const event=data.events[index]
   if(!event)return

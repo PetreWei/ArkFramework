@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {excludedSpawns,firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {enemySpeed,excludedSpawns,firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -128,6 +128,11 @@ const mixed={events:[base,branchEvent,{...base,conditional:true}],enemies:[{spee
 const routes={routes:[walk],extraRoutes:[{...walk,mode:"FLY",start:[0,0]}],walk:terrain}
 const normal=playback(mixed,routes,[0,1,2])
 assert.equal(normal.tracks.length,3)
+assert.equal(enemySpeed({speed:"1"},{moveMultiplier:0.5}),0.5)
+assert.equal(enemySpeed({speed:"1"},{moveMultiplier:0.5,move_speed:200}),1)
+const slow=playback(mixed,{...routes,stats:{moveMultiplier:0.5}},[0])
+const travel=result=>result.tracks[0].track.at(-1).end-result.tracks[0].time
+assert.equal(travel(slow),2*travel(normal))
 assert.equal(normal.conditional,6)
 assert.equal(normal.skipped,6)
 const scenario=playback(mixed,routes,[0,1,2],true)

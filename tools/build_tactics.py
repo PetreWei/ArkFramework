@@ -107,7 +107,7 @@ def timeline_data(level):
 def extract(level, hard, database):
     grid = level["mapData"]
     options = level.get("options") or {}
-    stats = {key: options[key] for key in ("initialCost", "maxCost", "maxLifePoint", "characterLimit", "costIncreaseTime")
+    stats = {key: options[key] for key in ("initialCost", "maxCost", "maxLifePoint", "characterLimit", "costIncreaseTime", "moveMultiplier")
              if isinstance(options.get(key), (float, int))}
     fixed = (level.get("hardPredefines") if hard else None) or level.get("predefines") or {}
     blocked = [point(pos) for pos in level.get("tilesDisallowToLocate") or [] if "col" in pos]

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import {useInspection,type Handbook} from "./inspection"
 import {computed,type ObjectDirective} from "vue"
-import type {Intel,EnemyDetails} from "./intel"
+import {enemySpeed,type Intel,type EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
 import {roster,t} from "./roster"
-const {data,ui,details}=defineProps<{details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
+const {data,ui,details,stats:stageStats}=defineProps<{stats?:Record<string,number>;details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
+const speed=computed(()=>{
+  const value=enemySpeed(data.enemies[ui.filter],stageStats)
+  return Number.isFinite(value)?Number(value.toFixed(4)):"—"
+})
 const emit=defineEmits<{timeline:[]}>()
 const vEnemy:ObjectDirective<HTMLImageElement,string>={
   mounted(el,{value}) {roster.value.image(el,value,true)}
@@ -59,7 +63,7 @@ function choose(index:number) {
     <aside v-if="data.enemies[ui.filter]" class="enemyInfo">
       <div><strong>{{ data.enemies[ui.filter].name }}</strong> · {{ data.enemies[ui.filter].rank }}
         · Lv.{{ data.enemies[ui.filter].level }} · {{ t("法抗","RES") }} {{ data.enemies[ui.filter].resist }}
-        · {{ t("移速","Speed") }} {{ data.enemies[ui.filter].speed }}
+        · {{ t("移速","Speed") }} {{ speed }}
         <template v-if="extra">
           <div class="enemyTraits">
             <span v-if="extra.motion">{{ traits[extra.motion] }}</span>

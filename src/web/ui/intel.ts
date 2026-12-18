@@ -342,6 +342,11 @@ export function spawnRoute(info:TacticalData|undefined,event:Spawn|undefined){
   return (event.branch?info?.extraRoutes:info?.routes)?.[event.route]??undefined
 }
 
+// The level scales movement independently of the trial's percentage adjustment.
+export function enemySpeed(enemy:Enemy|undefined,stats?:Record<string,number>){
+  return Number(enemy?.speed)*(stats?.moveMultiplier??1)*((stats?.move_speed??100)/100)
+}
+
 export function playback(data:Intel,info:TacticalData,indexes:number[],assume=false){
   const paths=new Map<RouteInfo,ReturnType<typeof traceRoute>>()
   let duration=0,skipped=0,conditional=0
@@ -358,7 +363,7 @@ export function playback(data:Intel,info:TacticalData,indexes:number[],assume=fa
     const trace=paths.get(route)!
     for(let k=0;k<e.count;k++){
       const time=spawnOffset(e,k)
-      const track=trajectory(trace,Number(data.enemies[e.enemy]?.speed),time)
+      const track=trajectory(trace,enemySpeed(data.enemies[e.enemy],info.stats),time)
       if(!track.length){skipped++;continue}
       duration=Math.max(duration,track[track.length-1].end)
       tracks.push({index,k,time,track,enemy:e.enemy,route:e.route,lines:trace.lines})

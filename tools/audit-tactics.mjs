@@ -37,12 +37,13 @@ for(const [id,op] of Object.entries(chars)){
     }
   }
 }
-const stages=new Set()
+const stages=new Map()
 for(const file of readdirSync(root)){
   if(!/^stage-(?!inspect-|abilities-).*\.json$/.test(file))continue
   const d=read(join(root,file))
   report.stages++
-  stages.add(d.id)
+  stages.set(d.id,d.stats.moveMultiplier)
+  check(Number.isFinite(d.stats.moveMultiplier)&&d.stats.moveMultiplier>=0,file+" movement")
   check(file==="stage-"+d.id+".json"&&d.walk.length&&d.walk.every(row=>row.length===d.walk[0].length),file)
   for(const r of [...d.routes,...d.extraRoutes]){
     if(!r){report.empty++;continue}
@@ -68,6 +69,7 @@ for(const file of existsSync(history)?readdirSync(history):[]){
   const path=join(data,"levels",key+".json")
   if(!existsSync(path))continue
   const level=read(path)
+  check(stages.get(stage)===level.options.moveMultiplier,stage+" movement")
   if(Object.keys(level.branches??{}).length)continue
   const spawns=level.waves.flatMap(w=>w.fragments.flatMap(f=>f.actions??[]))
     .filter(a=>a&&a.managedByScheduler!==false&&["SPAWN",0].includes(a.actionType))
