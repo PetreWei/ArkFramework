@@ -15,7 +15,7 @@ export function chargeSeconds(u:Unit,build:Pick<NonNullable<RuntimeSnapshot["tra
   if(!build||build.id!==u.id||u.enemy||u.active||u.ready||u.sp==null||!Number.isFinite(u.sp)||u.sp<0)return
   const skill=timing?.skills[u.id]?.[build.skill-1]?.[build.skillLevel-1]
   if(!skill||skill[1]!==u.maxSp||skill[2]!=="INCREASE_WITH_TIME"||!Number.isFinite(skill[3])||skill[3]<=0||u.sp>=skill[1])return
-  return Math.ceil((skill[1]-u.sp)*10/skill[3])/10
+  return (skill[1]-u.sp)/skill[3]
 }
 
 // Only retain the last observed tile change for each continuously visible enemy.
@@ -36,4 +36,56 @@ export function movementTracker(){
     last=next
     return next
   }
+}
+
+// Standard ground radius squared. A tile can intersect the disk without its
+// occupant being close enough. Never treat these candidates as confirmed blocks.
+export const groundRadius=Math.sqrt(0.49999037)
+export function groundCandidate(ally:Unit,enemy:Unit,capacity:number,motion?:string,demand=1){
+  if(ally.enemy||!enemy.enemy||ally.hp===0||enemy.hp===0||motion!=="WALK"||
+    !Number.isFinite(capacity)||!(demand>0)||capacity<demand)return false
+  const dx=Math.max(0,Math.abs(ally.x-enemy.x)-0.5)
+  const dy=Math.max(0,Math.abs(ally.y-enemy.y)-0.5)
+  return dx*dx+dy*dy<=groundRadius*groundRadius
+}
+
+// Bracket the last observed single SP tick by its two sample frames. A pause
+// advances no frames. Discard the bracket after a jump, a gap or a new cast.
+export function spTracker(){
+  type Sample={id:string;sp:number;cap:number;frame:number;tick?:[number,number]}
+  let previous=new Map<number,Sample>(),token:number|undefined
+  return (field:RuntimeSnapshot["field"])=>{
+    const next=new Map<number,Sample>()
+    if(field&&Number.isInteger(field.frame)&&field.frame>0&&field.frame<0xffffffff){
+      for(const u of field.units){
+        if(!u.instance||u.enemy||u.active||u.ready||u.sp==null||!Number.isInteger(u.sp)||
+          u.sp<0||!u.maxSp||u.sp>=u.maxSp)continue
+        const sample:Sample={id:u.id,frame:field.frame,sp:u.sp,cap:u.maxSp}
+        const old=token===field.token?previous.get(u.instance):undefined
+        if(old&&old.id===u.id&&old.cap===u.maxSp&&field.frame>=old.frame&&field.frame-old.frame<30){
+          if(old.sp===u.sp)sample.tick=old.tick
+          else if(old.sp+1===u.sp&&old.frame<field.frame)sample.tick=[old.frame+1,field.frame]
+        }
+        next.set(u.instance,sample)
+      }
+    }
+    previous=next
+    token=field?.token
+    return next
+  }
+}
+
+export function chargeWindow(seconds:number,step:number,sample?:{frame:number;tick?:[number,number]}){
+  let lo=Math.max(0,seconds-step),hi=seconds
+  if(sample?.tick){
+    const [first,last]=sample.tick
+    const age=(sample.frame-last)/30
+    const oldest=(sample.frame-first)/30
+    if(age<step&&age>=0){
+      lo=Math.max(lo,seconds-oldest)
+      hi=seconds-age
+    }
+  }
+  const a=Math.floor(lo*10+1e-8)/10,b=Math.ceil(hi*10-1e-8)/10
+  return a===b?String(b):a+"–"+b
 }

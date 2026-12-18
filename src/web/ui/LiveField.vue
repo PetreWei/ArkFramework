@@ -8,7 +8,7 @@ import {nameOf} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {chargeSeconds,contact,movementTracker} from "./liveModel"
+import {chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -16,8 +16,13 @@ import type {LiveCard} from "./operationTypes"
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
 const {ranges,info}=useTacticalData(()=>field.value?session.live?.stage??"":"",false)
 const track=movementTracker()
+const observeSp=spTracker()
 const movement=shallowRef(track(field.value))
-watch(field,value=>{movement.value=track(value)})
+const charges=shallowRef(observeSp(field.value))
+watch(field,value=>{
+  movement.value=track(value)
+  charges.value=observeSp(value)
+})
 const builds=computed(()=>new Map(session.live?.training?.map(m=>[m.id,m])))
 const hand=computed(()=>field.value?.cards?.filter(c=>c.inHand && c.visible && c.status!=="hidden")??[])
 const facing=(ordinal?:number)=>ordinal==null?"":(["↑","→","↓","←"][ordinal]??"")
@@ -58,7 +63,9 @@ const units=computed(()=>{
     const label=u.enemy?board.enemies.find(e=>e.id===u.id)?.name||u.id:nameOf(u.id)
     const hp=Math.min(1,u.hp)
     const direction=facing(u.facing)
-    return [{...u,hp,direction,eta:chargeSeconds(u,builds.value.get(u.id),ranges.value?.timing),identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
+    const seconds=chargeSeconds(u,builds.value.get(u.id),ranges.value?.timing)
+    const eta=seconds==null?undefined:chargeWindow(seconds,seconds/(u.maxSp!-u.sp!),u.instance?charges.value.get(u.instance):undefined)
+    return [{...u,hp,direction,eta,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
       transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
   })
 })
@@ -74,6 +81,17 @@ const block=computed(()=>{
   if(!u||u.enemy)return
   const m=builds.value.get(u.id)
   return m?operatorStats(m)?.[6]:undefined
+})
+const ground=computed(()=>{
+  const u=selectedUnit.value
+  if(!u||!block.value||ranges.value?.units[u.id]?.position!=="MELEE")return
+  const candidates=new Set<string>()
+  for(const target of units.value){
+    const profile=info.value?.enemies?.[target.id]
+    if(groundCandidate(u,target,block.value,profile?.motion,profile?.values.blockVolume))
+      candidates.add(target.identity)
+  }
+  return {candidates,x:u.x*50+24,y:(data.value!.cells.length-1-u.y)*50+24}
 })
 const nearby=computed(()=>{
   const chosen=selectedUnit.value
@@ -107,6 +125,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <rect width="48" height="48" :fill="range.has(cell.label)?'#93642c':cell.fill" :stroke="range.has(cell.label)?'#ffd587':'none'" rx="3"/>
         <text x="4" y="13" fill="#ffffff90" font-size="10">{{cell.label}}</text>
       </g>
+      <circle v-if="ground" class="groundRadius" :cx="ground.x" :cy="ground.y" :r="groundRadius*50" fill="#e5a0ff14" stroke="#e5a0ff" stroke-dasharray="4 3" pointer-events="none"/>
       <g v-for="u in units" :key="u.identity" :transform="u.transform" role="button" class="unit" :aria-label="u.label" tabindex="0" @click="toggle(u.identity)" @keydown.enter.prevent="toggle(u.identity)">
         <title>{{u.label}}</title>
         <rect width="36" height="36" rx="4" fill="#12171c" :stroke-width="selected===u.identity?3:1" :stroke="u.enemy?'#ff856b':'#53e5d1'"/>
@@ -114,6 +133,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
+        <circle v-if="ground?.candidates.has(u.identity)" cx="32" cy="4" r="4" fill="#e5a0ff" stroke="#12171c" pointer-events="none"/>
         <text v-if="u.direction" class="direction" x="28" y="33">{{u.direction}}</text>
         <rect width="36" y="38" height="4" fill="#111"/>
         <rect v-if="u.hp>=0" :width="36*u.hp" y="38" height="4" :fill="u.enemy?'#ff856b':'#53e5d1'"/>
@@ -124,9 +144,10 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
         <span v-if="block!=null">{{t("基础阻挡","Base block")}} {{block}}</span>
         <span v-if="info?.enemies?.[selectedUnit.id]?.values.blockVolume!=null">{{t("阻挡需求","Block required")}} {{info.enemies[selectedUnit.id].values.blockVolume}}</span>
+        <span v-if="ground" class="same" :title="t('按基础阻挡数和格子边界估算，不含动态效果','Base block and tile boundaries only. Dynamic effects excluded.')">{{t("潜在地面阻挡对象","Possible ground blocks")}} {{field.unitsComplete===false?'≥':''}}{{ground.candidates.size}}</span>
         <span v-if="same" class="same">{{t("同格","Same tile")}} {{same}}</span>
         <span v-if="nearby.size>same" class="reach">{{selectedUnit.enemy?t("远端覆盖干员","Allies covering this tile"):t("其他格内敌人","Enemies in range on other tiles")}} {{nearby.size-same}}</span>
-        <small v-if="nearby.size">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
+        <small v-if="nearby.size||ground">{{t("仅示位置关系，未确认阻挡或锁定","Position only. Blocking and targeting unconfirmed.")}}</small>
       </div>
       <div v-if="enemy" class="enemy">
         <strong>{{enemy.name}}</strong>
@@ -137,7 +158,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <button v-if="!u.enemy" :aria-pressed="selected===u.identity" @click="toggle(u.identity)">
           <strong>{{nameOf(u.id)}} <span v-if="u.direction" :title="t('朝向','Facing')">{{u.direction}}</span></strong>
           <small v-if="u.active">{{t("技能生效中","Active")}} {{u.remaining!=null&&u.remaining>0&&u.remaining<3600?u.remaining.toFixed(1)+'s':''}}</small>
-          <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP full")}}</small>
+          <small v-else-if="u.ready&&u.maxSp">{{t("技力充足","SP sufficient")}}</small>
           <small v-else-if="u.eta!=null" :title="t('仅按自然回复估算','Base SP recovery only')">≈ {{u.eta}}s</small>
           <template v-if="u.maxSp&&u.sp!=null&&u.sp>=0">
             <progress :max="u.maxSp" :value="u.sp"/>

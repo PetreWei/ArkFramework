@@ -1,5 +1,7 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "潜在地面阻挡对象":["潛在地面阻擋對象","地上ブロック候補","지상 저지 후보"],
+  "按基础阻挡数和格子边界估算，不含动态效果":["按基礎阻擋數和格子邊界估算，不含動態效果","基本ブロック数とマス境界による推定。動的効果を除く","기본 저지 수와 타일 경계로 추정. 동적 효과 제외"],
   "基础阻挡":["基礎阻擋","基本ブロック数","기본 저지 수"],
   "同格":["同格","同じマス","같은 칸"],
   "远端覆盖干员":["遠端覆蓋幹員","このマスを射程に含む味方","이 칸을 사거리로 두는 아군"],

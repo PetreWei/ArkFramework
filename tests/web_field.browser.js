@@ -22,11 +22,13 @@ async page=>{
   if(!titles[0].startsWith("D3")||!titles[0].endsWith("75%")||!titles[1].startsWith("C4"))throw Error(String(titles))
   await panel.getByText("SP 12 / 40").click()
   if(await panel.locator('rect[fill="#93642c"]').count()!==2)throw Error("Attack tiles")
-  await panel.getByText("≈ 28s").waitFor()
+  await panel.getByText("≈ 27–28s").waitFor()
+  await panel.getByText("Possible ground blocks 0").waitFor()
   if(await panel.locator(".contact").count())throw Error("False contact")
   field.units[1].y=3
   field.frame++
   await panel.getByText("Enemies in range on other tiles 1").waitFor()
+  await panel.getByText("Possible ground blocks 1").waitFor()
   await panel.locator(".unit").nth(1).click()
   await panel.getByText("C4 → D4").waitFor()
   field.units[1].x=2
