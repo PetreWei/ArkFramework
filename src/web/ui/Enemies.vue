@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import {useInspection,type Handbook} from "./inspection"
-import {computed,type ObjectDirective} from "vue"
+import {computed,ref,type ObjectDirective} from "vue"
 import {enemySpeed,type Intel,type EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
-import {roster,t} from "./roster"
-const {data,ui,details,stats:stageStats}=defineProps<{stats?:Record<string,number>;details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
+import {attribute,attackInterval,hitComparison} from "./combatMath"
+import {operatorStats} from "./operatorStats"
+import {roster,t,nameOf,type Member} from "./roster"
+const {data,ui,details,member,stats:stageStats}=defineProps<{member?:Member|null;stats?:Record<string,number>;details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
 const speed=computed(()=>{
   const value=enemySpeed(data.enemies[ui.filter],stageStats)
   return Number.isFinite(value)?Number(value.toFixed(4)):"—"
@@ -15,6 +17,19 @@ const vEnemy:ObjectDirective<HTMLImageElement,string>={
 }
 const handbook=useInspection<Handbook>(()=>data.enemies[ui.filter]?.id)
 const extra=computed(()=>details?.[data.enemies[ui.filter]?.id])
+const interval=computed(()=>{
+  const v=extra.value?.values
+  if(v&&v.baseAttackTime>0&&Number.isFinite(v.attackSpeed)&&extra.value?.applyWay!=="NONE")
+    return Number(attackInterval(v.baseAttackTime,v.attackSpeed).toFixed(3))
+})
+const includeTrust=ref(true)
+const hits=computed(()=>{
+  const attack=member&&operatorStats(includeTrust.value?member:{...member,trust:0})?.[1]
+  const enemy=data.enemies[ui.filter]
+  if(!enemy||attack==null||!enemy.defense?.trim()||!enemy.resist?.trim())return
+  const def=attribute(Number(enemy.defense),{factors:[(stageStats?.def??100)/100]})
+  return hitComparison(attack,def,Number(enemy.resist))
+})
 const labels=computed<Record<string,string>>(()=>({
   applyWay:t("攻击方式","Attack type"),
   motion:t("移动方式","Movement"),
@@ -72,6 +87,7 @@ function choose(index:number) {
             <span v-if="extra.notCountInTotal">{{ labels.notCountInTotal }}</span>
           </div>
           <div class="enemyStats">
+            <span v-if="interval!=null&&interval!==extra.values.baseAttackTime">{{ t("攻击间隔","Attack interval") }} <b>{{interval}}s</b></span>
             <template v-for="key in stats" :key="key">
               <span v-if="extra.values[key]!=null&&extra.values[key]>=0">{{ labels[key] }} <b>{{ extra.values[key] }}{{ key==='baseAttackTime'?'s':'' }}</b></span>
             </template>
@@ -81,6 +97,13 @@ function choose(index:number) {
             <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ formatValue(from) }} → {{ formatValue(to) }} </span>
           </div>
         </template>
+        <div v-if="member&&hits" class="enemyStats hitComparison" :title="t('按面板攻击力分别估算，不含天赋、技能和战斗增益','Separate estimates using panel ATK. Excludes talents, skills and combat buffs.')">
+          <span>{{nameOf(member.id)}} · {{t("单次伤害对比","Damage per hit")}} ≈</span>
+          <label :title="t('信赖仅用于面板预览，本地开局不传信赖值','Trust applies to the preview only. Local trials omit trust.')"><input type="checkbox" v-model="includeTrust"> {{t("计入信赖","Include trust")}}</label>
+          <span>{{t("物理","Physical")}} <b>{{Number(hits.physical.toFixed(2))}}</b></span>
+          <span>{{t("法术","Arts")}} <b>{{Number(hits.arts.toFixed(2))}}</b></span>
+          <span>{{t("真实","True")}} <b>{{Number(hits.trueDamage.toFixed(2))}}</b></span>
+        </div>
         <template v-if="handbook?.parts.length">
           <div v-for="(part,i) in handbook.parts" :key="i" :class="part.title?'phaseHeading':'abilityLine'">{{ part.text }}</div>
         </template>
@@ -114,6 +137,8 @@ function choose(index:number) {
 .enemyTraits span{font-size:12px;padding:2px 7px;border:1px solid #496172;border-radius:4px;color:#c6deeb}
 .enemyStats{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--soft);margin-block:6px}
 .enemyStats b{color:white}
+.hitComparison label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.hitComparison input{margin:0;width:1em;height:1em;min-height:0;accent-color:var(--mint)}
 .enemyChanges{color:#ffd071}
 .enemyInfo{max-height:45%;overflow:auto;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 16px;background:#1a2b35}
 .enemyInfo p{white-space:pre-line;color:var(--soft);max-height:9em;overflow:auto;line-height:1.5;margin:.5em 0 0}

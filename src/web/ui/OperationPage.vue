@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {excludedSpawns,tiles} from "./intel"
-import {nameOf} from "./roster"
+import {nameOf,roster} from "./roster"
 import {catalog,preferences,session} from "./stores"
 import StrategyFile from "./StrategyFile.vue"
 import OperatorPicker from "./OperatorPicker.vue"
@@ -171,7 +171,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
         </p>
         <template v-else>
         <section id="panel-enemies" v-show="active==='enemies'" role="tabpanel" aria-labelledby="tab-enemies">
-          <Enemies :stats="info?.stats" :details="info?.enemies" :data="view.details" :ui="ui" :abilities="abilities" @timeline="selectPane('timeline')"/>
+          <Enemies :member="locked?builds?.[inspection]:roster?.member" :stats="info?.stats" :details="info?.enemies" :data="view.details" :ui="ui" :abilities="abilities" @timeline="selectPane('timeline')"/>
         </section>
         <section id="panel-timeline" v-show="active==='timeline'" role="tabpanel" aria-labelledby="tab-timeline">
           <DuelRounds v-if="view.current.duel" :key="view.current.id" :rules="view.current.duel" :enemies="view.details.enemies"/>

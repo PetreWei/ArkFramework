@@ -1,3 +1,4 @@
+import {attackInterval} from "./combatMath"
 import {moduleData,operatorData} from "./operatorData"
 import type {Member} from "./roster"
 
@@ -20,5 +21,5 @@ export function operatorStats(member:Member){
     for(const [index,value] of bonuses)stats[index]+=value
   }
   const [hp,atk,def,res,redeploy,cost,block,interval,speed]=stats
-  return [hp,atk,def,res,redeploy,cost,block,Math.round(interval*10000/speed)/100]
+  return [hp,atk,def,res,redeploy,cost,block,Math.round(attackInterval(interval,speed)*100)/100]
 }

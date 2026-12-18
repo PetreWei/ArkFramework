@@ -1,6 +1,7 @@
 import type {RuntimeSnapshot} from "./operationTypes"
 import type {TimingData} from "./intel"
 
+const framesPerSecond=30
 type Unit=NonNullable<RuntimeSnapshot["field"]>["units"][number]
 
 // Range membership does not establish target priority, visibility or actual blocking.
@@ -62,7 +63,7 @@ export function spTracker(){
           u.sp<0||!u.maxSp||u.sp>=u.maxSp)continue
         const sample:Sample={id:u.id,frame:field.frame,sp:u.sp,cap:u.maxSp}
         const old=token===field.token?previous.get(u.instance):undefined
-        if(old&&old.id===u.id&&old.cap===u.maxSp&&field.frame>=old.frame&&field.frame-old.frame<30){
+        if(old&&old.id===u.id&&old.cap===u.maxSp&&field.frame>=old.frame&&field.frame-old.frame<framesPerSecond){
           if(old.sp===u.sp)sample.tick=old.tick
           else if(old.sp+1===u.sp&&old.frame<field.frame)sample.tick=[old.frame+1,field.frame]
         }
@@ -79,8 +80,8 @@ export function chargeWindow(seconds:number,step:number,sample?:{frame:number;ti
   let lo=Math.max(0,seconds-step),hi=seconds
   if(sample?.tick){
     const [first,last]=sample.tick
-    const age=(sample.frame-last)/30
-    const oldest=(sample.frame-first)/30
+    const age=(sample.frame-last)/framesPerSecond
+    const oldest=(sample.frame-first)/framesPerSecond
     if(age<step&&age>=0){
       lo=Math.max(lo,seconds-oldest)
       hi=seconds-age

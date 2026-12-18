@@ -214,3 +214,18 @@ assert.equal(tick(137,7).tick,undefined)
 assert.equal(tick(138,9).tick,undefined)
 assert.equal(tick(139,7,2).tick,undefined)
 assert.equal(tick(190,8,2).tick,undefined)
+
+const {attribute,attackInterval,hitComparison}=await import("../src/web/ui/combatMath.ts")
+assert.equal(attribute(1000,{rate:-0.4+2,finalFlat:500,factors:[-0.4]}),1860)
+assert.equal(attribute(100,{flat:25,rate:1,finalFlat:50,factors:[2,0.25]}),150)
+assert.equal(attribute(100,{rate:-2,finalFlat:10}),10)
+assert.equal(attackInterval(1.2,100),1.2)
+assert.equal(attackInterval(1,0),5)
+assert.equal(attackInterval(3,700),0.5)
+assert.deepEqual(hitComparison(769,50,0),{physical:719,arts:769,trueDamage:769})
+assert.deepEqual(hitComparison(100,1000,100),{physical:5,arts:5,trueDamage:100})
+assert.deepEqual(hitComparison(100,50,70,{scale:2,bonus:20,
+  armorPen:{flat:10,fraction:0.5},artsPen:{flat:20,fraction:0.5}}),
+  {physical:200,arts:165,trueDamage:220})
+assert.deepEqual(hitComparison(80,5,0,{armorPen:{flat:10}}),{physical:80,arts:80,trueDamage:80})
+assert.equal(hitComparison(100,NaN,30),undefined)
