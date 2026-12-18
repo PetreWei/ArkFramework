@@ -52,6 +52,17 @@ async page=>{
   await panel.getByText("SP 12 / 40").click()
   if(await panel.locator('rect[fill="#93642c"]').count()!==2)throw Error("Attack tiles")
   await panel.getByText("≈ 27–28s").waitFor()
+  Object.assign(field.units[0],{effects:["stun","cold"],currentHp:750,maximumHp:1000,displayedShield:42})
+  field.frame++
+  await panel.getByText("HP 750 / 1000",{exact:true}).waitFor({timeout:5000})
+  await panel.getByText("Displayed shield 42").waitFor({timeout:5000})
+  await panel.locator(".effect").filter({hasText:"Stun"}).waitFor({timeout:5000})
+  field.frame+=15
+  await panel.locator(".effect").filter({hasText:"Cold"}).getByText("Observed 0.5s").waitFor({timeout:5000})
+  delete field.units[0].effects
+  delete field.units[0].displayedShield
+  field.frame++
+  await panel.locator(".effectBadge").waitFor({state:"detached",timeout:5000})
   await panel.getByText("Possible ground blocks 0").waitFor()
   if(await panel.locator(".contact").count())throw Error("False contact")
   field.units[1].y=3

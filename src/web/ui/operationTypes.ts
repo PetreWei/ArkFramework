@@ -31,6 +31,7 @@ export interface RuntimeSnapshot {
     cards?:LiveCard[]
     tiles?:{x:number;y:number;terrain?:string;observed?:boolean;mobility?:number;obstacle?:boolean;hole?:boolean;occupied?:boolean;deployable?:boolean}[]
     units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;blocked?:boolean;blocker?:number;blockUsed?:number;blockDemand?:number;
+      currentHp?:number;maximumHp?:number;displayedShield?:number;effects?:string[];
       unitCost?:number;withdrawable?:boolean;refundAllowed?:boolean;token?:boolean;hostCardUid?:number;
       attackTarget?:number;attacking?:boolean;attackInterval?:number;castCheck?:boolean;stacked?:boolean;charges?:number;
       spCost?:number;canRecover?:boolean;recoveryStopped?:boolean;recoveryRate?:number;speed?:number;sp?:number;maxSp?:number;active?:boolean;ready?:boolean;remaining?:number;range?:[number,number][]}[]}

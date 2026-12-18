@@ -300,6 +300,22 @@ assert.equal(places({units:[{x:1,y:0,enemy:false}]}).size,0)
 assert.equal(places({units:[{x:1,y:0,enemy:true}]}).size,1)
 assert.equal(places({tiles:[{x:1,y:0,occupied:false,deployable:false}]}).size,0)
 
+const {effectTracker}=await import("../src/web/ui/liveModel.ts")
+{
+const observe=effectTracker()
+const status=(frame,token=1,effects=["stun"])=>observe({frame,token,units:[{id:"u",instance:1,effects}]}).get(1)?.get("stun")
+assert.equal(status(0),0)
+assert.equal(status(15),0.5)
+assert.equal(status(15),0.5)
+assert.equal(status(45,2),0)
+assert.equal(status(46,2,[]),undefined)
+assert.equal(status(47,2),0)
+assert.equal(status(90,2),0)
+assert.equal(status(10,2),0)
+observe(undefined)
+assert.equal(status(13,2),0)
+}
+
 const {blockPartners}=await import("../src/web/ui/liveModel.ts")
 const defender={...ally,instance:2},held={...foe,blocked:true,blocker:2}
 const secondHeld={...held,instance:8}

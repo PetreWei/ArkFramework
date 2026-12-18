@@ -4,6 +4,33 @@ import type {TimingData} from "./intel"
 import {framesPerSecond} from "./combatMath.ts"
 type Unit=NonNullable<RuntimeSnapshot["field"]>["units"][number]
 
+// Measure consecutive observations in simulation time, never infer an expiry time.
+export function effectTracker(){
+  let previous=new Map<string,number>()
+  let token:number|undefined,last=-1
+  return (field:RuntimeSnapshot["field"])=>{
+    const since=new Map<string,number>()
+    const result=new Map<number,Map<string,number>>()
+    const now=field?.battleTime??(field?.frame??0)/framesPerSecond
+    if(token!==field?.token||now<last||now-last>1)previous.clear()
+    for(const u of field?.units??[]){
+      if(u.instance==null||!u.effects?.length)continue
+      const elapsed=new Map<string,number>()
+      for(const effect of u.effects){
+        const key=u.instance+":"+u.id+":"+effect
+        const start=previous.get(key)??now
+        since.set(key,start)
+        elapsed.set(effect,now-start)
+      }
+      result.set(u.instance,elapsed)
+    }
+    previous=since
+    token=field?.token
+    last=now
+    return result
+  }
+}
+
 // Range membership does not establish target priority, visibility or actual blocking.
 export function contact(a:Unit,b:Unit){
   if(a.enemy===b.enemy||a.hp===0||b.hp===0)return

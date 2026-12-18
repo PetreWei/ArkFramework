@@ -8,13 +8,22 @@ import {nameOf,categories,roster} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {effectTracker,orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
 
 const field=computed(()=>session.live?.owned&&session.live.phase===2?session.live.field:undefined)
 const {ranges,info}=useTacticalData(()=>field.value?session.live?.stage??"":"",false)
+const observed=effectTracker()
+const durations=shallowRef(observed(field.value))
+const effectLabels=computed<Record<string,string>>(()=>({
+  stun:t("晕眩","Stun"),cold:t("寒冷","Cold"),freeze:t("冻结","Frozen"),
+  silence:t("沉默","Silence"),sleep:t("沉睡","Sleep"),disarm:t("缴械","Disarm"),
+  fear:t("恐惧","Fear"),levitate:t("浮空","Levitate"),invincible:t("无敌","Invincible"),
+  camouflage:t("迷彩","Camouflage"),epRecovery:t("元素爆发恢复中","Elemental recovery"),
+  unbalanced:t("失衡","Unbalanced")
+}))
 const track=movementTracker()
 const observeDeployment=deploymentTracker()
 const deployments=shallowRef(observeDeployment(field.value))
@@ -22,6 +31,7 @@ const observeSp=spTracker()
 const movement=shallowRef(track(field.value))
 const charges=shallowRef(observeSp(field.value))
 watch(field,value=>{
+  durations.value=observed(value)
   movement.value=track(value)
   deployments.value=observeDeployment(value)
   charges.value=observeSp(value)
@@ -250,6 +260,11 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <foreignObject x="1" y="1" width="34" height="34">
           <img v-portrait="u" :alt="u.label" width="34" height="34"/>
         </foreignObject>
+        <g v-if="u.effects?.length" class="effectBadge">
+          <title>{{u.effects.map(k=>effectLabels[k]??k).join(' · ')}}</title>
+          <circle cx="4" cy="4" r="7" fill="#ffd587" stroke="#101922"/>
+          <text x="4" y="8" font-size="11" text-anchor="middle" fill="#101922">{{u.effects.length}}</text>
+        </g>
         <circle v-if="ground?.candidates.has(u.identity)" cx="32" cy="4" r="4" fill="#e5a0ff" stroke="#12171c" pointer-events="none"/>
         <text v-if="u.direction" class="direction" x="28" y="33">{{u.direction}}</text>
         <rect width="36" y="38" height="4" fill="#111"/>
@@ -275,6 +290,12 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <span v-if="selectedUnit.currentHp!=null&&selectedUnit.maximumHp!=null">HP {{Math.ceil(selectedUnit.currentHp)}} / {{Math.ceil(selectedUnit.maximumHp)}}</span>
+        <span v-if="selectedUnit.displayedShield" class="shield">{{t("护盾显示值","Displayed shield")}} {{+selectedUnit.displayedShield.toFixed(1)}}</span>
+        <span class="effect" v-for="key in selectedUnit.effects" :key="key">
+          {{effectLabels[key]??key}}
+          <small v-if="selectedUnit.instance!=null&&durations.get(selectedUnit.instance)?.has(key)">{{t("已观测","Observed")}} {{durations.get(selectedUnit.instance)?.get(key)?.toFixed(1)}}s</small>
+        </span>
         <button v-if="owner" class="blockLink" @click="toggle(owner.identity)">{{t("召唤者","Summoner")}} · {{owner.label}}</button>
         <span v-if="(deployment?.cost??selectedUnit.unitCost)!=null">{{t("部署费用","Deployment cost")}} {{deployment?.cost??selectedUnit.unitCost}}</span>
         <span v-if="refund!=null">{{t("撤退返费估算","Estimated retreat refund")}} +{{refund}} DP</span>
@@ -360,6 +381,9 @@ fieldset{display:flex;flex-wrap:wrap;gap:6px;padding:0;border:none;align-items:c
 output{margin-left:auto;color:var(--mint);font-variant-numeric:tabular-nums}
 button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 svg{display:block;margin:10px auto 0;width:100%;height:clamp(220px,34vh,460px)}
+.readout .effect{color:#ffd587;border:1px solid #795d35;padding:3px 7px;border-radius:4px}
+.effect small{color:var(--soft);margin-left:4px}
+.readout .shield{color:#83c6ff}
 .fieldBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:12px}
 .unit{cursor:pointer}
 .readout{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px;font-size:13px;background:#19222c;margin-bottom:6px}
