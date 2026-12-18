@@ -65,6 +65,7 @@ export function tiles(cells:Cell[][],info?:TacticalData) {
     const entry=c.key.startsWith("tile_start")||c.key==="tile_flystart"
     const goal=c.key==="tile_end"
     const bottom=cells.length-1-y
+    const params=info?.tileParams?.[x+","+bottom]
     const device=info?.devices?.[x+","+bottom]
     const blocked=info?.blocked.some(([a,b])=>a===x&&b===bottom)
     const water=/^tile_(deepwater|water|icemist)/.test(c.key)
@@ -79,7 +80,7 @@ export function tiles(cells:Cell[][],info?:TacticalData) {
     const stroke=entry?"#ff7868":goal?"#6ebaff":wall?"#95a6b1":"#4b606d"
     const label=coordName(bottom,x)
     const description=label+" ("+x+", "+bottom+") "+c.key.replace(/^tile_/,"")
-    return {x,y,label,key:c.key.replace(/^tile_/,""),terrain,mobility,height,entry,goal,wall,fill,stroke,description,device,blocked,hazard,water,pit,portal,
+    return {x,y,label,key:c.key.replace(/^tile_/,""),terrain,mobility,height,entry,goal,wall,fill,stroke,description,params,device,blocked,hazard,water,pit,portal,
       hatch:!!device||blocked||terrain==="NONE"}
   }))
 }
@@ -147,6 +148,8 @@ export function clockLabel(timing:FragmentTiming|undefined,offset:number){
 
 export type TacticalData={
   id:string;walk:string[];blocked:Point[];routes:(RouteInfo|null)[];excluded:string[]
+  runes?:[string,Record<string,string|number>][]
+  tileParams?:Record<string,Record<string,string|number>>
   timeline?:Schedule
   extraRoutes?:(RouteInfo|null)[]
   deployment?:string[];mobility?:string[];heights?:string[];devices?:Record<string,string>;enemies?:Record<string,EnemyDetails>
@@ -215,8 +218,14 @@ export function attackArea(points:Point[],x:number,y:number,turn:number):Point[]
   })
 }
 
-// Static terrain only. Prefer straight steps on ties and never cut blocked corners.
-function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean,cells:Cell[][]):Point[]{
+// All obstacle keys are bottom-origin world coordinates. Hypotheses never edit live data.
+export function groundObstacles(info?:TacticalData){
+  return new Set(Object.entries(info?.devices??{}).filter(([,id])=>
+    ["trap_001_crate","trap_020_roadblock","trap_480_roadblockxb"].includes(id)).map(([k])=>k))
+}
+
+// Prefer straight steps on ties and never cut blocked corners.
+function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean,cells:Cell[][],obstacles:ReadonlySet<string>):Point[]{
   const open=(x:number,y:number)=>rows[rows.length-1-y]?.[x]==="1"
   type Node={point:Point;cost:number;parent?:Node}
   const queue:Node[]=[{point:start,cost:0}]
@@ -238,7 +247,7 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean,cells:Cel
       const point:Point=[x+dx,y+dy],key=point.join()
       // Pits are a last resort, not ordinary roads or impassable walls.
       const pit=cells[rows.length-1-point[1]]?.[point[0]]?.key==="tile_hole"
-      const cost=node.cost+(pit?1_000_000:dx&&dy?Math.SQRT2:1)
+      const cost=node.cost+(pit?1_000_000:obstacles.has(key)?1_000:dx&&dy?Math.SQRT2:1)
       if(cost>=(best.get(key)??Infinity)||!open(...point)||(dx&&dy&&(!open(x+dx,y)||!open(x,y+dy))))continue
       best.set(key,cost)
       queue.push({point,cost,parent:node})
@@ -247,7 +256,7 @@ function walkPath(rows:string[],start:Point,end:Point,diagonal:boolean,cells:Cel
   return []
 }
 
-export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[]){
+export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[],mobility?:string[],obstacles:ReadonlySet<string>=new Set()){
   const pixel=([x,y]:Point):Point=>[x*50+24,(rows.length-1-y)*50+24]
   const lines:Point[][]=[],nodes:Point[]=[],waits:{point:Point;kind:string;time:number;before:number;hidden:boolean}[]=[]
   let last:Point|undefined=r.start, incomplete=false
@@ -255,7 +264,18 @@ export function traceRoute(rows:string[],r:RouteInfo,cells:Cell[][]=[]){
   nodes.push(pixel(last))
   function move(to:Point){
     if(last){
-      const p=r.mode==="WALK"?walkPath(rows,last,to,r.diagonal,cells):[last,to]
+      let p=[last,to]
+      if(r.mode==="WALK")p=walkPath(rows,last,to,r.diagonal,cells,obstacles)
+      else if(mobility?.length===rows.length){
+        const blocked=[...routeCells([p.map(pixel)])].some(key=>{
+          const [x,y]=key.split(",").map(Number)
+          return ["0","1"].includes(mobility[y]?.[x])
+        })
+        if(blocked){
+          const air=mobility.map(row=>row.replace(/[01]/g,"0").replace(/[23]/g,"1"))
+          p=walkPath(air,last,to,true,[],new Set())
+        }
+      }
       if(p.length)lines.push(p.map(pixel))
       else incomplete=true
     }
@@ -372,7 +392,7 @@ export function enemySpeed(enemy:Enemy|undefined,stats?:Record<string,number>){
   return Number(enemy?.speed)*(stats?.moveMultiplier??1)*((stats?.move_speed??100)/100)
 }
 
-export function playback(data:Intel,info:TacticalData,indexes:number[],assume=false){
+export function playback(data:Intel,info:TacticalData,indexes:number[],assume=false,obstacles=groundObstacles(info)){
   const paths=new Map<RouteInfo,ReturnType<typeof traceRoute>>()
   let duration=0,skipped=0,conditional=0
   const tracks=[]
@@ -384,7 +404,7 @@ export function playback(data:Intel,info:TacticalData,indexes:number[],assume=fa
       conditional+=e.count
       if(!assume){skipped+=e.count;continue}
     }
-    if(!paths.has(route))paths.set(route,traceRoute(info.walk,route,data.cells))
+    if(!paths.has(route))paths.set(route,traceRoute(info.walk,route,data.cells,info.mobility,obstacles))
     const trace=paths.get(route)!
     for(let k=0;k<e.count;k++){
       const time=spawnOffset(e,k)

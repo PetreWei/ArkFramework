@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {useInspection,type Handbook} from "./inspection"
-import {computed,type ObjectDirective} from "vue"
+import {ref,computed,type ObjectDirective} from "vue"
 import {enemySpeed,type Intel,type EnemyDetails} from "./intel"
 import type {Tactics} from "./tactics"
-import {attackInterval} from "./combatMath"
+import {attackInterval,shiftReference} from "./combatMath"
 import HitPreview from "./HitPreview.vue"
 import {roster,t,type Member} from "./roster"
 const {data,ui,details,member,stats:stageStats}=defineProps<{member?:Member|null;stats?:Record<string,number>;details?:Record<string,EnemyDetails>;data:Intel;ui:Tactics;abilities:Record<string,string>}>()
@@ -17,6 +17,8 @@ const vEnemy:ObjectDirective<HTMLImageElement,string>={
 }
 const handbook=useInspection<Handbook>(()=>data.enemies[ui.filter]?.id)
 const extra=computed(()=>details?.[data.enemies[ui.filter]?.id])
+const force=ref(1),redirected=ref(false)
+const shift=computed(()=>extra.value&&shiftReference(force.value,extra.value.values.massLevel,redirected.value))
 const interval=computed(()=>{
   const v=extra.value?.values
   if(v&&v.baseAttackTime>0&&Number.isFinite(v.attackSpeed)&&extra.value?.applyWay!=="NONE")
@@ -84,6 +86,14 @@ function choose(index:number) {
               <span v-if="extra.values[key]!=null&&extra.values[key]>=0">{{ labels[key] }} <b>{{ extra.values[key] }}{{ key==='baseAttackTime'?'s':'' }}</b></span>
             </template>
           </div>
+          <details v-if="shift" class="shift">
+            <summary>{{t("推拉参考","Shift reference")}} · {{t("重量","Weight")}} {{extra.values.massLevel}}</summary>
+            <label>{{t("力度等级","Force level")}} <select v-model.number="force"><option v-for="n in [0,1,2,3,4,5,6]" :key="n" :value="n">{{n}}</option></select></label>
+            <label><input v-model="redirected" type="checkbox"> {{t("方向推转径向","Redirected push")}} (−2)</label>
+            <div>{{t("推距（弹道 / 特效）","Push (projectile / effect)")}} ≈ {{+shift.push.toFixed(3)}} / {{+shift.effect.toFixed(3)}}</div>
+            <div>{{t("拉距（起距 2 / 3 格）","Pull (starting 2 / 3 tiles away)")}} ≈ {{+shift.pull[0].toFixed(3)}} / {{+shift.pull[1].toFixed(3)}}</div>
+            <small>{{t("理想平地距离，未计碰撞、免疫或特殊效果","Ideal distance in tiles. Excludes collisions, immunity and special effects.")}}</small>
+          </details>
           <div v-if="extra.immune.length">{{ t("免疫","Immunities") }} · {{ extra.immune.map(k=>labels[k]||k).join(" / ") }}</div>
           <div v-if="Object.keys(extra.changes).length" class="enemyChanges">{{ t("关卡修正","Stage changes") }} ·
             <span v-for="([from,to],key) in extra.changes" :key="key">{{ labels[key]||key }} {{ formatValue(from) }} → {{ formatValue(to) }} </span>
@@ -117,6 +127,7 @@ function choose(index:number) {
   </div>
 </template>
 <style>
+.shift{margin:8px 0}.shift summary{cursor:pointer;color:var(--mint)}.shift label{display:inline-flex;align-items:center;gap:5px;margin:6px 10px 6px 0}
 .phaseHeading{font-weight:700;color:var(--mint);margin-top:10px}
 .abilityLine{line-height:1.5;font-size:14px;margin-top:4px;white-space:pre-line}
 .enemyTraits{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}

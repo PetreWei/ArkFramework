@@ -152,6 +152,12 @@ const map=ref<InstanceType<typeof TacticalMap>>()
                 {{ c.label }} · {{ c.device?abilities[c.device]||c.device:c.blocked?t("不可部署","Restricted"):c.key }}
               </button>
             </div>
+            <details class="mapRules" v-if="info?.runes?.length">
+              <summary>{{t("关卡符文","Stage runes")}} · {{info.runes.length}}</summary>
+              <div v-for="([key,args],index) in info.runes" :key="index"><b>{{key}}</b>
+                <span v-for="(v,k) in args" :key="k"> · {{k}} = {{v}}</span>
+              </div>
+            </details>
             <p v-if="info?.excluded.length">{{ t("禁用干员","Excluded operators") }} · {{ info.excluded.map(nameOf).join(" / ") }}</p>
             <p v-if="briefing" class="briefing">{{ briefing }}</p>
             <div v-if="view.details" class="counts">
@@ -190,6 +196,7 @@ const map=ref<InstanceType<typeof TacticalMap>>()
   </aside>
 </template>
 <style scoped>
+.mapRules{overflow-wrap:anywhere;max-height:14rem;overflow:auto;line-height:1.6}.mapRules summary{color:var(--mint);cursor:pointer}
 .mechanics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .mechanics button{padding:6px 10px;font-size:13px}
 .briefing{white-space:pre-line;line-height:1.55;max-width:82ch}

@@ -104,7 +104,48 @@ def timeline_data(level):
     return result
 
 
-def extract(level, hard, database):
+def map_rules(level, difficulty, stats, blocked):
+    grid = level["mapData"]
+    params = {}
+    rows = grid["map"]
+    for y, row in enumerate(reversed(rows)):
+        for x, index in enumerate(row):
+            tile = grid["tiles"][index]
+            if tile.get("isNonebuildableLike"):
+                blocked.append([x, y])
+            fields = {b["key"]: b.get("valueStr") or b.get("value")
+                      for b in tile.get("blackboard") or [] if b and b.get("key")}
+            if fields:
+                params[f"{x},{y}"] = fields
+    rules = []
+    for rune in level.get("runes") or []:
+        if not rune or not rune.get("key"):
+            continue
+        mask = rune.get("difficultyMask")
+        if mask not in ("ALL", difficulty):
+            continue
+        key = rune["key"]
+        args = {b["key"]: b.get("valueStr") or b.get("value")
+                for b in rune.get("blackboard") or [] if b and b.get("key")}
+        rules.append([key, args])
+        if key == "global_forbid_location":
+            # Rune locations use (row,column), unlike the public (x,y) coordinates.
+            for a, b in re.findall(r"\(\s*(\d+)\s*,\s*(\d+)\s*\)", str(args.get("location", ""))):
+                x, y = int(b), int(a)
+                if y < len(rows) and x < len(rows[-1-y]) and [x, y] not in blocked:
+                    blocked.append([x, y])
+        stat = {"global_initial_cost_add": "initialCost",
+                "global_placable_char_num_add": "characterLimit"}.get(key)
+        value = args.get("value")
+        if isinstance(value, (int, float)) and float(value).is_integer():
+            if stat in stats:
+                stats[stat] = max(0, stats[stat] + int(value))
+            elif key in ("global_lifepoint", "gbuff_lifepoint") and value > 0:
+                stats["maxLifePoint"] = int(value)
+    return rules, params
+
+
+def extract(level, hard, database, difficulty=None):
     grid = level["mapData"]
     options = level.get("options") or {}
     stats = {key: options[key] for key in ("initialCost", "maxCost", "maxLifePoint", "characterLimit", "costIncreaseTime", "moveMultiplier")
@@ -131,7 +172,8 @@ def extract(level, hard, database):
     heights = ["".join("1" if grid["tiles"][i]["heightType"] in ("HIGHLAND", 1) else "0" for i in row)
                for row in grid["map"]]
     enemies = {r["id"]:enemy_details(r, database) for r in level.get("enemyDbRefs") or [] if r and r.get("id")}
-    return dict(timeline=timeline_data(level), heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
+    rules, params = map_rules(level, difficulty or ("FOUR_STAR" if hard else "NORMAL"), stats, blocked)
+    return dict(runes=rules, tileParams=params, timeline=timeline_data(level), heights=heights, deployment=deployment, mobility=mobility, devices=devices, enemies=enemies, stats=stats,
                 blocked=blocked, walk=walk, excluded=level.get("excludeCharIdList") or [],
                 extraRoutes=[route_data(r) for r in level.get("extraRoutes") or []],
                 routes=[route_data(r) for r in level.get("routes") or []])
@@ -210,7 +252,8 @@ def generate(data, locales, previews, out):
         for key, stage in read(excel / "stage_table.json")["stages"].items():
             if stage.get("description"):
                 notes.setdefault(key, {})[lang] = clean(stage["description"])
-    levels = {k:level_key(s["levelId"]) for k,s in read(data / "excel/stage_table.json")["stages"].items()
+    stages = read(data / "excel/stage_table.json")["stages"]
+    levels = {k:level_key(s["levelId"]) for k,s in stages.items()
               if s.get("levelId") and not s.get("isStoryOnly")}
     levels.update({row["id"]:row["levelKey"] for row in read(previews / "metadata.json")
                    if row["preview"] == "level" and row["kind"] != "internal"})
@@ -224,7 +267,9 @@ def generate(data, locales, previews, out):
         level = read(files[path])
         if not level.get("mapData"):
             continue
-        doc = extract(level, key.endswith("#f#"), database)
+        stage = stages.get(key, {})
+        difficulty = "EASY" if stage.get("diffGroup") == "EASY" else stage.get("difficulty")
+        doc = extract(level, key.endswith("#f#"), database, difficulty)
         for enemy_id, profile in doc["enemies"].items():
             damage = handbook.get(enemy_id, {}).get("damageType")
             if damage:

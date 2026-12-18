@@ -7,7 +7,7 @@ import EnemyIcon from "./EnemyIcon.vue"
 import RoutePreview from "./RoutePreview.vue"
 import {computed,onUnmounted,ref,watch} from "vue"
 import {operatorStats} from "./operatorStats"
-import {prioritize,remainingTiles,enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
+import {groundObstacles,prioritize,remainingTiles,enemySpeed,enemyRadius,spawnRoute,routeCells,placementIssue,trajectory,playback,positionAt,fragments,spawnOffset,attackArea,traceRoute,checkpoints,tiles,viewport,type Intel,type RangeTable,type TacticalData} from "./intel"
 import {planFor,planKey,restoredPlan,type Placement,type Tactics} from "./tactics"
 import {t,roster,nameOf,type Member} from "./roster"
 
@@ -20,10 +20,23 @@ const height=computed(()=>data.cells.length*50)
 const grid=computed(()=>tiles(data.cells,info))
 const routeInfo=computed(()=>spawnRoute(info,spawn.value))
 const spawn=computed(()=>data.events[ui.selected])
+const overrides=ref(new Map<string,boolean>())
+watch(()=>stage,()=>overrides.value.clear())
+const obstacleKey=(c:{x:number;y:number})=>c.x+","+(data.cells.length-1-c.y)
+const obstacles=computed(()=>{
+  const result=groundObstacles(info)
+  for(const [k,v] of overrides.value)v?result.add(k):result.delete(k)
+  return result
+})
+function toggleObstacle(c:{x:number;y:number}){
+  const key=obstacleKey(c)
+  if(overrides.value.has(key))overrides.value.delete(key)
+  else overrides.value.set(key,!obstacles.value.has(key))
+}
 const trace=computed(()=>{
   const r=routeInfo.value
   if(!info||!r||info.walk.length!==data.cells.length)return
-  return traceRoute(info.walk,r,data.cells)
+  return traceRoute(info.walk,r,data.cells,info.mobility,obstacles.value)
 })
 const path=computed(()=>trace.value?.nodes??checkpoints(data,ui.selected))
 const selectedRadius=computed(()=>enemyRadius(info?.enemies?.[data.enemies[spawn.value?.enemy]?.id]))
@@ -64,7 +77,7 @@ function toggleAssumption(){
 }
 const sequence=computed(()=>{
   if(!info||!currentGroup.value)return
-  const preview=playback(data,info,currentGroup.value.indexes,assume.value)
+  const preview=playback(data,info,currentGroup.value.indexes,assume.value,obstacles.value)
   return {...preview,duration:Math.max(preview.duration,currentGroup.value.duration)}
 })
 const running=ref(false)
@@ -452,6 +465,7 @@ defineExpose({pause,inspectTile(label:string){
             <rect v-if="c.hatch" width="48" height="48" fill="url(#hatch)"/>
             <path v-if="c.entry||c.goal" :d="c.entry?'M16 15l10 9-10 9m10-18 10 9-10 9':'M14 14h20v13l-10 8-10-8Z'"
               fill="none" :stroke="c.stroke" stroke-width="3"/>
+            <rect v-if="obstacles.has(obstacleKey(c))" x="8" y="8" width="32" height="32" rx="3" fill="#542819" stroke="#ff9e62" stroke-width="3" stroke-dasharray="5 2"/>
             <path v-if="c.device" class="device" d="M24 12L37 25L24 38L11 25Z M24 18V32M17 25H31"
               fill="#17383e" stroke="#77f6ea" stroke-width="2"/>
             <path v-else-if="c.water" d="M8 22q4-6 8 0t8 0t8 0t8 0M8 31q4-6 8 0t8 0t8 0t8 0" fill="none" stroke="#85ddff" stroke-width="2"/>
@@ -549,10 +563,15 @@ defineExpose({pause,inspectTile(label:string){
       <button @click="ui.locked=''" :aria-label="t('关闭','Close')">×</button>
       <b>{{ lockedCell.label }} · {{ device?.name||names[lockedCell.device||'']||lockedCell.device||lockedCell.key }}</b>
       <div>{{ terrainLabel(lockedCell) }}</div>
+      <div v-for="(value,key) in lockedCell.params" :key="key">{{key}} · {{value}}</div>
+      <button class="routeTest" v-if="info?.walk[lockedCell.y]?.[lockedCell.x]==='1'&&!lockedCell.pit&&!lockedCell.entry&&!lockedCell.goal" @click="toggleObstacle(lockedCell)">
+        {{obstacles.has(obstacleKey(lockedCell))?t("模拟移除路障","Preview removal"):t("模拟放置路障","Preview roadblock")}}
+      </button>
       <p v-if="device?.text">{{ device.text }}</p>
       <p v-for="s in device?.skills" :key="s.name"><strong>{{ s.name }}</strong> {{ s.text }}</p>
     </aside>
     <div class="legend">
+      <button v-if="overrides.size" @click="overrides.clear()">{{t("重置路障预览","Reset roadblocks")}} · {{overrides.size}}</button>
       <button v-if="ranges&&team.length" id="plan" :aria-pressed="planning" @click="planning=!planning">{{ t("布阵","Plan") }}</button>
       <button v-if="info&&spawn" id="fragment" :aria-pressed="ui.clock>=0" @click="shelf=false;ui.clock=ui.clock<0?0:-1">{{ t("回放","Playback") }}</button>
       <template v-if="planning">
@@ -592,6 +611,7 @@ defineExpose({pause,inspectTile(label:string){
 .tileInfo{position:absolute;bottom:66px;left:10px;padding:10px 14px;width:min(330px,92%);max-height:36%;overflow:auto;line-height:1.45;background:#101922f5;border:1px solid var(--line);border-radius:6px;font-size:13px}
 .tileInfo b{color:var(--mint)}
 .tileInfo button{float:right;padding:1px 7px}
+.tileInfo .routeTest{float:none;margin-top:6px}
 .tileInfo p{margin:6px 0 0}
 .deploymentClock{position:absolute;bottom:68px;left:10px;display:flex;align-items:center;gap:8px;background:#101922ed;padding:6px 10px;border-radius:5px;font-size:12px}
 .deploymentClock button{padding:3px 6px}

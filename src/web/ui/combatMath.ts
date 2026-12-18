@@ -79,3 +79,14 @@ export function impact(damage:number,hp:number,{multipliers=[],barrier=0,guards=
   const count=hitsToDefeat(hp+barrier,perHit)
   return {perHit,absorbed,loss,count:count&&Number.isSafeInteger(count+guards)?count+guards:undefined}
 }
+
+// Flat terrain, stationary target and no collision. Pull samples start two or three tiles away.
+export function shiftReference(force:number,mass:number,redirected=false){
+  if(!Number.isInteger(force)||!Number.isInteger(mass)||mass<0)return
+  const delta=force-mass
+  const index=Math.max(0,Math.min(6,3+delta-(redirected?2:0)))
+  const push=[0,0.11825,0.4403,1.6958,2.13705,2.95013,3.52392][index]
+  const effect=[0,0.08492,0.37363,1.56247,1.98705,2.77347,3.33058][index]
+  const pull=delta>=0?[2,3]:delta===-1?[0.5699,0.924]:delta===-2?[0.032,0.0325]:[0,0]
+  return {push,effect,pull}
+}

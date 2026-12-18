@@ -2,7 +2,7 @@
 // Read local inputs only. Emit aggregate counts, never squad or history contents.
 import {readFileSync,readdirSync,existsSync} from "node:fs"
 import {join} from "node:path"
-import {excludedSpawns,firstCharge} from "../src/web/ui/intel.ts"
+import {excludedSpawns,firstCharge,groundObstacles} from "../src/web/ui/intel.ts"
 
 const data=process.argv[2]??"../ArknightsGameData/zh_CN/gamedata"
 const root="runtime/data/tactics-v1"
@@ -11,7 +11,7 @@ const excel=table=>read(join(data,"excel",table+".json"))
 const {units,ranges,timing}=read(process.argv[3]??join(root,"metadata.json"))
 const chars={...excel("character_table"),...excel("char_patch_table").patchChars}
 const skills=excel("skill_table")
-const report={operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
+const report={runeStages:0,restrictedStages:0,obstacleStages:0,parameterStages:0,operators:0,ranks:0,charges:0,stages:0,routes:0,empty:0,unknownMode:0,
   movingUnknown:0,unsupportedSteps:0,patrol:0,adjustedSamples:0,historySamples:0,totalMismatches:0,errors:0}
 function check(ok,id){
   if(!ok&&++report.errors<=10)console.error("Mismatch",id)
@@ -45,6 +45,21 @@ for(const file of readdirSync(root)){
   if(!/^stage-(?!inspect-|abilities-).*\.json$/.test(file))continue
   const d=read(join(root,file))
   report.stages++
+  if(d.runes?.length)report.runeStages++
+  if(groundObstacles(d).size)report.obstacleStages++
+  const params=Object.keys(d.tileParams??{})
+  if(params.length)report.parameterStages++
+  for(const key of params){
+    const [x,y]=key.split(",").map(Number)
+    check(d.walk[d.walk.length-1-y]?.[x]!=null,file+" tile parameters "+key)
+  }
+  const restrictions=d.runes?.filter(([id])=>id==="global_forbid_location")??[]
+  if(restrictions.length)report.restrictedStages++
+  for(const [,args] of restrictions){
+    for(const [,row,col] of String(args.location).matchAll(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)){
+      check(d.blocked.some(([x,y])=>x===+col&&y===+row),file+" forbidden location "+row+","+col)
+    }
+  }
   stages.set(d.id,d.stats.moveMultiplier)
   check(Number.isFinite(d.stats.moveMultiplier)&&d.stats.moveMultiplier>=0,file+" movement")
   check(file==="stage-"+d.id+".json"&&d.walk.length&&d.walk.every(row=>row.length===d.walk[0].length),file)
