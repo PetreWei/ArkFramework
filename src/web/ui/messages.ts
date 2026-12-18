@@ -1,5 +1,8 @@
 // Traditional Chinese, Japanese and Korean. English and Simplified Chinese are paired at the call site.
 export const messages:Record<string,string[]>={
+  "首次就绪":["首次就緒","初回発動可能","첫 준비"],
+  "部署即就绪":["部署即就緒","配置時に準備完了","배치 즉시 준비"],
+  "首次就绪仅估算自然回复与风笛加成":["首次就緒僅估算自然回復與風笛加成","初回は自然回復とバグパイプの効果のみ考慮","첫 준비는 자연 회복과 백파이프 효과만 반영"],
   "特性范围":["特性範圍","特性範囲","특성 범위"],
   "充能":["充能","チャージ","충전"],
   "受击回复":["受擊回復","被撃回復","피격 회복"],

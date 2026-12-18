@@ -137,6 +137,39 @@ def extract(level, hard, database):
                 routes=[route_data(r) for r in level.get("routes") or []])
 
 
+def timing_metadata(data, chars, skills):
+    def timing(rank):
+        sp = rank.get("spData") or {}
+        if rank.get("skillType") == "PASSIVE" or not sp.get("spCost"):
+            return None
+        return [sp.get("initSp"), sp["spCost"], sp.get("spType"), sp.get("increment")]
+
+    def bonuses(rows):
+        result = []
+        for row in rows:
+            values = {x["key"]: x.get("value") for x in row.get("blackboard") or []}
+            if "sp" not in values:
+                continue
+            gate = row["unlockCondition"]
+            result.append([int(str(gate["phase"]).split("_")[-1]), gate["level"],
+                           row["requiredPotentialRank"] + 1, values["sp"], values.get("bpipe_e_2[locate].sp", 0)])
+        return result
+
+    source = "char_222_bpipe"
+    bagpipe = chars.get(source, {})
+    base = bonuses([r for talent in bagpipe.get("talents") or [] for r in talent.get("candidates") or []
+                    if r.get("prefabKey") == "2"])
+    equipment = read(data / "excel/battle_equip_table.json")
+    ids = read(data / "excel/uniequip_table.json")["charEquip"].get(source, [])
+    upgrades = {mid:[bonuses([r for part in phase["parts"] if not part.get("isToken")
+                              for r in (part.get("addOrOverrideTalentDataBundle") or {}).get("candidates") or []
+                              if r.get("talentIndex") == 1])
+                     for phase in equipment.get(mid, {}).get("phases", [])] for mid in ids}
+    return dict(source=source, base=base, upgrades=upgrades, skills={
+        key:[[timing(rank) for rank in skills.get(s["skillId"], {}).get("levels", [])]
+             for s in char.get("skills") or []] for key, char in chars.items() if key.startswith("char_")})
+
+
 def generate(data, locales, previews, out):
     out.mkdir(parents=True, exist_ok=False)
     chars = read(data / "excel/character_table.json")
@@ -149,7 +182,7 @@ def generate(data, locales, previews, out):
                     skills=[[rank.get("rangeId") for rank in skills.get(s["skillId"], {}).get("levels", [])]
                             for s in v.get("skills") or []], phases=[p.get("rangeId") for p in v["phases"]])
              for k,v in chars.items() if k.startswith("char_")}
-    write(out / "metadata.json", dict(units=units, ranges={
+    write(out / "metadata.json", dict(units=units, timing=timing_metadata(data, chars, skills), ranges={
         k:[[p["col"],p["row"]] for p in v["grids"]] for k,v in ranges.items()}))
     handbook = read(data / "excel/enemy_handbook_table.json")["enemyData"]
     notes = {}

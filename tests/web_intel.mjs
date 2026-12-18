@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
+import {firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(25,9),"Z10")
@@ -140,3 +140,15 @@ assert.equal(enemyRadius({applyWay:"ALL",values:{rangeRadius:2}}),100)
 assert.equal(enemyRadius({applyWay:"MELEE",values:{rangeRadius:2}}),0)
 assert.equal(enemyRadius({applyWay:"RANGED",values:{rangeRadius:-1}}),0)
 assert.equal(enemyRadius(),0)
+
+const sp=[25,40,"INCREASE_WITH_TIME",1]
+assert.equal(firstCharge(sp,20,12).ready,23)
+assert.equal(firstCharge(sp,20,12,0).ready,60)
+assert.equal(firstCharge(sp,20,12,40).ready,20)
+assert.equal(firstCharge([0,5,"INCREASE_WHEN_ATTACK",1],20,0).ready,undefined)
+assert.equal(firstCharge(sp,undefined,0).ready,undefined)
+const buffs={base:[[2,1,1,6,0],[2,1,5,8,0]],upgrades:{x:[[],[[2,60,5,8,2]]]}}
+const source={elite:2,level:90,potential:5,module:"x",moduleLevel:2}
+assert.deepEqual(vanguardBonus(buffs,source).slice(3),[8,2])
+assert.deepEqual(vanguardBonus(buffs,{...source,potential:1}).slice(3),[6,0])
+assert.equal(vanguardBonus(buffs,{...source,elite:1}),undefined)

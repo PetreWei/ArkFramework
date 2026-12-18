@@ -29,9 +29,9 @@ export function schedule(units:Units,builds:Record<string,Member>,stats:Record<s
     const cost=builds[id]?operatorStats(builds[id])?.[5]:undefined
     const earliest=viable&&balance!==undefined&&cost!==undefined&&cost<=maxCost
       ?Math.max(previous,(ticks+Math.max(0,cost-balance))*interval):undefined
-    if(p.at===undefined||cost===undefined||balance===undefined)balance=undefined
+    if(!viable||p.at===undefined||cost===undefined||balance===undefined)balance=undefined
     else{
-      const now=Math.floor(p.at/interval)
+      const now=Math.floor(p.at/interval+1e-9)
       balance=Math.min(maxCost,balance+now-ticks)-cost
       previous=p.at
       if(balance<0)viable=false

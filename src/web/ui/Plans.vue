@@ -1,14 +1,34 @@
 <script setup lang="ts">
 import {onMounted,ref,computed} from "vue"
 import {api,apiBase,headers} from "./api"
-import {coordName} from "./intel"
+import {lookup} from "./rules"
+import {firstCharge,vanguardBonus,type TimingData,coordName} from "./intel"
 import {t,nameOf,type Member} from "./roster"
 import {schedule,parseUnits} from "./strategy"
 import type {Placement} from "./tactics"
 type Layout={name:string;units:Record<string,Placement>}
-const {stage,plan,valid,stats,members,height}=defineProps<{stats:Record<string,number>;members:Record<string,Member>;height:number;stage:string;plan:Layout["units"];valid:(units:Layout["units"])=>boolean}>()
+const {stage,plan,valid,stats,members,height,team,timingData}=defineProps<{team:string[];timingData?:TimingData;stats:Record<string,number>;members:Record<string,Member>;height:number;stage:string;plan:Layout["units"];valid:(units:Layout["units"])=>boolean}>()
 const emit=defineEmits<{apply:[Layout["units"]];close:[]}>()
-const steps=computed(()=>schedule(plan,members,stats))
+const steps=computed(()=>{
+  const data=timingData
+  const source=data&&team.includes(data.source)?members[data.source]:undefined
+  const buff=data&&vanguardBonus(data,source)
+  return schedule(plan,members,stats).map(step=>{
+    const m=members[step.id]
+    const skill=m&&data?.skills[m.id]?.[m.skill-1]?.[m.skillLevel-1]
+    const bonus=buff&&lookup(step.id)?.category==="PIONEER"?buff[3]+(step.id===source?.id?buff[4]:0):0
+    const charge=firstCharge(skill,step.balance!=null&&step.balance>=0?step.p.at:undefined,bonus,stats.initialSp)
+    return {...step,charge}
+  })
+})
+function chargeLabel(c:NonNullable<ReturnType<typeof firstCharge>>){
+  if(c.ready!=null)return t("首次就绪","First ready")+" ≈"+c.ready+"s"
+  if(!c.remaining)return t("部署即就绪","Ready on deployment")
+  if(c.recovery==="INCREASE_WHEN_ATTACK")return t("攻击回复","Offensive recovery")
+  if(c.recovery==="INCREASE_WHEN_TAKEN_DAMAGE")return t("受击回复","Defensive recovery")
+  if(c.recovery==="INCREASE_WITH_TIME")return t("自动回复","Auto recovery")
+  return t("条件","Cond.")
+}
 function timing(p:Placement,event:Event){
   const input=event.target as HTMLInputElement
   if(input.validity.valid)p.at=input.value===""?undefined:input.valueAsNumber
@@ -93,13 +113,20 @@ async function readFile(){
   <aside class="shelf" @keydown.esc="$emit('close')">
     <template v-if="steps.length">
       <small>{{ t("部署时间（秒） · 预计剩余费用（仅自然回复）","Deploy at (s) · Estimated DP left (natural recovery only)") }}</small>
-      <label class="step" v-for="({id,p,cost,balance,earliest},i) in steps" :key="id">
+      <small v-if="timingData" class="spNote">{{ t("首次就绪仅估算自然回复与风笛加成","First charge estimates include natural recovery and Bagpipe only") }}</small>
+      <label class="step" v-for="({id,p,cost,balance,earliest,charge},i) in steps" :key="id">
         <b>{{ i+1 }}</b><span>{{ nameOf(id) }}
           <small v-if="earliest!=null" class="earliest">{{t("最早","Earliest")}} {{Math.ceil(earliest*10-1e-8)/10}}s</small>
         </span>
         <span>{{ coordName(height-1-p.y,p.x) }} {{ ["→","↓","←","↑"][p.turn] }}</span>
         <input type="number" min="0" max="86400" step="0.1" placeholder="—" :aria-label="nameOf(id)" :value="p.at" @change="timing(p,$event)">
         <span>−{{ cost??"?" }} → <b :class="{short:balance!=null&&balance<0}">{{ balance??"—" }}</b></span>
+        <small class="charge" v-if="charge">
+          SP {{ charge.start }}/{{ charge.cost }}
+          <span v-if="stats.initialSp!=null"> · {{ t("初始技力","Initial SP") }} {{ stats.initialSp }}</span>
+          <span v-else-if="charge.bonus&&timingData"> · {{ nameOf(timingData.source) }} +{{ charge.bonus }}</span>
+          · {{ chargeLabel(charge) }}
+        </small>
       </label>
     </template>
     <form @submit.prevent="save">
@@ -119,6 +146,8 @@ async function readFile(){
 </template>
 <style scoped>
 .step{display:grid;grid-template-columns:18px minmax(65px,1fr) 46px 74px 80px;gap:5px;align-items:center;font-size:13px;margin:6px 0}
+.spNote{display:block;color:var(--soft)}
+.charge{grid-column:2/-1;color:var(--soft);font-size:12px}
 .earliest{display:block;color:var(--mint)}
 .step input{width:100%;padding:5px}
 .step b{color:var(--mint)}

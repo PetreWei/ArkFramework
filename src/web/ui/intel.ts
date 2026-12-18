@@ -146,7 +146,37 @@ export function enemyRadius(profile?:EnemyDetails){
   const r=profile.values.rangeRadius
   return Number.isFinite(r)&&r>0?r*50:0
 }
-export type RangeTable={units:Record<string,{position:string;phases:string[];skills?:(string|null)[][]}>;ranges:Record<string,Point[]>}
+type Bonus=[elite:number,level:number,potential:number,squad:number,self:number]
+type Charge=[initial:number,cost:number,recovery:string|number,rate:number]
+export interface TimingData {
+  source:string
+  base:Bonus[]
+  upgrades:Record<string,Bonus[][]>
+  skills:Record<string,(Charge|null)[][]>
+}
+type BuildGate={elite:number;level:number;potential:number;module:string;moduleLevel:number}
+export function vanguardBonus(data:TimingData,source?:BuildGate){
+  if(!source)return
+  function active(rows:Bonus[]){
+    return rows.filter(([elite,level,potential])=>source!.potential>=potential&&
+      (source!.elite>elite||source!.elite===elite&&source!.level>=level))
+      .sort((a,b)=>b[0]-a[0]||b[1]-a[1]||b[2]-a[2])[0]
+  }
+  return active(data.upgrades[source.module]?.[source.moduleLevel-1]??[])??active(data.base)
+}
+
+export function firstCharge(skill:Charge|null|undefined,at:number|undefined,bonus:number,override?:number){
+  if(!skill)return
+  const [initial,cost,recovery,rate]=skill
+  const start=override??(initial+bonus)
+  if(!Number.isFinite(start)||!(cost>0)||start<0)return
+  const remaining=Math.max(0,cost-start)
+  const delay=!remaining?0:recovery==="INCREASE_WITH_TIME"&&rate>0?remaining/rate:undefined
+  const ready=at!=null&&delay!=null?Math.ceil((at+delay)*10-1e-8)/10:undefined
+  return {start:Math.min(start,cost),cost,remaining,recovery,ready,bonus:override==null?bonus:0}
+}
+
+export type RangeTable={timing?:TimingData;units:Record<string,{position:string;phases:string[];skills?:(string|null)[][]}>;ranges:Record<string,Point[]>}
 
 export function attackArea(points:Point[],x:number,y:number,turn:number):Point[]{
   return points.map(([col,row])=>{

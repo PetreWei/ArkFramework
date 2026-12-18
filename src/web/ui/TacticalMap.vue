@@ -504,7 +504,7 @@ defineExpose({pause,inspectTile(label:string){
       {{ planTime===null?'—':planTime+'s' }}
       <button @click="planTime=null">{{ t("全部","All") }}</button>
     </label>
-    <Plans v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="effectiveStats" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
+    <Plans :team="team" :timing-data="ranges?.timing" v-if="shelf&&planning" :stage="stage" :height="data.cells.length" :members="members" :stats="effectiveStats" :plan="placements" :valid="validatePlan" @apply="loadPlan" @close="shelf=false"/>
     <aside v-if="lockedCell&&!planning&&ui.clock<0" class="tileInfo">
       <button @click="ui.locked=''" :aria-label="t('关闭','Close')">×</button>
       <b>{{ lockedCell.label }} · {{ device?.name||names[lockedCell.device||'']||lockedCell.device||lockedCell.key }}</b>

@@ -153,6 +153,8 @@ async page=>{
   await el(".step input").fill("20")
   await el(".step input").press("Tab")
   check(!(await el(".step").innerText()).includes("—"),"DP estimate")
+  const charge=await el(".step .charge").innerText()
+  check(charge.includes("37/40")&&charge.includes("Bagpipe +12")&&charge.includes("23s"),"Charge: "+charge)
   await el("#planName").fill("North lane")
   await el("#savePlan").click()
   await el(".savedPlan").waitFor()
