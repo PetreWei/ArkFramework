@@ -20,13 +20,37 @@ function run(file, args, cwd = root, env = process.env, capture = false) {
   return result.stdout;
 }
 
-function parseEnv(output) {
-  const env = {};
-  for (const line of output.split(/\r?\n/)) {
-    const i = line.indexOf('=');
-    if (i > 0) env[line.slice(0, i)] = line.slice(i + 1);
+function sdkVersion(kits) {
+  const include = path.join(kits, 'Include');
+  const versions = fs.existsSync(include) ? fs.readdirSync(include) : [];
+  const version = versions.filter(v => /^10\.0\.\d+\.\d+$/.test(v))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+    .find(v => [
+      ['Include', v, 'um/windows.h'], ['Include', v, 'ucrt/stdio.h'],
+      ['Lib', v, 'um/x64/kernel32.lib'], ['Lib', v, 'ucrt/x64/ucrt.lib'],
+      ['bin', v, 'x64/rc.exe'], ['bin', v, 'x64/mt.exe']
+    ].every(parts => fs.existsSync(path.join(kits, ...parts))));
+  if (!version) throw new Error('No complete x64 Windows SDK found.');
+  return version;
+}
+
+function toolchainEnv(vs, kits, env) {
+  const version = fs.readFileSync(path.join(vs, 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt'), 'utf8').trim();
+  const vc = path.join(vs, 'VC/Tools/MSVC', version);
+  const cmake = path.join(vs, 'Common7/IDE/CommonExtensions/Microsoft/CMake');
+  const sdk = sdkVersion(kits);
+  const result = { ...env };
+  function prepend(name, dirs) {
+    const key = Object.keys(result).find(k => k.toUpperCase() === name) || name;
+    result[key] = [...dirs, result[key]].filter(Boolean).join(';');
   }
-  return env;
+  prepend('PATH', [path.join(vc, 'bin/Hostx64/x64'), path.join(kits, 'bin', sdk, 'x64'),
+    path.join(cmake, 'CMake/bin'), path.join(cmake, 'Ninja')]);
+  prepend('INCLUDE', [path.join(vc, 'include'), ...['ucrt', 'shared', 'um', 'winrt', 'cppwinrt']
+    .map(dir => path.join(kits, 'Include', sdk, dir))]);
+  prepend('LIB', [path.join(vc, 'lib/x64'), path.join(kits, 'Lib', sdk, 'ucrt/x64'),
+    path.join(kits, 'Lib', sdk, 'um/x64')]);
+  return result;
 }
 
 function buildEnv() {
@@ -37,10 +61,12 @@ function buildEnv() {
     'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath', '-utf8'],
     root, process.env, true).trim();
   if (!vs) throw new Error('Visual Studio x64 C++ tools are missing.');
-  // Only the fixed Visual Studio bootstrap runs in cmd. Never interpolate user arguments.
-  return parseEnv(run(path.join(process.env.SystemRoot, 'System32/cmd.exe'),
-    ['/d', '/c', 'chcp 65001>nul && call VsDevCmd.bat -no_logo -arch=x64 -host_arch=x64 >nul && set'],
-    path.join(vs, 'Common7/Tools'), process.env, true));
+  const registry = run(path.join(process.env.SystemRoot, 'System32/reg.exe'),
+    ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots', '/v', 'KitsRoot10', '/reg:32'],
+    root, process.env, true);
+  const kits = registry.match(/KitsRoot10\s+REG_SZ\s+(.+)/i)?.[1].trim();
+  if (!kits) throw new Error('Windows SDK installation path is missing.');
+  return toolchainEnv(vs, kits, process.env);
 }
 
 function build(preset, test) {
@@ -109,7 +135,7 @@ function deploy(dryRun) {
   if (result === 'Installed') console.log('Run node ark restart to reload a running workbench.');
 }
 
-module.exports = { parseEnv, install };
+module.exports = { buildEnv, toolchainEnv, install };
 
 function main([command = 'help', ...args]) {
   if (['help', '-h', '--help'].includes(command)) {

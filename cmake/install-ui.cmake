@@ -6,13 +6,13 @@ file(LOCK "${ui}/dist/npm.lock" TIMEOUT 180)
 file(SHA256 "${ui}/package.json" manifest)
 file(SHA256 "${ui}/package-lock.json" lock)
 set(stamp "${ui}/node_modules/.ark-installed")
-if(EXISTS "${stamp}" AND EXISTS "${ui}/node_modules/.bin/vite.cmd"
-    AND EXISTS "${ui}/node_modules/.bin/vue-tsc.cmd")
+if(EXISTS "${stamp}" AND EXISTS "${ui}/node_modules/vite/bin/vite.js"
+    AND EXISTS "${ui}/node_modules/vue-tsc/bin/vue-tsc.js")
   file(READ "${stamp}" installed)
   if(installed STREQUAL "${manifest}:${lock}")
     return()
   endif()
 endif()
-execute_process(COMMAND "${npm}" ci --ignore-scripts --no-audit --no-fund
+execute_process(COMMAND "${node}" "${npm}" ci --ignore-scripts --no-audit --no-fund
   WORKING_DIRECTORY "${ui}" COMMAND_ERROR_IS_FATAL ANY)
 file(WRITE "${stamp}" "${manifest}:${lock}")

@@ -4,12 +4,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { parseEnv, install } = require('../ark.js');
+const { toolchainEnv, install } = require('../ark.js');
 
-test('preserve paths, Unicode and values containing equals signs', () => {
-  assert.deepEqual(parseEnv('=C:=C:\\\r\nPath=C:\\a b;D:\\é\r\nFLAG=a=b\r\n'), {
-    Path: 'C:\\a b;D:\\é', FLAG: 'a=b'
-  });
+test('select a complete x64 SDK without replacing the parent environment', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ark é= '));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = {Path: 'other', INCLUDE: 'extra', FLAG: 'a=b'};
+  const write = (file, value = '') => {
+    const dest = path.join(root, file);
+    fs.mkdirSync(path.dirname(dest), {recursive:true});
+    fs.writeFileSync(dest, value);
+  };
+  write('VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt', '14.52\r\n');
+  write('Include/10.0.110.0/um/windows.h');
+  assert.throws(() => toolchainEnv(root, root, env), /complete x64/);
+  for (const v of ['10.0.99.0','10.0.100.0']) {
+    for (const file of ['um/windows.h','ucrt/stdio.h']) write('Include/'+v+'/'+file);
+    for (const file of ['um/x64/kernel32.lib','ucrt/x64/ucrt.lib']) write('Lib/'+v+'/'+file);
+    for (const file of ['rc.exe','mt.exe']) write('bin/'+v+'/x64/'+file);
+  }
+  const next = toolchainEnv(root, root, env);
+  assert(next.Path.includes('10.0.100.0') && next.Path.endsWith(';other'));
+  assert(next.INCLUDE.endsWith(';extra') && next.LIB.includes('14.52'));
+  assert.equal(next.FLAG,'a=b');
+  assert.equal(env.Path,'other');
 });
 
 test('reject invalid commands before building or modifying files', () => {

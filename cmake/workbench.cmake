@@ -6,17 +6,20 @@ set_source_files_properties("${icon_resource}" PROPERTIES
   INCLUDE_DIRECTORIES "${icons}" OBJECT_DEPENDS "${icon_files}")
 set(web "${CMAKE_CURRENT_SOURCE_DIR}/src/web")
 set(ui "${web}/ui")
-find_program(ARK_NPM NAMES npm.cmd npm REQUIRED)
 find_program(ARK_NODE_EXECUTABLE node REQUIRED)
+get_filename_component(node_dir "${ARK_NODE_EXECUTABLE}" DIRECTORY)
+find_file(ARK_NPM_CLI NAMES npm-cli.js HINTS "${node_dir}/node_modules/npm/bin"
+  "$ENV{APPDATA}/npm/node_modules/npm/bin" REQUIRED)
 file(GLOB inputs CONFIGURE_DEPENDS "${ui}/*.vue" "${ui}/*.ts" "${ui}/*.json" "${ui}/*.png")
 set(install_ui "${CMAKE_CURRENT_LIST_DIR}/install-ui.cmake")
 add_custom_command(OUTPUT "${ui}/node_modules/.ark-installed"
-  COMMAND "${CMAKE_COMMAND}" "-Dnpm=${ARK_NPM}" -P "${install_ui}"
+  COMMAND "${CMAKE_COMMAND}" "-Dnode=${ARK_NODE_EXECUTABLE}" "-Dnpm=${ARK_NPM_CLI}" -P "${install_ui}"
   WORKING_DIRECTORY "${ui}"
   DEPENDS "${ui}/package-lock.json" "${ui}/package.json" "${install_ui}" VERBATIM)
 set(bundle "${CMAKE_CURRENT_BINARY_DIR}/workbench-ui")
 add_custom_command(OUTPUT "${bundle}/shell.js" "${bundle}/shell.css"
-  COMMAND "${ARK_NPM}" run build -- --outDir "${bundle}" --emptyOutDir
+  COMMAND "${ARK_NODE_EXECUTABLE}" node_modules/vue-tsc/bin/vue-tsc.js --noEmit
+  COMMAND "${ARK_NODE_EXECUTABLE}" node_modules/vite/bin/vite.js build --outDir "${bundle}" --emptyOutDir
   WORKING_DIRECTORY "${ui}"
   DEPENDS ${inputs} "${ui}/node_modules/.ark-installed" VERBATIM)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp"
