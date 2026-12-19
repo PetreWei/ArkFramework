@@ -6,6 +6,17 @@ import {stageCache} from "../src/web/ui/stageCache.ts"
 
 import {parseIndex, apiVersion, workspaceVersion} from "../src/web/ui/apiContract.ts"
 
+import {displayMessage,parseLog} from "../src/web/ui/diagnostics.ts"
+{
+  const raw=String.raw`[2026-12-19 10:51:55.098][PID 1][1] Analytics: CSV exported: C:\App Data\runtime\exports\damage-1.csv`
+  const [row]=parseLog(raw)
+  assert.equal(displayMessage(row),"Analytics: CSV exported: exports/damage-1.csv")
+  assert.equal(row.raw,raw)
+  assert.equal(displayMessage({...row,message:"Loaded Operation from D:/app/runtime/cache/op.dll"}),"Loaded Operation from cache/op.dll")
+  assert.equal(displayMessage({...row,level:"3"}),row.message)
+  assert.equal(displayMessage({...row,message:"Loaded X from D:/external/X.dll"}),"Loaded X from D:/external/X.dll")
+}
+
 const info = {version:apiVersion, workspaceVersion, loaded:true, catalog:true, details:false, stages:1, operators:1}
 const entry = {id:"main", code:"0-1", category:"MAIN", name:"Test", rarity:0}
 const op = {...entry, id:"char_a", rarity:5}

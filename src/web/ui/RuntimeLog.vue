@@ -3,7 +3,7 @@ import {computed, onMounted, onUnmounted, ref} from "vue"
 import {visiblePoll} from "./polling"
 import {t} from "./i18n"
 import type {Bridge} from "./main"
-import {parseLog} from "./diagnostics"
+import {displayMessage,parseLog} from "./diagnostics"
 
 const props=defineProps<{api:Bridge;pid?:number}>()
 const labels:Record<string,string>={"0":"DEBUG","1":"INFO","2":"WARN","3":"ERROR"}
@@ -34,7 +34,7 @@ const lines=computed(()=>{
     (!query || row.raw.toLowerCase().includes(query)))
 })
 const limit=ref(150)
-const visible=computed(()=>lines.value.slice(-limit.value).reverse())
+const visible=computed(()=>lines.value.slice(-limit.value).reverse().map(row=>({...row,display:displayMessage(row)})))
 function download() {
   const link = document.createElement("a")
   link.href = URL.createObjectURL(new Blob(["\ufeff"+lines.value.map(row=>row.raw).join("\r\n")], {type:"text/plain;charset=utf-8"}))
@@ -65,7 +65,7 @@ function download() {
             <span>PID {{ row.pid }}</span>
             <b>{{ labels[row.level] || row.level }}</b>
           </template>
-          <span class="message">{{ row.message }}</span>
+          <span class="message" :title="row.display===row.message?undefined:row.message">{{ row.display }}</span>
         </div>
         <button v-if="visible.length<lines.length" @click="limit+=150">{{ t("显示更多","Show more") }}</button>
         <small v-if="!visible.length">{{ t("暂无匹配记录","No matching entries") }}</small>

@@ -56,7 +56,7 @@ node ark restart
 node ark verify --stage 0-1
 ```
 
-- `doctor` locates Node, MSVC, CMake, CTest and Ninja.
+- `doctor` checks for Node, MSVC, CMake, CTest and Ninja. Use `doctor --paths` to see their full paths.
 - `build` configures and builds the selected preset. `test` also runs its tests. Both default to `browser`. The `integration` preset builds the sibling ArkOperation checkout first.
 - `deploy` requires an existing local installation. It runs the browser preset and tests, verifies a staged executable by SHA-256 and runs its runtime file check. The dry run stops before replacement. Only the checkout's `ArkFramework.exe` is updated. A locked previous image may require removal after exit.
 - `check` verifies installed runtime files. `restart` requests a workbench restart separately.

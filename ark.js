@@ -95,7 +95,7 @@ function install(candidate, target, dryRun, check) {
       throw error;
     }
     try { fs.unlinkSync(previous); }
-    catch { console.warn('Remove after the old process exits:', previous); }
+    catch { console.warn('Remove after the old process exits:', path.basename(previous)); }
     return 'Installed';
   } finally {
     fs.rmSync(staged, { force: true });
@@ -105,7 +105,7 @@ function install(candidate, target, dryRun, check) {
 function deploy(dryRun) {
   const candidate = path.join(root, 'build/msvc-browser/dist/ArkFramework.exe');
   const result = install(candidate, app, dryRun, file => run(file, ['--check']));
-  console.log(result, app, '\nSHA-256', digest(candidate));
+  console.log(result, path.basename(app), '\nSHA-256', digest(candidate));
   if (result === 'Installed') console.log('Run node ark restart to reload a running workbench.');
 }
 
@@ -113,17 +113,19 @@ module.exports = { parseEnv, install };
 
 function main([command = 'help', ...args]) {
   if (['help', '-h', '--help'].includes(command)) {
-    console.log('node ark doctor | check | restart | deploy [--dry-run] | verify [--stage ID] [--watch SECONDS] [--csv FILE]\n' +
+    console.log('node ark doctor [--paths] | check | restart | deploy [--dry-run] | verify [--stage ID] [--watch SECONDS] [--csv FILE]\n' +
       'node ark build [browser|web|core|daily|integration]\n' +
       'node ark test  [browser|web|core|integration]\n' +
       'Default preset: browser. Deploy tests and updates only the local workbench executable.');
     return;
   }
-  if (command === 'doctor' && !args.length) {
-    console.log('Node', process.version, process.execPath);
+  if (command === 'doctor' && (!args.length || (args.length === 1 && args[0] === '--paths'))) {
+    const paths = args.length === 1;
+    console.log('Node', process.version, ...(paths ? [process.execPath] : []));
     const env = buildEnv();
     for (const name of ['cl', 'cmake', 'ctest', 'ninja']) {
-      run(path.join(process.env.SystemRoot, 'System32/where.exe'), [name + '.exe'], root, env);
+      run(path.join(process.env.SystemRoot, 'System32/where.exe'), [name + '.exe'], root, env, !paths);
+      if (!paths) console.log(name + '.exe found');
     }
     return;
   }
@@ -139,7 +141,7 @@ function main([command = 'help', ...args]) {
   }
   if (command === 'check' && !args.length) {
     run(app, ['--check']);
-    console.log('Runtime check passed:', app);
+    console.log('Runtime check passed.');
     return;
   }
   if (command === 'restart' && !args.length) return restart();

@@ -8,6 +8,13 @@ interface LogRecord {
   message:string
 }
 
+// Shorten successful runtime messages only. Never rewrite the underlying log.
+export function displayMessage(row:LogRecord){
+  if(row.level!=="1")return row.message
+  const match=/^(Loaded .+? from |.+? CSV exported: )[a-z]:[\\/].*?[\\/]runtime[\\/](cache|exports)[\\/]([^\\/\r\n]+)$/i.exec(row.message)
+  return match?match[1]+match[2]+"/"+match[3]:row.message
+}
+
 // Match the native prefix only. Keep stack traces and old unstructured logs intact.
 const levels:Record<string,string>={DEBUG:"0",INFO:"1",WARN:"2",ERROR:"3"}
 const prefix=/^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\]\[PID (\d+)\]\[(\d+|DEBUG|INFO|WARN|ERROR)\] ?(.*)$/
