@@ -25,7 +25,7 @@ export interface RuntimeSnapshot {
   actionResult?:{id:string;outcome:"accepted"|"verified"|"blocked"|"failed"|"timeout"|"unknown"|"stale"|"unsupported";frame:number}
   field?:{
     token:number;frame:number;speed:number;playable?:boolean;paused?:boolean;wallMs?:number;battleTime?:number
-    stateChanges?:{frame:number;instance:number;id:string;enemy:boolean;from:number;to:number}[]
+    events?:{sequence:number;kind:"state"|"skill"|"block"|"effect"|"appear"|"disappear";effect?:string;frame:number;instance:number;id:string;enemy:boolean;from:number;to:number}[]
     unitsComplete?:boolean
     hud?:{life:number;dp:number;slots:number;remaining:number;kills:number;leaks:number;total:number}
     cardsComplete?:boolean

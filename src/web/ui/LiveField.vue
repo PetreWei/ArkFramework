@@ -39,7 +39,12 @@ function stateName(enemy:boolean,id:number){
   if(code==="BORN")return enemy?t("出生","Spawning"):t("部署中","Deploying")
   return stateLabels.value[code]??code
 }
-const changes=computed(()=>field.value?.stateChanges?.slice().reverse()??[])
+const eventFilter=shallowRef("")
+const eventKinds=computed(()=>({
+  state:t("状态机","State"),skill:t("技能","Skill"),block:t("阻挡","Block"),
+  effect:t("效果变化","Effects"),appear:t("首次观测","First seen"),disappear:t("离场","Left field")
+}))
+const changes=computed(()=>field.value?.events?.filter(c=>!eventFilter.value||eventFilter.value===c.kind).reverse()??[])
 const track=movementTracker()
 const observeDeployment=deploymentTracker()
 const deployments=shallowRef(observeDeployment(field.value))
@@ -370,13 +375,21 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
     </aside>
     </div>
     <details class="stateLog">
-      <summary>{{t("观测到的状态变化","Observed state changes")}} · {{changes.length}}</summary>
-      <small>{{t("保留最近 24 次，采样间可能遗漏短暂状态","Last 24 changes. Brief states may be missed between samples.")}}</small>
+      <summary>{{t("战斗事件","Battle events")}} · {{changes.length}}</summary>
+      <select v-model="eventFilter" :aria-label="t('事件类型','Event type')">
+        <option value="">{{t("全部事件","All events")}}</option>
+        <option v-for="(label,key) in eventKinds" :key="key" :value="key">{{label}}</option>
+      </select>
+      <small>{{t("保留最近 64 条，采样间可能遗漏短暂状态","Last 64 events. Brief states may be missed between samples.")}}</small>
       <div>
-        <p v-for="(c,i) in changes" :key="i">
-          <time>{{(c.frame/30).toFixed(2)}}s</time>
+        <p v-for="c in changes" :key="c.sequence">
+          <time :title="'#'+c.frame">{{(c.frame/30).toFixed(2)}}s</time>
           <span>{{c.enemy?data?.enemies.find(e=>e.id===c.id)?.name||c.id:unitName(c.id)}} #{{c.instance}}</span>
-          <span :title="c.from+' → '+c.to">{{stateName(c.enemy,c.from)}} → {{stateName(c.enemy,c.to)}}</span>
+          <span v-if="c.kind==='state'" :title="c.from+' → '+c.to">{{stateName(c.enemy,c.from)}} → {{stateName(c.enemy,c.to)}}</span>
+          <span v-else-if="c.kind==='skill'">{{c.to?t("技能生效","Skill active"):t("技能结束","Skill ended")}}</span>
+          <span v-else-if="c.kind==='block'">{{c.to?t("开始被阻挡","Blocked"):t("解除阻挡","Unblocked")}}</span>
+          <span v-else-if="c.kind==='effect' && c.effect">{{c.to?"+":"−"}} {{effectLabels[c.effect]??c.effect}}</span>
+          <span v-else>{{eventKinds[c.kind]}}</span>
         </p>
       </div>
     </details>
@@ -414,6 +427,7 @@ button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 svg{display:block;margin:10px auto 0;width:100%;height:clamp(220px,34vh,460px)}
 .stateId{color:var(--mint)}
 .stateLog{margin:10px 0;font-size:13px}
+.stateLog select{margin:6px 10px 6px 0;font-size:inherit}
 .stateLog summary{cursor:pointer;font-weight:600}
 .stateLog small,.stateLog time{color:var(--soft)}
 .stateLog div{max-height:175px;overflow:auto}
