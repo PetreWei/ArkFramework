@@ -194,7 +194,15 @@ assert.deepEqual(vanguardBonus(buffs,source).slice(3),[8,2])
 assert.deepEqual(vanguardBonus(buffs,{...source,potential:1}).slice(3),[6,0])
 assert.equal(vanguardBonus(buffs,{...source,elite:1}),undefined)
 
-const {chargeSeconds,contact,movementTracker}=await import("../src/web/ui/liveModel.ts")
+const {chargeSeconds,contact,movementTracker,footTrack}=await import("../src/web/ui/liveModel.ts")
+{
+  const path=footTrack([[11,1,0],[12,1.1,0],[13,1.1,0.1]],9,6)
+  assert(Math.abs(path.speed-3)<1e-8)
+  assert(path.points.startsWith("75,275 "))
+  assert.equal(footTrack([[11,1,0],[13,1.1,0]],9,6),undefined)
+  assert.equal(footTrack([[11,1,0],[12,5,0]],9,6),undefined)
+  assert.equal(footTrack([[11,1,0],[12,NaN,0]],9,6),undefined)
+}
 const ally={id:"a",enemy:false,x:1,y:1,hp:1,range:[[2,1]],sp:7,maxSp:10}
 const foe={id:"b",enemy:true,x:2,y:1,hp:1,instance:7}
 assert.equal(contact(ally,foe),"range")

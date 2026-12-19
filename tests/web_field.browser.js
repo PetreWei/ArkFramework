@@ -88,6 +88,14 @@ async page=>{
   await panel.getByText("Possible ground blocks 1").waitFor()
   await panel.locator(".unit").nth(1).click()
   await panel.getByText("C4 → D4").waitFor()
+  Object.assign(field.units[1],{xy:[3.1,3],trail:[[field.frame,3,3],[field.frame+1,3.1,3]]})
+  field.frame++
+  await panel.getByText("X 3.100 · Y 3.000").waitFor({timeout:5000})
+  if(!(await panel.locator(".positionXY").getAttribute("title")).includes("3.000, 3.000"))throw Error("Missing position history")
+  await panel.getByText("Measured speed 3.000").waitFor({timeout:5000})
+  await panel.locator(".footTrail").waitFor({state:"attached",timeout:5000})
+  delete field.units[1].xy
+  delete field.units[1].trail
   field.units[1].x=2
   field.frame++
   await panel.getByText("Same tile 1").waitFor()

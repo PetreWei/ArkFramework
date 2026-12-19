@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type {TrackPoint} from "./operationTypes"
 import LiveKeys from "./LiveKeys.vue"
 import {computed,shallowRef,watch} from "vue"
 import {catalog,session} from "./stores"
@@ -8,7 +9,7 @@ import {nameOf,categories,roster} from "./roster"
 import {levelData} from "./selection"
 import {operatorStats} from "./operatorStats"
 import {useTacticalData} from "./tactics"
-import {stateCode,effectTracker,orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
+import {footTrack,stateCode,effectTracker,orderedHand,retreatEstimate,deploymentTracker,summonOwner,chargeLimit,attackLinks,blockPartners,summonSources,blockLimit,cardLimits,chargeSeconds,chargeWindow,contact,movementTracker,spTracker,groundCandidate,groundRadius} from "./liveModel"
 import {attackArea,deploymentCandidates,tiles,coordName,type Intel} from "./intel"
 import {t} from "./i18n"
 import type {LiveCard} from "./operationTypes"
@@ -38,6 +39,9 @@ function stateName(enemy:boolean,id:number){
   if(!code)return "#"+id
   if(code==="BORN")return enemy?t("出生","Spawning"):t("部署中","Deploying")
   return stateLabels.value[code]??code
+}
+function trailLabel(points?:TrackPoint[]){
+  return points?.map(([frame,x,y])=>"#"+frame+"  ("+x.toFixed(3)+", "+y.toFixed(3)+")").join("\n")
 }
 const eventFilter=shallowRef("")
 const eventKinds=computed(()=>({
@@ -132,8 +136,11 @@ const units=computed(()=>{
     const skill=build&&ranges.value?.timing?.skills[u.id]?.[build.skill-1]?.[build.skillLevel-1]
     const rank=skill&&skill[1]===(u.spCost??u.maxSp)?skill:undefined
     const limit=chargeLimit(u,rank?.[6])
+    const xy=u.enemy&&u.xy&&Math.abs(u.xy[0]-u.x)<=0.75&&Math.abs(u.xy[1]-u.y)<=0.75?u.xy:undefined
+    const transform=xy?"translate("+(xy[0]*50+7)+" "+((board.cells.length-1-xy[1])*50+7)+")":
+      "translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"
     return [{...u,hp,direction,eta,recovery:rank?.[2],activation:rank?.[5],limit,identity:u.id+":"+(u.instance??index),label:key+" · "+label+(direction?" "+direction:"")+(hp>=0?" · "+Math.round(hp*100)+"%":""),
-      transform:"translate("+(u.x*50+2+Math.min(3,offset)*3)+" "+(row*50+2)+")"}]
+      transform}]
   })
 })
 const selected=shallowRef("")
@@ -175,6 +182,11 @@ function chooseTile(label:string){
 watch(previewCard,card=>{if(!card&&previewKey.value)chooseCard()})
 watch(candidates,available=>{if(anchor.value&&!available?.has(anchor.value))anchor.value=""})
 const selectedUnit=computed(()=>units.value.find(u=>u.identity===selected.value))
+const selectedPath=computed(()=>{
+  const board=data.value,u=selectedUnit.value
+  if(!board||!u?.xy||u.trail?.at(-1)?.[0]!==field.value?.frame)return
+  return footTrack(u.trail,board.cells[0]?.length??0,board.cells.length)
+})
 const previous=computed(()=>{
   const u=selectedUnit.value
   const point=u?.enemy&&u.instance?movement.value.get(u.instance)?.from:undefined
@@ -300,6 +312,8 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <rect width="36" y="38" height="4" fill="#111"/>
         <rect v-if="u.hp>=0" :width="36*u.hp" y="38" height="4" :fill="u.enemy?'#ff856b':'#53e5d1'"/>
       </g>
+      <polyline v-if="selectedPath?.speed" :points="selectedPath.points" pointer-events="none"
+        class="footTrail" fill="none" stroke="#ffda72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <aside>
       <div v-if="previewCard" class="readout previewInfo">
@@ -320,6 +334,10 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
       </div>
       <div v-if="selectedUnit" class="readout">
         <strong>{{previous?previous+' → ':''}}{{coordName(selectedUnit.y,selectedUnit.x)}}</strong>
+        <span v-if="selectedUnit.xy" class="positionXY" :title="trailLabel(selectedUnit.trail)">
+          X {{selectedUnit.xy[0].toFixed(3)}} · Y {{selectedUnit.xy[1].toFixed(3)}}
+        </span>
+        <span v-if="selectedPath">{{t("实测移速","Measured speed")}} {{selectedPath.speed.toFixed(3)}}</span>
         <span v-if="selectedUnit.stateId!=null" class="stateId" :title="stateCode(selectedUnit.enemy,selectedUnit.stateId)">
           {{t("状态机","State")}} · {{stateName(selectedUnit.enemy,selectedUnit.stateId)}} <code v-if="stateCode(selectedUnit.enemy,selectedUnit.stateId)">#{{selectedUnit.stateId}}</code>
           <small v-if="selectedUnit.stateSince!=null">{{t("已观测","Observed")}} {{((field.frame-selectedUnit.stateSince)/30).toFixed(1)}}s</small>
@@ -401,7 +419,7 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
           <span v-else-if="c.kind==='shift' && c.origin && c.cell" :title="'#'+c.origin.frame+' → #'+c.cell.frame">
             {{coordName(c.origin.y,c.origin.x)}} → {{coordName(c.cell.y,c.cell.x)}}{{c.cell.hole?' · '+t("地穴","Hole"):''}}
           </span>
-          <span v-else-if="c.kind==='disappear' && c.enemy">
+          <span v-else-if="c.kind==='disappear' && c.enemy" :title="trailLabel(c.trail)">
             {{eventKinds.disappear}}
             <small v-if="c.lastState!=null"> · {{t("最后观测","Last seen")}} {{stateName(true,c.lastState)}}</small>
             <small v-if="c.cell" :title="'#'+c.cell.frame"> · {{coordName(c.cell.y,c.cell.x)}}{{c.cell.hole?' · '+t("地穴","Hole"):''}}</small>

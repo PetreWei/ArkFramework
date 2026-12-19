@@ -1,4 +1,4 @@
-import type {LiveCard,RuntimeSnapshot} from "./operationTypes"
+import type {LiveCard,RuntimeSnapshot,TrackPoint} from "./operationTypes"
 import type {TimingData} from "./intel"
 
 import {framesPerSecond} from "./combatMath.ts"
@@ -59,6 +59,33 @@ export function chargeSeconds(u:Unit,build:Pick<NonNullable<RuntimeSnapshot["tra
   if(u.recoveryStopped||u.canRecover===false||u.spCost!=null&&u.spCost!==skill[1])return
   const rate=u.recoveryRate??skill[3]
   if(Number.isFinite(rate)&&rate>0)return (skill[1]-u.sp)/rate
+}
+
+// Never join a missing frame or a teleport into a measured path.
+export function footTrack(points:TrackPoint[]|undefined,width:number,height:number){
+  if(!points?.length)return
+  const run:TrackPoint[]=[]
+  let length=0
+  for(const p of points){
+    const [frame,x,y]=p
+    if(!Number.isSafeInteger(frame)||!(x>=-0.5&&x<width-0.5&&y>=-0.5&&y<height-0.5)){
+      run.length=0
+      length=0
+      continue
+    }
+    const prev=run.at(-1)
+    if(prev){
+      const distance=Math.hypot(x-prev[1],y-prev[2])
+      if(frame!==prev[0]+1||distance>1){
+        run.length=0
+        length=0
+      }else length+=distance
+    }
+    run.push(p)
+  }
+  if(run.length<2)return
+  return {points:run.map(([,x,y])=>[(x+0.5)*50,(height-0.5-y)*50].join(",")).join(" "),
+    speed:length*framesPerSecond/(run.length-1)}
 }
 
 // Only retain the last observed tile change for each continuously visible enemy.

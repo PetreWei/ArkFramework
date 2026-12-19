@@ -19,6 +19,7 @@ export interface LiveCard {
   status?:"hidden"|"ready"|"cost"|"cooldown"|"slots"|"blocked"|"unknown"
 }
 
+export type TrackPoint=[frame:number,x:number,y:number]
 interface ObservedCell {x:number;y:number;frame:number;hole:boolean}
 
 export interface RuntimeSnapshot {
@@ -27,14 +28,14 @@ export interface RuntimeSnapshot {
   actionResult?:{id:string;outcome:"accepted"|"verified"|"blocked"|"failed"|"timeout"|"unknown"|"stale"|"unsupported";frame:number}
   field?:{
     token:number;frame:number;speed:number;playable?:boolean;paused?:boolean;wallMs?:number;battleTime?:number
-    events?:{sequence:number;kind:"state"|"skill"|"block"|"effect"|"appear"|"disappear"|"shift";origin?:ObservedCell;cell?:ObservedCell;lastState?:number;effect?:string;frame:number;instance:number;id:string;enemy:boolean;from:number;to:number}[]
+    events?:{sequence:number;kind:"state"|"skill"|"block"|"effect"|"appear"|"disappear"|"shift";origin?:ObservedCell;cell?:ObservedCell;lastState?:number;trail?:TrackPoint[];effect?:string;frame:number;instance:number;id:string;enemy:boolean;from:number;to:number}[]
     unitsComplete?:boolean
     hud?:{life:number;dp:number;slots:number;remaining:number;kills:number;leaks:number;total:number}
     cardsComplete?:boolean
     cards?:LiveCard[]
     tiles?:{x:number;y:number;terrain?:string;observed?:boolean;mobility?:number;obstacle?:boolean;hole?:boolean;occupied?:boolean;deployable?:boolean}[]
     units:{id:string;instance?:number;cardUid?:number;facing?:number;x:number;y:number;hp:number;enemy:boolean;blocked?:boolean;blocker?:number;blockUsed?:number;blockDemand?:number;
-      stateId?:number;stateSince?:number;
+      stateId?:number;stateSince?:number;xy?:[number,number];trail?:TrackPoint[];
       currentHp?:number;maximumHp?:number;displayedShield?:number;effects?:string[];
       unitCost?:number;withdrawable?:boolean;refundAllowed?:boolean;token?:boolean;hostCardUid?:number;
       attackTarget?:number;attacking?:boolean;attackInterval?:number;castCheck?:boolean;stacked?:boolean;charges?:number;
