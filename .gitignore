@@ -17,8 +17,8 @@
 /.tools/
 /.playwright-cli/
 __pycache__/
-/src/web/ui/node_modules/
-/src/web/ui/dist/
+/ui/node_modules/
+/ui/dist/
 
 /web-draft.json
 /web-draft-*.tmp

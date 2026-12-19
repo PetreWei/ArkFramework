@@ -1,9 +1,9 @@
 #include "game_broker.h"
 
-#include "../connection_session.h"
-#include "../connection_lifetime.h"
-#include "../broker_status.h"
-#include "../runtime_files.h"
+#include "../runtime/connection_session.h"
+#include "../runtime/connection_lifetime.h"
+#include "../runtime/broker_status.h"
+#include "../runtime/runtime_files.h"
 #include "elevation.h"
 #include "framework_loader.h"
 #include "process_watch.h"

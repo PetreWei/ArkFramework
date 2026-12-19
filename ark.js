@@ -163,7 +163,7 @@ function main([command = 'help', ...args]) {
   }
   if (command === 'verify') {
     if (!args.includes('--watch') && !args.includes('--latest')) args.unshift('--latest');
-    return run(process.execPath, ['--experimental-strip-types', 'tools/verify-battle.mjs', ...args]);
+    return run(process.execPath, ['--experimental-strip-types', 'tools/audit/verify-battle.mjs', ...args]);
   }
   if (command === 'check' && !args.length) {
     run(app, ['--check']);

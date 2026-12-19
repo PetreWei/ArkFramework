@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 # Presets share node_modules but have separate Ninja logs. Serialize npm ci
 # and avoid invalidating other builds when the locked dependencies match.
-set(ui "${CMAKE_CURRENT_LIST_DIR}/../src/web/ui")
+set(ui "${CMAKE_CURRENT_LIST_DIR}/../ui")
 file(LOCK "${ui}/dist/npm.lock" TIMEOUT 180)
 file(SHA256 "${ui}/package.json" manifest)
 file(SHA256 "${ui}/package-lock.json" lock)

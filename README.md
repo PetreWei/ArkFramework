@@ -100,8 +100,8 @@ For custom layouts, set `ARK_TEST_COMPANION` to the provider DLL, `ARK_NATIVE_TE
 Run one of these commands from the source root with Node.js. The watcher waits for a new record. Neither command starts a battle.
 
 ```powershell
-node --experimental-strip-types tools/verify-battle.mjs --latest --stage 0-1
-node --experimental-strip-types tools/verify-battle.mjs --watch 180 --stage 0-1
+node --experimental-strip-types tools/audit/verify-battle.mjs --latest --stage 0-1
+node --experimental-strip-types tools/audit/verify-battle.mjs --watch 180 --stage 0-1
 ```
 
 Use `--csv <path>` to compare an analytics export. A consistent record can still describe a defeat.
@@ -111,16 +111,16 @@ Use `--csv <path>` to compare an analytics export. A consistent record can still
 Use local game data and inspect staged output before replacing a working catalog. Keep generated files out of source control.
 
 ```powershell
-python tools/build_catalog.py --output build/catalog-next
-python tools/audit_catalog.py --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
-python tools/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
+python tools/catalog/build_catalog.py --output build/catalog-next
+python tools/catalog/audit_catalog.py --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
+python tools/catalog/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
 ```
 
 To refresh localized names in the checkout, run the following in a Python environment with the sibling language data available.
 
 ```powershell
 python -m pip install opencc-python-reimplemented==0.1.7
-python tools/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
+python tools/catalog/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
 ```
 
 ## Public release

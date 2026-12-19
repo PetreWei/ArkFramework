@@ -6,6 +6,13 @@ The workbench host, elevated broker and game run in separate processes. The brow
 
 The diagram shows a full local installation. ArkOperation supplies both the workbench provider and the native operation plugin. ArkAnalytics supplies the event producer and CSV exporter. The public framework builds independently of both repositories.
 
+## Source layout
+
+- [sdk](../sdk/) exposes the plugin ABI. First-party builds use [framework.cmake](../cmake/framework.cmake) for shared contracts, runtime headers and optional resource services.
+- [src](../src/) contains the native host and core. The HTTP service lives in [src/web](../src/web/) and shared process state lives in [src/runtime](../src/runtime/).
+- [ui](../ui/) contains the browser application and its embedding step. Operation features are grouped by stage, squad, map and intelligence.
+- [tests](../tests/) groups tests by component. [tools](../tools/) groups catalog generation, resource preparation, audits and release packaging.
+
 ## Ownership
 
 - The host owns the tray, browser session, HTTP authorization and connection requests. The [broker](#broker-privileges) handles elevated startup only.

@@ -23,7 +23,7 @@
 #include "connection_request_queue.h"
 #include "draft_routes.h"
 #include "handoff.h"
-#include "../connection_lifetime.h"
+#include "../runtime/connection_lifetime.h"
 #include "resource_catalog.h"
 
 namespace ark::web {

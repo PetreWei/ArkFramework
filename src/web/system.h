@@ -1,9 +1,9 @@
 #pragma once
 #include <ark/runtime_paths.h>
 #include "connection_request_queue.h"
-#include "../runtime_files.h"
+#include "../runtime/runtime_files.h"
 #include "../app/plugin_policy.h"
-#include "game_window.h"
+#include "../runtime/game_window.h"
 #include <algorithm>
 #include <fstream>
 #include <set>

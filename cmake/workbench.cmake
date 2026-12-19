@@ -4,13 +4,13 @@ set(icon_resource "${icons}/resources.rc")
 file(GLOB icon_files CONFIGURE_DEPENDS "${icons}/*.ico")
 set_source_files_properties("${icon_resource}" PROPERTIES
   INCLUDE_DIRECTORIES "${icons}" OBJECT_DEPENDS "${icon_files}")
-set(web "${CMAKE_CURRENT_SOURCE_DIR}/src/web")
-set(ui "${web}/ui")
+set(ui "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 find_program(ARK_NODE_EXECUTABLE node REQUIRED)
 get_filename_component(node_dir "${ARK_NODE_EXECUTABLE}" DIRECTORY)
 find_file(ARK_NPM_CLI NAMES npm-cli.js HINTS "${node_dir}/node_modules/npm/bin"
   "$ENV{APPDATA}/npm/node_modules/npm/bin" REQUIRED)
-file(GLOB inputs CONFIGURE_DEPENDS "${ui}/*.vue" "${ui}/*.ts" "${ui}/*.json" "${ui}/*.png")
+file(GLOB_RECURSE inputs CONFIGURE_DEPENDS "${ui}/src/*")
+list(APPEND inputs "${ui}/vite.config.ts" "${ui}/tsconfig.json")
 set(install_ui "${CMAKE_CURRENT_LIST_DIR}/install-ui.cmake")
 add_custom_command(OUTPUT "${ui}/node_modules/.ark-installed"
   COMMAND "${CMAKE_COMMAND}" "-Dnode=${ARK_NODE_EXECUTABLE}" "-Dnpm=${ARK_NPM_CLI}" -P "${install_ui}"
@@ -23,9 +23,9 @@ add_custom_command(OUTPUT "${bundle}/shell.js" "${bundle}/shell.css"
   WORKING_DIRECTORY "${ui}"
   DEPENDS ${inputs} "${ui}/node_modules/.ark-installed" VERBATIM)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp"
-  COMMAND "${ARK_NODE_EXECUTABLE}" "${web}/embed.mjs" "${bundle}" "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+  COMMAND "${ARK_NODE_EXECUTABLE}" "${ui}/embed.mjs" "${bundle}" "${CMAKE_CURRENT_BINARY_DIR}/web_page.cpp" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
   WORKING_DIRECTORY "${ui}"
-  DEPENDS "${bundle}/shell.js" "${bundle}/shell.css" "${web}/workbench.html" "${web}/workbench.css" "${web}/embed.mjs" "${icons}/mark.svg" "${icons}/icons.mjs" VERBATIM)
+  DEPENDS "${bundle}/shell.js" "${bundle}/shell.css" "${ui}/workbench.html" "${ui}/workbench.css" "${ui}/embed.mjs" "${icons}/mark.svg" "${icons}/icons.mjs" VERBATIM)
 install(FILES "${ui}/VUE-LICENSE.txt" DESTINATION licenses COMPONENT Web)
 
 add_executable(ArkFrameworkApp WIN32 src/app/main.cpp "${icon_resource}")

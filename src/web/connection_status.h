@@ -1,7 +1,7 @@
 #pragma once
 
 #include "connection_state.h"
-#include "../connection_session.h"
+#include "../runtime/connection_session.h"
 #include <chrono>
 #include <mutex>
 

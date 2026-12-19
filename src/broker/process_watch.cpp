@@ -1,5 +1,5 @@
 #include "process_watch.h"
-#include "../connection_lifetime.h"
+#include "../runtime/connection_lifetime.h"
 
 #include <tlhelp32.h>
 #include <wchar.h>

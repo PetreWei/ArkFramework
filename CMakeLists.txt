@@ -46,11 +46,7 @@ file(GLOB ARK_TEST_HOST_SOURCES CONFIGURE_DEPENDS tests/host/*.cpp)
 # Third-party libraries
 # ---------------------------------------------------------------------------
 add_subdirectory(third_party)
-add_subdirectory(sdk)
-add_library(ark_headers INTERFACE)
-target_include_directories(ark_headers INTERFACE include)
-target_compile_definitions(ark_headers INTERFACE
-  UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+include(cmake/framework.cmake)
 
 # ---------------------------------------------------------------------------
 # Framework
@@ -89,7 +85,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Plugins
 if(ARK_WEB OR BUILD_TESTING)
-  add_subdirectory(src/resources)
+  ark_add_resources()
 endif()
 if(ARK_WEB)
   include(cmake/workbench.cmake)
@@ -119,13 +115,13 @@ if(BUILD_TESTING)
   if(ARK_WEB)
     include(cmake/web-tests.cmake)
   endif()
-  add_executable(sdk_contract_tests tests/sdk_contract.cpp)
+  add_executable(sdk_contract_tests tests/sdk/sdk_contract.cpp)
   target_link_libraries(sdk_contract_tests PRIVATE Ark::PluginSDK)
   add_test(NAME sdk_contract COMMAND sdk_contract_tests)
-  add_executable(battle_stats_tests tests/battle_stats.cpp)
+  add_executable(battle_stats_tests tests/core/battle_stats.cpp)
   target_link_libraries(battle_stats_tests PRIVATE ark_headers)
   add_test(NAME battle_stats COMMAND battle_stats_tests)
-  add_executable(workspace_pipe_tests tests/workspace_pipe.cpp)
+  add_executable(workspace_pipe_tests tests/core/workspace_pipe.cpp)
   target_link_libraries(workspace_pipe_tests PRIVATE ark_headers user32)
   add_test(NAME workspace_pipe COMMAND workspace_pipe_tests)
   set_tests_properties(workspace_pipe PROPERTIES TIMEOUT 10)
@@ -133,18 +129,18 @@ if(BUILD_TESTING)
   target_include_directories(ark_test_headers INTERFACE src/core tests/fixtures)
   target_link_libraries(ark_test_headers INTERFACE ark_headers)
 
-  add_executable(resource_catalog_tests tests/resource_catalog_tests.cpp)
+  add_executable(resource_catalog_tests tests/resources/resource_catalog_tests.cpp)
   target_link_libraries(resource_catalog_tests PRIVATE ark_resources)
   add_test(NAME resource_catalog COMMAND resource_catalog_tests)
-  add_executable(portrait_tests tests/portrait_tests.cpp)
+  add_executable(portrait_tests tests/resources/portrait_tests.cpp)
   target_link_libraries(portrait_tests PRIVATE ark_resources)
   add_test(NAME portrait_decode COMMAND portrait_tests)
 
-  add_executable(lifecycle_tests tests/lifecycle_tests.cpp
+  add_executable(lifecycle_tests tests/core/lifecycle_tests.cpp
     $<TARGET_OBJECTS:ark_plugin_runtime> $<TARGET_OBJECTS:ark_native_hooks>)
   target_link_libraries(lifecycle_tests PRIVATE ark_workbench_control ark_test_headers ark_minhook)
 
-  add_executable(native_hook_tests tests/native_hook_tests.cpp $<TARGET_OBJECTS:ark_native_hooks>)
+  add_executable(native_hook_tests tests/core/native_hook_tests.cpp $<TARGET_OBJECTS:ark_native_hooks>)
   target_link_libraries(native_hook_tests PRIVATE ark_test_headers ark_minhook)
 
   add_library(fixture SHARED tests/fixtures/fixture_plugin.cpp)

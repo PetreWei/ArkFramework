@@ -1,6 +1,15 @@
 # Native plugin SDK
 
-Build a Windows x64 DLL against [plugin.h](../include/ark/plugin.h). The core requires ABI 2 and [frame version 0](../include/ark/frame_version.h). Rebuild older plugins after migrating their API calls.
+Build a Windows x64 DLL against [plugin.h](../sdk/include/ark/plugin.h). The core requires ABI 2 and [frame version 0](../sdk/include/ark/frame_version.h). Rebuild older plugins after migrating their API calls.
+
+## Use the SDK from a checkout
+
+For a source build, add the SDK once and link its interface target. Replace the first path with the SDK directory in your checkout.
+
+```cmake
+add_subdirectory(path/to/ArkFramework/sdk ark-sdk)
+target_link_libraries(my_plugin PRIVATE Ark::PluginSDK)
+```
 
 ## Install the headers
 

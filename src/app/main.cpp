@@ -1,5 +1,5 @@
-#include "../native_ui.h"
-#include "../broker_status.h"
+#include "../runtime/native_ui.h"
+#include "../runtime/broker_status.h"
 #include <ark/runtime_paths.h>
 #include <windows.h>
 #include <shellapi.h>
@@ -17,7 +17,7 @@
 #include "../broker/win32_utils.h"
 #include "host.h"
 #include "provider.h"
-#include "../runtime_files.h"
+#include "../runtime/runtime_files.h"
 
 namespace {
 using namespace ark::broker;
