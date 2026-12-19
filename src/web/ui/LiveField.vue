@@ -42,9 +42,18 @@ function stateName(enemy:boolean,id:number){
 const eventFilter=shallowRef("")
 const eventKinds=computed(()=>({
   state:t("状态机","State"),skill:t("技能","Skill"),block:t("阻挡","Block"),
-  effect:t("效果变化","Effects"),appear:t("首次观测","First seen"),disappear:t("离场","Left field")
+  shift:t("位移轨迹","Displacement"),effect:t("效果变化","Effects"),appear:t("首次观测","First seen"),disappear:t("离场","Left field")
 }))
-const changes=computed(()=>field.value?.events?.filter(c=>!eventFilter.value||eventFilter.value===c.kind).reverse()??[])
+function isDisplacement(id:number){
+  const code=stateCode(true,id)
+  return code==="UNBALANCE"||code==="FALLDOWN"
+}
+const changes=computed(()=>field.value?.events?.filter(c=>{
+  if(!eventFilter.value||eventFilter.value===c.kind)return true
+  if(eventFilter.value!=="shift"||!c.enemy)return false
+  if(c.kind==="state")return isDisplacement(c.from)||isDisplacement(c.to)
+  return c.kind==="disappear"&&c.lastState!=null&&isDisplacement(c.lastState)
+}).reverse()??[])
 const track=movementTracker()
 const observeDeployment=deploymentTracker()
 const deployments=shallowRef(observeDeployment(field.value))
@@ -385,10 +394,18 @@ const vPortrait={mounted(el:HTMLImageElement,{value}:{value:{id:string;enemy:boo
         <p v-for="c in changes" :key="c.sequence">
           <time :title="'#'+c.frame">{{(c.frame/30).toFixed(2)}}s</time>
           <span>{{c.enemy?data?.enemies.find(e=>e.id===c.id)?.name||c.id:unitName(c.id)}} #{{c.instance}}</span>
-          <span v-if="c.kind==='state'" :title="c.from+' → '+c.to">{{stateName(c.enemy,c.from)}} → {{stateName(c.enemy,c.to)}}</span>
+          <span v-if="c.kind==='state'" :title="c.from+' → '+c.to">{{stateName(c.enemy,c.from)}} → {{stateName(c.enemy,c.to)}}<small v-if="c.cell"> · {{coordName(c.cell.y,c.cell.x)}}</small></span>
           <span v-else-if="c.kind==='skill'">{{c.to?t("技能生效","Skill active"):t("技能结束","Skill ended")}}</span>
           <span v-else-if="c.kind==='block'">{{c.to?t("开始被阻挡","Blocked"):t("解除阻挡","Unblocked")}}</span>
           <span v-else-if="c.kind==='effect' && c.effect">{{c.to?"+":"−"}} {{effectLabels[c.effect]??c.effect}}</span>
+          <span v-else-if="c.kind==='shift' && c.origin && c.cell" :title="'#'+c.origin.frame+' → #'+c.cell.frame">
+            {{coordName(c.origin.y,c.origin.x)}} → {{coordName(c.cell.y,c.cell.x)}}{{c.cell.hole?' · '+t("地穴","Hole"):''}}
+          </span>
+          <span v-else-if="c.kind==='disappear' && c.enemy">
+            {{eventKinds.disappear}}
+            <small v-if="c.lastState!=null"> · {{t("最后观测","Last seen")}} {{stateName(true,c.lastState)}}</small>
+            <small v-if="c.cell" :title="'#'+c.cell.frame"> · {{coordName(c.cell.y,c.cell.x)}}{{c.cell.hole?' · '+t("地穴","Hole"):''}}</small>
+          </span>
           <span v-else>{{eventKinds[c.kind]}}</span>
         </p>
       </div>

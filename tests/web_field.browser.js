@@ -53,12 +53,20 @@ async page=>{
   if(await panel.locator('rect[fill="#93642c"]').count()!==2)throw Error("Attack tiles")
   await panel.getByText("≈ 27–28s").waitFor()
   field.events=[{sequence:1,kind:"skill",instance:2,id:"char_222_bpipe",enemy:false,frame:field.frame,from:1,to:0},
-    {sequence:2,kind:"state",instance:2,id:"char_222_bpipe",enemy:false,frame:field.frame,from:4,to:5}]
+    {sequence:2,kind:"state",instance:2,id:"char_222_bpipe",enemy:false,frame:field.frame,from:4,to:5},
+    {sequence:5,kind:"state",instance:11,id:"enemy_test",enemy:true,frame:field.frame,from:1,to:9,cell:{x:5,y:3,frame:1}},
+    {sequence:3,kind:"shift",instance:9,id:"enemy_test",enemy:true,frame:field.frame,origin:{x:5,y:3,frame:1},cell:{x:5,y:2,hole:true,frame:2}},
+    {sequence:4,kind:"disappear",instance:9,id:"enemy_test",enemy:true,frame:field.frame,lastState:9,cell:{x:5,y:2,hole:true,frame:2}}]
   Object.assign(field.units[0],{stateId:5,stateSince:field.frame+1,effects:["stun","cold"],currentHp:750,maximumHp:1000,displayedShield:42})
   field.frame++
   await panel.locator(".stateId").filter({hasText:"Stun #5"}).waitFor({timeout:5000})
   await panel.locator(".stateLog summary").click()
   await panel.getByText("Skill → Stun").waitFor({timeout:5000})
+  await panel.locator(".stateLog").getByText("Last seen Unbalanced",{exact:false}).waitFor({timeout:5000})
+  await panel.locator(".stateLog select").selectOption("shift")
+  await panel.getByText("Moving → Unbalanced · D6").waitFor({timeout:5000})
+  await panel.locator(".stateLog").getByText("Last seen Unbalanced",{exact:false}).waitFor({timeout:5000})
+  await panel.getByText("D6 → C6 · Hole").waitFor({timeout:5000})
   await panel.locator(".stateLog select").selectOption("skill")
   await panel.locator(".stateLog p").filter({hasText:"Skill ended"}).waitFor({timeout:5000})
   await panel.getByText("Skill → Stun").waitFor({state:"hidden",timeout:5000})

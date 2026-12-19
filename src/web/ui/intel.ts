@@ -18,6 +18,7 @@ export interface Intel {
 }
 
 export function coordName(row:number,col:number) {
+  if(!Number.isSafeInteger(row)||!Number.isSafeInteger(col)||row<0||col<0)return "—"
   let label=""
   for(let n=row+1;n;n=Math.floor((n-1)/26))
     label=String.fromCharCode(65+(n-1)%26)+label

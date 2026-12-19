@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import {enemySpeed,excludedSpawns,firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
 assert.equal(coordName(0,0),"A1")
+assert.equal(coordName(-2,3),"—")
+assert.equal(coordName(2,-1),"—")
 assert.equal(coordName(25,9),"Z10")
 assert.equal(coordName(26,1),"AA2")
 const counts=[{id:"soldier",count:8},{id:"civilian",count:2}]
