@@ -19,7 +19,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(ARK_DIST_DIRECTORY "${CMAKE_BINARY_DIR}/dist" CACHE PATH "Runtime output directory")
 set(ARK_TEST_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-set(MINHOOK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minhook-1.3.4")
 
 # Places a target's DLL/EXE in `directory` for every build configuration.
 function(ark_output_directory directory)
@@ -46,19 +45,12 @@ file(GLOB ARK_TEST_HOST_SOURCES CONFIGURE_DEPENDS tests/host/*.cpp)
 # ---------------------------------------------------------------------------
 # Third-party libraries
 # ---------------------------------------------------------------------------
+add_subdirectory(third_party)
 add_subdirectory(sdk)
 add_library(ark_headers INTERFACE)
 target_include_directories(ark_headers INTERFACE include)
 target_compile_definitions(ark_headers INTERFACE
   UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-
-add_library(ark_minhook STATIC
-  "${MINHOOK_DIR}/src/buffer.c"
-  "${MINHOOK_DIR}/src/hook.c"
-  "${MINHOOK_DIR}/src/trampoline.c"
-  "${MINHOOK_DIR}/src/hde/hde64.c")
-target_include_directories(ark_minhook PUBLIC "${MINHOOK_DIR}/include")
-target_compile_definitions(ark_minhook PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 
 # ---------------------------------------------------------------------------
 # Framework
@@ -119,7 +111,6 @@ if(TARGET ArkAnalytics)
   install(FILES "$<TARGET_FILE:ArkAnalytics>" DESTINATION runtime/plugins)
 endif()
 install(FILES LICENSE DESTINATION . COMPONENT Web)
-install(FILES "${MINHOOK_DIR}/LICENSE.txt" DESTINATION licenses RENAME MinHook.txt)
 
 # ---------------------------------------------------------------------------
 # Tests
