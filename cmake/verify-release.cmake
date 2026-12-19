@@ -60,11 +60,12 @@ if(check_only)
         message(FATAL_ERROR "Release checksum mismatch. SHA256SUMS left unchanged.")
     endif()
 else()
-    execute_process(COMMAND python "${CMAKE_CURRENT_LIST_DIR}/../tests/web/web_runtime.py" "${output}"
+    find_program(ARK_NODE_EXECUTABLE node REQUIRED)
+    execute_process(COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/../tests/web/web_runtime.mjs" "${output}"
                     COMMAND_ERROR_IS_FATAL ANY)
     execute_process(COMMAND "${output}/ArkFramework.exe" --check COMMAND_ERROR_IS_FATAL ANY)
     if(release_layout STREQUAL "local")
-        execute_process(COMMAND python "${CMAKE_CURRENT_LIST_DIR}/../tests/integration/workspace_pair.py"
+        execute_process(COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-sqlite "${CMAKE_CURRENT_LIST_DIR}/../tests/integration/workspace_pair.mjs"
             "${output}/ArkFramework.exe" "${output}/ArkWorkspace.dll" "${output}/runtime/data"
             COMMAND_ERROR_IS_FATAL ANY)
     endif()

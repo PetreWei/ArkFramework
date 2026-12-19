@@ -78,7 +78,7 @@ cmake --build --preset browser
 ctest --preset browser --output-on-failure
 ```
 
-Replace `browser` with `core` for the native suite. Python 3.9+ enables additional checks and is required for the packaging scripts. Check the registered tests with `ctest --preset browser -N` before comparing results across machines.
+Replace `browser` with `core` for the native suite. Check the registered tests with `ctest --preset browser -N` before comparing results across machines.
 
 ### Optional integration
 
@@ -111,17 +111,19 @@ Use `--csv <path>` to compare an analytics export. A consistent record can still
 Use local game data and inspect staged output before replacing a working catalog. Keep generated files out of source control.
 
 ```powershell
-python tools/catalog/build_catalog.py --output build/catalog-next
-python tools/catalog/audit_catalog.py --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
-python tools/catalog/build_offline_catalog.py --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
+npm ci --prefix tools/catalog --ignore-scripts
+node tools/catalog/build_catalog.mjs --output build/catalog-next
+node tools/catalog/audit_catalog.mjs --previews build/catalog-next/data/previews-v1 --index build/catalog-next/data/resource-index.tsv
+node tools/catalog/build_offline_catalog.mjs --data ../ArknightsGameData/zh_CN/gamedata --output build/offline-data
 ```
 
-To refresh localized names in the checkout, run the following in a Python environment with the sibling language data available.
+Only full catalog and language generation require the optional `opencc-js` dependency installed above. To refresh localized names with the sibling language data available, run
 
 ```powershell
-python -m pip install opencc-python-reimplemented==0.1.7
-python tools/catalog/build_languages.py ../ArknightsGameData-i18n runtime/data/i18n
+node tools/catalog/build_languages.mjs ../ArknightsGameData-i18n runtime/data/i18n
 ```
+
+Use `node tools/resources/cache_icons.mjs` with `class DEST`, `branch TABLE DEST` or `module TABLE DEST` to refresh the corresponding icon cache. Use `node tools/catalog/index_waves.mjs GAMEDATA OUTPUT` for a standalone spawn index.
 
 ## Public release
 

@@ -9,7 +9,7 @@ add_test(NAME web_metrics COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-
 add_test(NAME web_stage_search COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_stage_search.mjs")
 add_executable(web_host_tests tests/web/web_host.cpp "${icon_resource}")
-target_link_libraries(web_host_tests PRIVATE ark_web ark_broker ark_headers)
+target_link_libraries(web_host_tests PRIVATE ark_web ark_broker ark_headers psapi)
 ark_output_directory("${ARK_TEST_DIRECTORY}" web_host_tests)
 set(ARK_TEST_COMPANION "" CACHE FILEPATH "Optional independently built workspace DLL for integration tests")
 if(ARK_TEST_COMPANION)
@@ -26,21 +26,18 @@ add_test(NAME app_modes COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:ArkFrame
   -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/app_modes.cmake")
 add_test(NAME verify_battle COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-strip-types
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/verify-battle.mjs")
-find_package(Python3 QUIET COMPONENTS Interpreter)
-if(Python3_Interpreter_FOUND)
-  add_test(NAME catalog_rules COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/resources/catalog_rules.py")
-  add_test(NAME release_manifest COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/verify_release.py" "${CMAKE_COMMAND}")
-  add_test(NAME install_layout COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/install_layout.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "$<CONFIG>" "$<TARGET_EXISTS:ArkAnalytics>")
-  add_test(NAME runtime_migration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/migrate_runtime.py" "${CMAKE_COMMAND}")
-  add_test(NAME web_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_runtime.py" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
-  add_test(NAME runtime_layout COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/runtime_layout.py" "$<TARGET_FILE:ArkFrameworkApp>")
-  add_test(NAME web_host COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_host.py" "$<TARGET_FILE:web_host_tests>")
-  add_test(NAME offline_catalog COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/offline_catalog.py" "$<TARGET_FILE:web_host_tests>")
-  set_tests_properties(web_host PROPERTIES TIMEOUT 35)
-endif()
+add_test(NAME catalog_rules COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/resources/catalog_rules.mjs")
+add_test(NAME release_manifest COMMAND "${ARK_NODE_EXECUTABLE}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/verify_release.mjs" "${CMAKE_COMMAND}")
+add_test(NAME install_layout COMMAND "${ARK_NODE_EXECUTABLE}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/install_layout.mjs" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "$<CONFIG>" "$<TARGET_EXISTS:ArkAnalytics>")
+add_test(NAME runtime_migration COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/migrate_runtime.mjs" "${CMAKE_COMMAND}")
+add_test(NAME web_runtime COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_runtime.mjs" "$<TARGET_FILE_DIR:ArkFrameworkApp>")
+add_test(NAME runtime_layout COMMAND "${ARK_NODE_EXECUTABLE}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/app/runtime_layout.mjs" "$<TARGET_FILE:ArkFrameworkApp>")
+add_test(NAME web_host COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_host.mjs" "$<TARGET_FILE:web_host_tests>")
+add_test(NAME offline_catalog COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/web_host.mjs" "$<TARGET_FILE:web_host_tests>" --offline)
+set_tests_properties(web_host offline_catalog PROPERTIES TIMEOUT 35)
 foreach(name web_single web_connect)
   add_test(NAME ${name} COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/${name}.mjs" "$<TARGET_FILE:web_host_tests>")
   set_tests_properties(${name} PROPERTIES TIMEOUT 35)
@@ -59,12 +56,10 @@ if(ARK_INTEGRATION)
      NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ArknightsGameData/zh_CN/gamedata/excel/stage_table.json")
     message(FATAL_ERROR "Missing integration prerequisites. See README.md for the provider and data setup.")
   endif()
-  if(Python3_Interpreter_FOUND)
-    add_test(NAME workspace_pair COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/workspace_pair.py" "$<TARGET_FILE:ArkFrameworkApp>"
-      "${ARK_TEST_COMPANION}" "${ARK_BROWSER_TEST_DATA}")
-    add_test(NAME squad_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/squad_contract.py")
-  endif()
+  add_test(NAME workspace_pair COMMAND "${ARK_NODE_EXECUTABLE}" --experimental-sqlite
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/workspace_pair.mjs" "$<TARGET_FILE:ArkFrameworkApp>"
+    "${ARK_TEST_COMPANION}" "${ARK_BROWSER_TEST_DATA}")
+  add_test(NAME squad_contract COMMAND "${ARK_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/squad_contract.mjs")
 endif()
 if(ARK_BROWSER_TEST_DATA AND ARK_TEST_COMPANION)
   add_test(NAME browser_badge COMMAND "${ARK_NODE_EXECUTABLE}"

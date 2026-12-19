@@ -1,4 +1,6 @@
 #include <iostream>
+#include <windows.h>
+#include <psapi.h>
 #include <ark/workspace_pipe.h>
 #include <cstdlib>
 #include <fstream>
@@ -16,6 +18,20 @@
 #include "../../src/broker/scoped_handle.h"
 
 int main(int argc, char** argv) {
+    // Read counters from the listener under test using query-only access.
+    if (argc == 3 && std::string_view(argv[1]) == "--usage") {
+        const DWORD pid = std::strtoul(argv[2], nullptr, 10);
+        ark::broker::ScopedHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+        PROCESS_MEMORY_COUNTERS memory{};
+        FILETIME start{}, end{}, kernel{}, user{};
+        if (!process.valid() || !GetProcessMemoryInfo(process.get(), &memory, sizeof(memory)) ||
+            !GetProcessTimes(process.get(), &start, &end, &kernel, &user)) return 1;
+        const auto ticks = [](FILETIME t) {
+            return (static_cast<ULONGLONG>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+        };
+        std::cout << '[' << memory.WorkingSetSize << ',' << ticks(kernel) + ticks(user) << ']';
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "exit-denied") return ERROR_ACCESS_DENIED;
     if (argc == 3 && std::string_view(argv[2]) == "pipe-fixture") {
         const std::filesystem::path root(argv[1]);

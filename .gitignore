@@ -16,9 +16,9 @@
 # Local toolchain, scratch files and notes
 /.tools/
 /.playwright-cli/
-__pycache__/
 /ui/node_modules/
 /ui/dist/
 
 /web-draft.json
 /web-draft-*.tmp
+/tools/catalog/node_modules/
