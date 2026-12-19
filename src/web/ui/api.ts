@@ -1,3 +1,4 @@
+import {restoreStreamFrame} from "./streamFrame"
 import {apiVersion} from "./apiContract"
 import type {Member} from "./roster"
 import type {RecordEntry} from "./metrics"
@@ -79,7 +80,7 @@ export async function watchService(update:(state:string)=>void, stream?:{
     const expire = () => controller.abort()
     let timer = setTimeout(expire, 15000)
     try {
-      const response = await fetch(apiBase + "events?fallback=1&badge=1"+(battle?"&battle=1":""), {headers, signal:controller.signal})
+      const response = await fetch(apiBase + "events?fallback=1&badge=1"+(battle?"&battle=1&delta=1":""), {headers, signal:controller.signal})
       requireSuccess(response)
       if (!response.body) throw Error("Empty event stream")
       if (response.headers.get("Content-Type")?.startsWith("application/json")) {
@@ -92,6 +93,7 @@ export async function watchService(update:(state:string)=>void, stream?:{
         continue
       }
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let base:RuntimeSnapshot|undefined
       let pending = ""
       try {
         for (;;) {
@@ -107,7 +109,14 @@ export async function watchService(update:(state:string)=>void, stream?:{
             const badge="event: badge\ndata: "
             if(frame.startsWith(badge))stream?.badge(frame.slice(badge.length))
             const prefix="event: battle\ndata: "
-            if(battle && frame.startsWith(prefix)) stream?.receive(JSON.parse(frame.slice(prefix.length)))
+            const updatePrefix="event: battle-update\ndata: "
+            if(battle && frame.startsWith(prefix)){
+              const full:RuntimeSnapshot=JSON.parse(frame.slice(prefix.length))
+              base=full
+              stream?.receive(full)
+            }else if(battle && frame.startsWith(updatePrefix)){
+              stream?.receive(restoreStreamFrame(base,JSON.parse(frame.slice(updatePrefix.length))))
+            }
           }
           report(frames.some(f => f.startsWith("event: index-changed")))
         }

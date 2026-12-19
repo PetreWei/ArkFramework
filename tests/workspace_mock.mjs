@@ -91,6 +91,10 @@ async function battleChecks(api,pipe,seen){
       }
       const reply={protocol:1,id:msg.id,connected:true,instance:"fixture",ready:!active,
         owned:active,runId:active?"fixture-1":""}
+      if(active){
+        reply.tick=seen.length
+        reply.field={token:7,frame:seen.length,tiles:[{x:1,y:2}],units:[{x:seen.length}],events:[]}
+      }
       if(active)reply.damage={available:true,elapsed:5,ended:false,rows:[{id:member.id,actual:550,healing:0}]}
       pipe.stdin.write(JSON.stringify(reply)+"\n")
     }
@@ -124,6 +128,17 @@ async function battleChecks(api,pipe,seen){
   eq(runId,launched.runId)
   assert(damage.available && !damage.ended)
   eq(damage.rows[0].actual/damage.elapsed,110)
+  const updates=await request("events?battle=1&delta=1")
+  let stream=""
+  for await(const chunk of updates.body){
+    stream+=Buffer.from(chunk).toString()
+    if(/event: battle-update\r?\ndata: .+\n/.test(stream))break
+    if(stream.length>16000)throw Error("No battle update")
+  }
+  const base=JSON.parse(stream.match(/event: battle\r?\ndata: (.+)/)[1])
+  const change=JSON.parse(stream.match(/event: battle-update\r?\ndata: (.+)/)[1])
+  eq(change.streamDelta,{tick:base.tick,reuse:["tiles","events"]})
+  assert(!change.field.tiles && change.field.units[0].x>base.field.units[0].x)
   const ended=await call("battle",{action:"end",instance:"fixture",runId})
   assert(ended.ready && !ended.owned && (await call("battle")).ready)
   eq(seen.slice(index).filter(action=>action!=="status"),["start","end"])

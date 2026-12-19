@@ -28,6 +28,7 @@ public:
     std::string saveSquad(const std::string& input) override { return read(Query::Save, input); }
     std::string history(unsigned offset, const std::string& input) override { return read(Query::History, input, offset); }
     std::string status() override { return read(Query::Status); }
+    std::string streamStatus(const std::string& base) override { return read(Query::Status,base); }
     std::string edit(const std::string& input) override { return read(Query::Edit, input); }
     std::string detail(const std::string& input) override { return read(Query::Detail, input); }
 };

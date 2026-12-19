@@ -31,9 +31,10 @@ inline void bindEventStream(httplib::Server& server, const std::string& status, 
             return;
         }
         const bool battle = provider && req.get_param_value("battle") == "1";
+        const bool delta = battle && req.get_param_value("delta") == "1";
         res.set_chunked_content_provider(
             "text/event-stream",
-            [&, provider, indexChanged, touch, battle, badges, previous = ConnectionState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
+            [&, provider, indexChanged, touch, battle, badges, delta, base = std::string{}, previous = ConnectionState::Unavailable, changed = false, ticks = 0](size_t offset, DataSink& sink) mutable {
                 if (offset) {
                     for (int i = 0; i < (battle ? 3 : 50) && !stopping; ++i) {
                         std::this_thread::sleep_for(100ms);
@@ -60,9 +61,13 @@ inline void bindEventStream(httplib::Server& server, const std::string& status, 
                 }
                 if (offset && battle) {
                     try {
-                        const auto snapshot = provider->status();
-                        if (!snapshot.empty() && snapshot.find_first_of("\r\n")==std::string::npos)
-                            msg += "event: battle\ndata: " + snapshot + "\n\n";
+                        const bool full = !delta || base.empty() || ticks % 10 == 0;
+                        auto snapshot = full ? provider->status() : provider->streamStatus(base);
+                        if (!snapshot.empty() && snapshot.find_first_of("\r\n")==std::string::npos) {
+                            msg += full ? "event: battle\ndata: " : "event: battle-update\ndata: ";
+                            msg += snapshot + "\n\n";
+                            if (full && delta) base = std::move(snapshot);
+                        }
                     } catch (...) { /* The client falls back to polling on stale data. */ }
                 }
                 if (!sink.write(msg.data(), msg.size())) {

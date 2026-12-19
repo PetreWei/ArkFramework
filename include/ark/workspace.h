@@ -20,6 +20,7 @@ struct OperationProvider {
     virtual std::string saveSquad(const std::string& body) = 0;
     virtual std::string history(unsigned offset, const std::string& stage) = 0;
     virtual std::string status() = 0;
+    virtual std::string streamStatus(const std::string&) { return status(); }
     virtual std::string edit(const std::string& body) = 0;
     virtual std::string detail(const std::string& id) = 0;
 };

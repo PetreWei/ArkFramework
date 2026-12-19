@@ -1,6 +1,19 @@
 import assert from "node:assert/strict"
 import {enemySpeed,excludedSpawns,firstCharge,vanguardBonus,enemyRadius,timingFor,clockLabel,routeCells,placementIssue,playback,trajectory,positionAt,routeSegments,routePosition,traceRoute,attackArea,spawnOffset,coordName,tiles,checkpoints,viewport,fragments,markers} from "../src/web/ui/intel.ts"
 
+import {restoreStreamFrame} from "../src/web/ui/streamFrame.ts"
+{
+  const base={tick:27,instance:"fixture",runId:"a",field:{token:7,frame:1,tiles:[{x:1}],units:[{}],cards:[{}]}}
+  const update=()=>({...base,tick:28,field:{token:7,frame:3,units:[]},streamDelta:{tick:27,reuse:["tiles"]}})
+  const next=restoreStreamFrame(base,update())
+  assert.deepEqual(next.field,{token:7,frame:3,units:[],tiles:[{x:1}]})
+  assert.equal(base.field.units.length,1)
+  assert.throws(()=>restoreStreamFrame(undefined,update()))
+  assert.throws(()=>restoreStreamFrame({...base,runId:"other"},update()))
+  assert.throws(()=>restoreStreamFrame({...base,tick:42},update()))
+  assert.throws(()=>restoreStreamFrame(base,{...update(),streamDelta:{tick:27,reuse:["__proto__"]}}))
+  assert.deepEqual(restoreStreamFrame(undefined,base),base)
+}
 assert.equal(coordName(0,0),"A1")
 assert.equal(coordName(-2,3),"—")
 assert.equal(coordName(2,-1),"—")
